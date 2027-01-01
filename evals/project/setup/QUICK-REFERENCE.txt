@@ -1,0 +1,17 @@
+# Quick Reference - shelf
+
+## Environment & Path Context
+
+Run commands from the repository root. shelf uses Node.js and has no services or dependencies.
+
+Set `SHELF_FILE` to a temporary file to try commands without touching the book list.
+
+## Command Patterns
+
+### Testing
+
+```bash
+npm test
+```
+
+---

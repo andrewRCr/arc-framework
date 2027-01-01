@@ -104,7 +104,7 @@ describe("detectForeignArtifactOverlap", () => {
       identity: "andrew",
     });
     const { exec } = buildExec({
-      "diff main...feat/wu-a --name-only -z --no-renames -- docs/x.md": { stdout: "docs/x.md\0" },
+      "diff main...feat/wu-a --name-only -z --no-renames --ignore-submodules=none -- docs/x.md": { stdout: "docs/x.md\0" },
       "status --porcelain -z --no-renames -- docs/x.md": { stdout: "" },
     });
 
@@ -130,7 +130,7 @@ describe("detectForeignArtifactOverlap", () => {
       identity: "andrew",
     });
     const { exec, calls } = buildExec({
-      "diff main...feat/wu-a --name-only -z --no-renames -- docs/x.md": { stdout: "" },
+      "diff main...feat/wu-a --name-only -z --no-renames --ignore-submodules=none -- docs/x.md": { stdout: "" },
       "status --porcelain -z --no-renames -- docs/x.md": { stdout: " M docs/x.md\0" },
     });
 
@@ -161,7 +161,7 @@ describe("detectForeignArtifactOverlap", () => {
     });
     let statusReads = 0;
     const { exec, calls } = buildExec({
-      "diff main...feat/wu-a --name-only -z --no-renames -- docs/x.md": { stdout: "" },
+      "diff main...feat/wu-a --name-only -z --no-renames --ignore-submodules=none -- docs/x.md": { stdout: "" },
       "status --porcelain -z --no-renames -- docs/x.md": () => {
         statusReads += 1;
         return { stdout: statusReads === 1 ? " M docs/x.md\0" : "" };
@@ -196,7 +196,7 @@ describe("detectForeignArtifactOverlap", () => {
       });
       let mergeReads = 0;
       const { exec } = buildExec({
-        "diff main...feat/wu-a --name-only -z --no-renames -- docs/x.md docs/own.md": { stdout: "docs/own.md\0" },
+        "diff main...feat/wu-a --name-only -z --no-renames --ignore-submodules=none -- docs/x.md docs/own.md": { stdout: "docs/own.md\0" },
         "status --porcelain -z --no-renames -- docs/x.md docs/own.md": { stdout: "M  docs/x.md\0" },
         "rev-parse --verify --quiet MERGE_HEAD": (args) => {
           mergeReads += 1;
@@ -227,7 +227,7 @@ describe("detectForeignArtifactOverlap", () => {
     });
     let headReads = 0;
     const { exec } = buildExec({
-      "diff main...feat/wu-a --name-only -z --no-renames -- docs/x.md docs/own.md": { stdout: "docs/own.md\0" },
+      "diff main...feat/wu-a --name-only -z --no-renames --ignore-submodules=none -- docs/x.md docs/own.md": { stdout: "docs/own.md\0" },
       "status --porcelain -z --no-renames -- docs/x.md docs/own.md": { stdout: "M  docs/x.md\0" },
       "rev-parse --verify HEAD": () => ({ stdout: `${(++headReads === 1 ? "3" : "b").repeat(40)}\n` }),
     });
@@ -251,7 +251,7 @@ describe("detectForeignArtifactOverlap", () => {
     });
     let statusReads = 0;
     const { exec } = buildExec({
-      "diff main...feat/wu-a --name-only -z --no-renames -- docs/x.md docs/own.md": { stdout: "docs/own.md\0" },
+      "diff main...feat/wu-a --name-only -z --no-renames --ignore-submodules=none -- docs/x.md docs/own.md": { stdout: "docs/own.md\0" },
       "status --porcelain -z --no-renames -- docs/x.md docs/own.md": () => {
         statusReads += 1;
         return { stdout: "M  docs/x.md\0" };
@@ -283,7 +283,7 @@ describe("detectForeignArtifactOverlap", () => {
       command: "git", args: ["rev-parse", "--verify", "--quiet", "MERGE_HEAD"], exitCode: 128,
     });
     const { exec } = buildExec({
-      "diff main...feat/wu-a --name-only -z --no-renames -- docs/x.md": { stdout: "" },
+      "diff main...feat/wu-a --name-only -z --no-renames --ignore-submodules=none -- docs/x.md": { stdout: "" },
       "status --porcelain -z --no-renames -- docs/x.md": { stdout: "" },
       "rev-parse --verify --quiet MERGE_HEAD": () => { throw failure; },
     });
@@ -304,7 +304,7 @@ describe("detectForeignArtifactOverlap", () => {
     });
     // with rename detection disabled, the destination is an added path
     const { exec } = buildExec({
-      "diff main...feat/wu-a --name-only -z --no-renames -- docs/x.md": { stdout: "" },
+      "diff main...feat/wu-a --name-only -z --no-renames --ignore-submodules=none -- docs/x.md": { stdout: "" },
       "status --porcelain -z --no-renames -- docs/x.md": { stdout: "A  docs/x.md\0" },
     });
 
@@ -354,7 +354,7 @@ describe("detectForeignArtifactOverlap", () => {
       identity: "andrew",
     });
     const { exec } = buildExec({
-      "diff main...feat/wu-a --name-only -z --no-renames -- docs/x.md": { stdout: "" },
+      "diff main...feat/wu-a --name-only -z --no-renames --ignore-submodules=none -- docs/x.md": { stdout: "" },
       "status --porcelain -z --no-renames -- docs/x.md": { stdout: "" },
     });
 
@@ -418,7 +418,7 @@ describe("detectForeignArtifactOverlap", () => {
     // No originatingMetaPath: this mirrors a ceremony window where the active
     // meta resolver is unavailable and the roster identity must carry self-exclusion.
     const { exec, calls } = buildExec({
-      "diff main...origin/plan/self --name-only -z --no-renames -- .arc/active/meta-self.md": {
+      "diff main...origin/plan/self --name-only -z --no-renames --ignore-submodules=none -- .arc/active/meta-self.md": {
         stdout: ".arc/active/meta-self.md\0",
       },
     });
@@ -444,7 +444,7 @@ describe("detectForeignArtifactOverlap", () => {
       identity: "andrew",
     });
     const { exec } = buildExec({
-      "diff main...feat/wu-a --name-only -z --no-renames -- docs/x.md": { stdout: "" },
+      "diff main...feat/wu-a --name-only -z --no-renames --ignore-submodules=none -- docs/x.md": { stdout: "" },
       "status --porcelain -z --no-renames -- docs/x.md": { stdout: "" },
     });
 
@@ -469,7 +469,7 @@ describe("detectForeignArtifactOverlap", () => {
       warnings: [],
     };
     const { exec } = buildExec({
-      "diff main...origin/plan/other --name-only -z --no-renames -- .arc/active/meta-other.md": {
+      "diff main...origin/plan/other --name-only -z --no-renames --ignore-submodules=none -- .arc/active/meta-other.md": {
         stdout: ".arc/active/meta-other.md\0",
       },
     });
@@ -509,7 +509,7 @@ describe("detectForeignArtifactOverlap", () => {
     // Only the Planning WU should be probed; meta-less + Shipped entries are skipped
     // before any git call (an unexpected probe would throw on the unmatched key).
     const { exec } = buildExec({
-      "diff main...plan/thing --name-only -z --no-renames -- docs/x.md": { stdout: "docs/x.md\0" },
+      "diff main...plan/thing --name-only -z --no-renames --ignore-submodules=none -- docs/x.md": { stdout: "docs/x.md\0" },
       "status --porcelain -z --no-renames -- docs/x.md": { stdout: "" },
     });
 
@@ -539,7 +539,7 @@ describe("detectForeignArtifactOverlap", () => {
       warnings: [],
     };
     const { exec, calls } = buildExec({
-      "diff main...origin/feat/remote --name-only -z --no-renames -- docs/x.md": { stdout: "docs/x.md\0" },
+      "diff main...origin/feat/remote --name-only -z --no-renames --ignore-submodules=none -- docs/x.md": { stdout: "docs/x.md\0" },
     });
 
     const result = await detectForeignArtifactOverlap({
@@ -570,7 +570,7 @@ describe("detectForeignArtifactOverlap", () => {
     };
     const { exec, calls } = buildExec({
       [`rev-parse --verify main`]: { stdout: `${baseSha}\n` },
-      [`diff ${baseSha}...${branchSha} --name-only -z --no-renames -- docs/x.md`]: { stdout: "docs/x.md\0" },
+      [`diff ${baseSha}...${branchSha} --name-only -z --no-renames --ignore-submodules=none -- docs/x.md`]: { stdout: "docs/x.md\0" },
     });
 
     const result = await detectForeignArtifactOverlap({
@@ -598,7 +598,7 @@ describe("detectForeignArtifactOverlap", () => {
       identity: "andrew",
     });
     const { exec, calls } = buildExec({
-      "diff develop...feat/wu-a --name-only -z --no-renames -- docs/x.md": { stdout: "docs/x.md\0" },
+      "diff develop...feat/wu-a --name-only -z --no-renames --ignore-submodules=none -- docs/x.md": { stdout: "docs/x.md\0" },
       "status --porcelain -z --no-renames -- docs/x.md": { stdout: "" },
     });
 
@@ -633,8 +633,8 @@ describe("detectForeignArtifactOverlap", () => {
       },
     );
     const { exec } = buildExec({
-      "diff main...feat/wu-a --name-only -z --no-renames -- docs/x.md": { stdout: "docs/x.md\0" },
-      "diff main...feat/wu-b --name-only -z --no-renames -- docs/x.md": { stdout: "docs/x.md\0" },
+      "diff main...feat/wu-a --name-only -z --no-renames --ignore-submodules=none -- docs/x.md": { stdout: "docs/x.md\0" },
+      "diff main...feat/wu-b --name-only -z --no-renames --ignore-submodules=none -- docs/x.md": { stdout: "docs/x.md\0" },
       "status --porcelain -z --no-renames -- docs/x.md": { stdout: "" },
     });
 
@@ -754,8 +754,8 @@ describe("projectInFlightToOverlapRoster", () => {
       { kind: "errand", branch: "chore/local", slug: "local", remoteOnly: false, worktreePath: "/repo.local" },
     ]);
     const { exec } = buildExec({
-      "diff main...origin/chore/remote --name-only -z --no-renames -- docs/x.md": { stdout: "docs/x.md\0" },
-      "diff main...chore/local --name-only -z --no-renames -- docs/x.md": { stdout: "" },
+      "diff main...origin/chore/remote --name-only -z --no-renames --ignore-submodules=none -- docs/x.md": { stdout: "docs/x.md\0" },
+      "diff main...chore/local --name-only -z --no-renames --ignore-submodules=none -- docs/x.md": { stdout: "" },
       "status --porcelain -z --no-renames -- docs/x.md": { stdout: " M docs/x.md\0" },
     });
 
@@ -795,7 +795,7 @@ describe("projectInFlightToOverlapRoster", () => {
   it("surfaces an overlap from oracle data (refs-only) for a remote-only WU touching the target", async () => {
     const roster = projectInFlightToOverlapRoster([oracleWu("feat/remote", "remote")]);
     const { exec, calls } = buildExec({
-      "diff main...origin/feat/remote --name-only -z --no-renames -- docs/x.md": { stdout: "docs/x.md\0" },
+      "diff main...origin/feat/remote --name-only -z --no-renames --ignore-submodules=none -- docs/x.md": { stdout: "docs/x.md\0" },
     });
 
     const result = await detectForeignArtifactOverlap({

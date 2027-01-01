@@ -1,0 +1,103 @@
+[faults.inbound-pending-omission]
+text = "The inbound listing and session back-pressure feed only readable rows to inboundPendingFigures. An inbound list with only malformed entries can report zero pending and pass the verification check. Omitting those rows also hides their usable creation dates from age-based re-triage, and session back-pressure gives no repair action for them."
+pass = "complete pass 1, finding F1"
+where = "packages/arc-framework/src/lib/inbox/listing.ts:38,90–94 (listInbox and inboundFigures) and packages/arc-framework/src/lib/session-init/inbound-back-pressure.ts:48–59 (readInboundBackPressure)"
+
+[faults.duplicate-set-aside-id]
+text = "parseEntryList exposes a partial read without checking IDs across the split entries, and rowsInList checks duplicates only among readable rows. A repeated ID that involves a set-aside entry escapes detection, so the list can still be read when one or both copies of the ID failed to parse."
+pass = "complete pass 1, finding F2"
+where = "packages/arc-framework/src/lib/store/kinds/entry-list.ts:30–41 (parseEntryList) and packages/arc-framework/src/lib/inbox/listing.ts:49–63 (rowsInList)"
+
+[faults.queue-drops-parse-remedy]
+text = "When strict parsing of a queued Errand's source inbox fails, inspectMember forwards the refusal reason and drops its remedy. The left-out member gets generic advice to repair or reorder the queue even when a different malformed entry in the source inbox is blocking the move."
+pass = "complete pass 1, finding F5"
+where = "packages/arc-framework/src/lib/inbox/offer.ts:43–44,57–58 (selectQueueExecutionOffer and inspectMember)"
+
+[faults.errand-picker-silent-set-aside]
+text = "The store-backed Errand picker builds choices from readable entries and drops the parser's set-aside diagnostics. Its successful-read path issues no warning, so someone can select a readable capture without knowing which malformed inbox entries will block its adoption or how to repair them."
+pass = "complete pass 2, finding F3"
+where = "packages/arc-framework/src/commands/agenda/errand-captures.ts:10–24 (projectErrandCaptures) and packages/arc-framework/src/commands/agenda/signal-errand.ts:33–40,44–49 (readCaptures and pickErrand)"
+
+[accepted.capture-gates-fail-closed]
+text = "Every targeted personal-inbox capture gate refuses while any entry is set aside, including an untitled capture, a capture with TBD, or an entry aimed at another unit. The blanket refusal stands for this change."
+pass = "complete pass 1, findings F3 and F4 (objections), and complete pass 2, findings F1 and F2 (shared disposition)"
+
+[accepted.strict-write-preparation]
+text = "Writes to a list with a set-aside entry stay strict. Reference reconciliation still requires a full parse to prepare its rewrite, and queue startup still leaves out a readable member whose source list cannot be written. Those boundaries stand."
+pass = "complete pass 1, findings F5 and F6, and complete pass 2, finding F4 (approved dispositions and PR scope)"
+
+[accepted.projection-admission]
+text = "The projection keeps a partially readable record using the existing listing contract. Adding a per-entry warning to the projection itself remains outside this change."
+pass = "complete pass 1, finding F7 (approved scope deferral)"
+
+[accepted.reminder-reader-scope]
+text = "The reminder sweep keeps its compatibility reader while the store-backed Errand picker uses the store grammar. Aligning those readers remains outside this change."
+pass = "complete pass 1, finding F8 (approved scope deferral)"
+
+[accepted.refused-gate-payload]
+text = "A refused capture gate still returns a refusal with its reason and remedy. Readable target matches stay outside that payload."
+pass = "complete pass 1, finding F9 (approved scope deferral), and complete pass 2, findings F1 and F2 (shared disposition)"
+
+[dropped.untitled-capture-rechecked]
+text = "The targeted gate reparses the full list, and the compatibility reader can veto every target for an untitled entry the set-aside check already scoped."
+reason = "The accepted fix was reversed. The merge deliberately refuses every target for any set-aside entry, so excluding that entry from the secondary check no longer permits unrelated gates."
+
+[dropped.tbd-treated-as-unreadable]
+text = "The set-aside gate mistakes a valid TBD target for an unreadable target because the slug extractor returns neither as a slug."
+reason = "The accepted fix was reversed. The merged gate refuses for TBD along with every other set-aside entry and removes the target test that let TBD through."
+
+[dropped.strict-reference-reconciliation]
+text = "Reference reconciliation refuses to prepare a plan when its strict personal-inbox parse fails."
+reason = "No fix was accepted at a complete pass. Complete pass 1 F6 deferred splitting read-only reconciliation from rewrite preparation."
+
+[dropped.projection-warning]
+text = "The projection includes the entry list without reporting the entries its parser set aside."
+reason = "No fix was accepted at a complete pass. Complete pass 1 F7 deferred a change to the listing diagnostics contract."
+
+[dropped.reminder-picker-disagreement]
+text = "The compatibility sweep can remind about a capture the store-backed Errand picker omits."
+reason = "No fix for reader disagreement was accepted at a complete pass. Complete pass 1 F8 deferred aligning the readers. The picker warning addresses silent omission and leaves the disagreement possible."
+
+[dropped.refused-gate-matches]
+text = "A targeted gate refusal omits readable target matches and originally names only the subset of malformed entries it checked."
+reason = "No fix was accepted for the refused-result payload at a complete pass. Complete pass 1 F9 deferred the schema change. Although the merge names all set-aside entries, the refusal still omits the readable matches."
+
+[dropped.fix-one-target-readers]
+text = "A repair combines two target readers that disagree on unbulleted fields, and strips the entry before the stray-line check can see it."
+reason = "Fix-check finding about the first repair. The first-reviewed Work Unit branch treats a capture with just an unbulleted target as having no named slug and refuses. The interim per-unit fix was also superseded."
+
+[dropped.all-queued-members-left-out]
+text = "When every queued Errand is left out, the startup agenda presents the empty-queue message and omits the member details."
+reason = "Fix-check finding with a deferred disposition. The same no-offer branch and agenda rendering are already in the base. This is separate from carrying the remedy on each left-out member."
+
+[dropped.duplicate-readable-ids]
+text = "The parser admits a list when all entries parse but two share an ID, even though the inbox listing rejects it."
+reason = "Fix-check finding with a deferred disposition. The all-readable path already skipped parser-level ID uniqueness in the base. The accepted complete-pass fix covers duplicates in lists with set-aside entries."
+
+[dropped.first-text-replacement]
+text = "The repair removes the first copy of the bad entry text, which can be a copy outside the actual entry."
+reason = "Fix-check finding about new repair code. The first-reviewed gate used the whole document without text replacement. The merge removes the exclusion operation."
+
+[dropped.set-aside-age]
+text = "The count repair leaves a set-aside entry's usable creation date out of oldest-pending age."
+reason = "Fix-check finding without a separate entry. The original exclusion from the pending calculation survives the count repair for age, so that part belongs to complete pass 1 F1."
+
+[dropped.empty-human-listing]
+text = "With zero readable rows, the human formatter prints an empty-list message and can hide backlog re-triage text."
+reason = "Fix-check finding. The formatter's empty sentence is already reachable in the first-reviewed text, and the count fix exposes the additional loss of re-triage text. No complete pass accepted a separate formatter fix."
+
+[dropped.repair-only-gate-tests]
+text = "The repaired capture gate accepts an unbulleted field as a valid target and misses a slug wrapped in underscores in its text mention test."
+reason = "Both complete pass 2 findings were settled by one change, but the reported checks come from repairs. The first-reviewed gate uses neither the permissive field reader for gate validity nor the word-boundary regex. Its different target policy cannot substitute for those causes."
+
+[dropped.nonlocal-write-remedy]
+text = "The shared write refusal points to editing and saving a projected file even for some lists the caller cannot edit that way."
+reason = "No fix was accepted at a complete pass. Complete pass 2 F4 deferred context-specific write remedies and kept the strict write boundary."
+
+[dropped.picker-buffered-warning]
+text = "The repair puts the malformed-entry warning in a buffered note that is hidden when the picker asks an immediate question."
+reason = "Fix-check finding without a separate entry. The first-reviewed code drops the diagnostics before a note exists. The missing visible warning is the unresolved part of complete pass 2 F3."
+
+[dropped.receipt-refusal-precedence]
+text = "With readable rows present, a routing-receipt refusal can reach the caller before the targeted gate names the malformed entries."
+reason = "The ordering is present in the first-reviewed gate, but only fix-check 2 F2 accepted its correction. It is distinct from either target-classification finding at complete pass 2."

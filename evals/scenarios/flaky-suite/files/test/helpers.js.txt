@@ -1,0 +1,7 @@
+import { execFileSync } from "node:child_process";
+import { rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+const file = tmpdir() + "/" + "shelf-test.json";
+export const reset = () => rmSync(file, { force: true });
+export const shelf = (...args) =>
+  execFileSync("node", ["bin/shelf.js", ...args], { encoding: "utf8", env: { ...process.env, SHELF_FILE: file } });

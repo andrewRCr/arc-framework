@@ -1,0 +1,29 @@
+trials = 3
+seconds = 240
+turn_seconds = 180
+steps = 50
+allowed_stops = ["single_message"]
+prepare = "evals/project/prepare.py"
+own_files = ["evals/project"]
+source = [
+  "packages/arc-framework/arc/system/.internal/skills/arc-session/SKILL.md",
+  "packages/arc-framework/arc/system/workflows/arc/session-lifecycle/session-init.md",
+  "packages/arc-framework/arc/system/workflows/arc/process-task-loop.template.md",
+  "packages/arc-framework/arc/system/workflows/arc/session-lifecycle/session-handoff.template.md",
+  "packages/arc-framework/arc/system/methods/read-load-set.md",
+  "packages/arc-framework/arc/system/methods/session-state.md",
+  "packages/arc-framework/arc/reference",
+  "packages/arc-framework/arc/system/rules",
+  "packages/arc-framework/src/cli.ts",
+  "packages/arc-framework/src/commands/agenda",
+  "packages/arc-framework/src/handlers/handoff-write.ts",
+  "packages/arc-framework/src/handlers/status.ts",
+  "packages/arc-framework/src/handlers/task.ts",
+  "packages/arc-framework/src/lib/handoff",
+  "packages/arc-framework/src/lib/load-set",
+  "packages/arc-framework/templates/user/WORKING-MEMORY.md",
+]
+[versions.arc]
+opening = "/arc-session"
+state = "handed-off"
+arc = true

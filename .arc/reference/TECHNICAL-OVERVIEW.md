@@ -144,8 +144,17 @@ local check of the movement; typed continuations carry verification and complete
 choices proceed and are disclosed; mutations, durable commitments, material uncertainty, exceptional cost, and final
 integration remain human-authorized.
 
+For an Errand or a design unit landed as one pull request, the host's merge verdict decides whether a merge can go
+through (ADR-054). ARC reads it after the base and review closure, before the ask and again before it sends the merge,
+and once more after it lifts a draft lock. Three branch rules decide before that verdict: one that requires the latest
+base calls for a base merge, and a merge queue, or a merge method the branch forbids, stops the merge. ARC's other
+readings of the branch's rules, checks and reviews explain a hold, and decide only where the branch requires no check.
+The approval covers the pull request, its target branch, the exact head and the merge method, with the unit's record and
+settlement or the Errand's claim and lane. A failed check or read keeps it.
+
 When `merge.lock: draft` is enabled, the final exact candidate head may invoke `arc merge lock release` only from
-the combined disposition and integration interlock. Draft-state lock is a per-PR structural hold on host
+the combined disposition and integration interlock. An Errand's lock can also be lifted on its own, on the approver's
+direction, so that a missing review can be asked for. Draft-state lock is a per-PR structural hold on host
 mergeability; provider evidence and merge authorization stay separate — the integration interlock remains the sole
 merge authority.
 
@@ -209,6 +218,23 @@ _CI & configuration:_
 
 See `strategy-testing-methodology.md` for TDD decision tree, tier boundaries, mocking rules, and vertical-slice
 workflow.
+
+### Workflow Evaluations
+
+`evals/` tests what no static check can: what an agent does when it follows ARC's workflows and rules. It runs jobs with
+a real model in a contained copy of a project and scores what happened. It runs only when a person starts it, never in
+CI, and nothing in it ships or is used by an `arc` command.
+
+- **Harness**: a Python package, `python3 -m evals.harness`, that uses the standard library only. It builds ARC from the
+  commit under test.
+- **Tool set**: the runner (Coder Eval), the Claude Agent SDK with its Claude Code, and every package they need are
+  pinned with their hashes in `evals/requirements.lock`. They install into a work folder outside the repository.
+- **Containment**: Linux only. It needs bubblewrap and `socat`, nested unprivileged user namespaces, and a memory limit
+  on the whole run.
+- **Its own tests**: `python3 -m unittest discover evals/tests`, with no model call. They are outside the declared
+  checks.
+
+`evals/README.md` says how to run it, how to add a job and what a result can't show.
 
 ### Quality Gates
 

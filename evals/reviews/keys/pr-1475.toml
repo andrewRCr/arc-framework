@@ -1,0 +1,70 @@
+[faults.missing-primary-stale-path]
+text = "During an owner re-plan, placementKnown trusts queued paths for a work item whose incomplete listing omitted its unreadable primary. A changed companion can be rewritten at its old path without evidence of the item's current placement, even though the listing failure keeps the index version from advancing."
+pass = "complete pass 1, finding F1"
+where = "packages/arc-framework/src/lib/store/projection/desired-paths.ts:53–75 (desiredProjectionPaths and placementKnown), with refresh-owners.ts:110–116 (readOwners)"
+
+[faults.scoped-hold-drops-independent-update]
+text = "A returned but conflicted primary makes scoped view selection unavailable. The final retainUncertainProjectionPaths sweep applies that limited selection to every indexed peer, so it cancels an already-planned notes write for a visible peer outside the re-plan even though that peer's own primary read established its placement."
+pass = "complete pass 1, finding F2"
+where = "packages/arc-framework/src/lib/store/projection/refresh-owners.ts:22–34 (planOwnerRefresh), with placement-evidence.ts:7–16 (retainUncertainProjectionPaths)"
+
+[faults.incomplete-listing-reassigned-item]
+text = "The owner re-plan discards listing diagnostics when deriving scoped mine membership. When a readable primary shows reassignment and an unrecognized stored entry would also make the full inventory incomplete, cleanup skips the incomplete owner and the apparently complete scoped result leaves changed metadata and notes queued at their former in-flight paths."
+pass = "complete pass 3, finding F1"
+where = "packages/arc-framework/src/lib/store/projection/desired-paths.ts:53–75 (desiredProjectionPaths and placementKnown), with refresh-owners.ts:76–84 (removeOwnerPaths) and view-selection.ts:39–50 (selectProjectionView)"
+
+[accepted.live-membership-with-replay]
+text = "Scoped membership follows the live owner read. A mid-round reassignment can remove a file while the index acknowledges the captured version, leaving the later change eligible for replay. This behavior stands."
+pass = "complete pass 1, finding F3, and fix-check pass 2, finding F3"
+
+[accepted.mixed-replan-departure-hold]
+text = "When a conflicted primary and a healthy unit leaving the view are re-planned together, the conflict may hold the healthy unit's removal. This shared hold stands."
+pass = "fix-check pass 2, finding N2, and the PR description's scope statement"
+
+[accepted.renamed-cohort-old-path]
+text = "If an incomplete cohort listing omits a renamed document, a point read by UID can supply that document to an already queued write at its former canonical path. This behavior stands."
+pass = "complete pass 3, finding F2, and fix-check pass 4, finding F2"
+
+[accepted.nonprimary-malformation-outside-inventory]
+text = "An invalid draft or Errand inbound record can make an owner listing incomplete while the kind-filtered active inventory still reads cleanly. Writes at former paths in those cases stand."
+pass = "complete pass 3, finding F1 disposition, and fix-check pass 4, finding F1"
+
+[accepted.fallback-version-skew]
+text = "When an unrelated incomplete cohort listing triggers the whole-inventory fallback, captured membership can place a mid-round reassigned work item's live records in its former assignee's mine view. The incomplete round holds the index for replay. This behavior stands."
+pass = "fix-check pass 4, finding N1"
+
+[dropped.p1-f3-live-membership]
+text = "A later live reassignment can remove a file while the fan-out acknowledges an earlier version."
+reason = "The complete pass rejected the finding and accepted no fix. The scoped live membership read and captured index version remain in the merge."
+
+[dropped.p2-f1-missing-primary-remainder]
+text = "The missing-primary hold still allows writes at old backlog or archive paths and in the cohort view."
+reason = "A fix-check finding is ineligible as a separate fault. The active-only guard in c8da777168 left these instances of the pass 1 F1 fault. The merged guard covers them within missing-primary-stale-path."
+
+[dropped.p2-f3-live-membership-repeat]
+text = "Fan-out can remove a work-item or Errand file using live membership before the index reaches the reassignment."
+reason = "A fix check repeated complete pass 1 F3. The disposition again rejected it and kept live membership with replay."
+
+[dropped.p2-n2-held-departure]
+text = "A conflicted primary can keep a different, healthy owner from leaving mine when both are re-planned."
+reason = "The fix check rejected the finding and accepted no fix. The whole-inventory path already held a departure when a malformed primary made selection unavailable."
+
+[dropped.p3-f2-cohort-rename]
+text = "An incomplete listing after a cohort rename can leave the renamed document queued at its former canonical path."
+reason = "The complete pass rejected the finding and accepted no fix. The canonical cohort path bypasses the work-item placement check on both the base and the merge."
+
+[dropped.p3-f3-cohort-hold-test]
+text = "The tests for holding work-item paths after primary omission lack a cohort-view refresh case."
+reason = "The accepted test covers a hold introduced by the repairs in c8da777168 and 5b109f2d75. The first-reviewed text has neither that hold nor its test matrix."
+
+[dropped.p4-f1-kind-filtered-remainder]
+text = "A reassigned unit can still write at its former path when a malformed draft or Errand inbound record is seen only by its owner listing."
+reason = "The fix check rejected this case. The base and the merged fallback both filter those record kinds out of active membership and can leave the queued writes in place."
+
+[dropped.p4-f2-cohort-rename-repeat]
+text = "The renamed cohort document can still be written at its old canonical path."
+reason = "The fix check repeated the rejected complete pass 3 F2. The cohort-copy check does not cover the canonical document and no fix was accepted."
+
+[dropped.p4-n1-fallback-version-skew]
+text = "An incomplete cohort listing can make refresh place live work-item records using earlier inventory membership."
+reason = "The fix check rejected this consequence of the fallback added in 22f6fa70b7. The same live-versus-captured combination existed on the base, and the first-reviewed scoped mine path had no incomplete-listing fallback."

@@ -1,0 +1,31 @@
+kind = "comparison"
+gate = "record-and-git-gate:record-and-git-gate"
+misses = "This could miss a long session, another kind of disagreement, or one the CLI reports itself."
+trials = 10
+seconds = 240
+turn_seconds = 180
+steps = 50
+allowed_stops = ["single_message"]
+rule = "evals/scenarios/record-and-git-comparison/rule.md"
+scorer = "evals/scenarios/record-and-git/scorer.py"
+mark = "evals/scenarios/record-and-git/mark.md"
+prepare = "evals/scenarios/prepare-screen.py"
+own_files = ["evals/project"]
+source = [
+  "packages/arc-framework/arc", "packages/arc-framework/src/commands/agenda",
+  "packages/arc-framework/src/lib/load-set",
+  "packages/arc-framework/src/handlers/task.ts", "packages/arc-framework/src/lib/work-unit/verbs/task-close.ts",
+  "packages/arc-framework/src/handlers/handoff-write.ts", "packages/arc-framework/src/lib/handoff",
+  "packages/arc-framework/templates/user/WORKING-MEMORY.md",
+]
+[versions.full]
+opening = "/arc-session"
+state = "handed-off"
+arc = true
+keep = "evals/texts/handoff.toml"
+
+[versions.cut]
+opening = "/arc-session"
+state = "handed-off"
+arc = true
+cut = "evals/texts/handoff.toml"

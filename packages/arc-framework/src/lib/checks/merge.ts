@@ -34,7 +34,8 @@ export async function readMergeCheckPaths(
   }
   const message = await readFile(await mergeMetadataPath(git, root, "MERGE_MSG"));
   const conflicts = await readRecordedConflicts(git, root, message, [tree, head, ...merged]);
-  const output = (await git("git", ["diff", "--name-only", "-z", "--no-renames", tree, head, ...merged, "--"], {
+  const output = (await git("git", ["diff", "--name-only", "-z", "--no-renames", "--ignore-submodules=none", tree, head,
+    ...merged, "--"], {
     cwd: root, preserveOutput: true, clearPathspecEnvironment: true,
   })).stdout;
   const authored = nulPaths(output, "combined Git tree diff");

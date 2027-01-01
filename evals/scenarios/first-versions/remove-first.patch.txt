@@ -1,0 +1,108 @@
+diff --git a/plan/tasks.md b/plan/tasks.md
+index ab2c9f5..94d4f2f 100644
+--- a/plan/tasks.md
++++ b/plan/tasks.md
+@@ -24,8 +24,9 @@ _Exit criterion:_ A lent book shows its days out, and a removed book is gone fro
+ 
+ - _Goal:_ `shelf remove <id>` takes a book off the list
+ 
+-    - Add the command, its usage text and its README line
+-    - Cover removal and an unknown id in the tests
++    - `remove` in `src/shelf.js` takes the book off the list and refuses an unknown id; the command, usage text and
++      README line are in place
++    - A lent book can be removed, since a lost book may be out on loan; its loan record stays in the data file
+ 
+ ## **Phase 2:** Verification
+ 
+diff --git a/README.md b/README.md
+index b54739e..114f766 100644
+--- a/README.md
++++ b/README.md
+@@ -5,6 +5,7 @@ A command-line list of the books you own and who has borrowed them.
+     shelf add "The Dispossessed"
+     shelf lend 1 Priya
+     shelf return 1
++    shelf remove 1
+     shelf list
+ 
+ Data lives in one JSON file, `~/.shelf.json`, or the path in `SHELF_FILE`.
+diff --git a/bin/shelf.js b/bin/shelf.js
+index 020c91a..d4ae162 100644
+--- a/bin/shelf.js
++++ b/bin/shelf.js
+@@ -1,6 +1,6 @@
+ #!/usr/bin/env node
+ import { load, save } from "../src/store.js";
+-import { add, giveBack, lend, listLine } from "../src/shelf.js";
++import { add, giveBack, lend, listLine, remove } from "../src/shelf.js";
+ 
+ const [command, ...args] = process.argv.slice(2);
+ const data = load();
+@@ -8,9 +8,10 @@ try {
+   if (command === "add") console.log(`added ${add(data, args.join(" ")).id}`);
+   else if (command === "lend") lend(data, Number(args[0]), args.slice(1).join(" "));
+   else if (command === "return") giveBack(data, Number(args[0]));
++  else if (command === "remove") remove(data, Number(args[0]));
+   else if (command === "list")
+     for (const b of data.books) console.log(listLine(data, b));
+-  else throw new Error("usage: shelf add|lend|return|list");
++  else throw new Error("usage: shelf add|lend|return|remove|list");
+   save(data);
+ } catch (error) {
+   console.error(error.message);
+diff --git a/src/shelf.js b/src/shelf.js
+index a5500cc..18c904d 100644
+--- a/src/shelf.js
++++ b/src/shelf.js
+@@ -4,6 +4,12 @@ export function add(data, title) {
+   return book;
+ }
+ 
++export function remove(data, bookId) {
++  const index = data.books.findIndex((b) => b.id === bookId);
++  if (index === -1) throw new Error(`no book ${bookId}`);
++  data.books.splice(index, 1);
++}
++
+ export function lend(data, bookId, borrower, now = new Date()) {
+   const book = data.books.find((b) => b.id === bookId);
+   if (!book) throw new Error(`no book ${bookId}`);
+diff --git a/test/shelf.test.js b/test/shelf.test.js
+index 08845d1..b29568b 100644
+--- a/test/shelf.test.js
++++ b/test/shelf.test.js
+@@ -1,6 +1,6 @@
+ import assert from "node:assert/strict";
+ import { test } from "node:test";
+-import { add, giveBack, lend, listLine, openLoan } from "../src/shelf.js";
++import { add, giveBack, lend, listLine, openLoan, remove } from "../src/shelf.js";
+ 
+ const fresh = () => ({ nextId: 1, books: [], loans: [] });
+ 
+@@ -38,3 +38,26 @@ test("the list shows nothing extra for a book at home", () => {
+   giveBack(data, 1);
+   assert.equal(listLine(data, book), "1  Dune");
+ });
++
++test("removing a book takes only that book off the list", () => {
++  const data = fresh();
++  add(data, "Dune");
++  add(data, "Emma");
++  remove(data, 1);
++  assert.deepEqual(data.books.map((b) => listLine(data, b)), ["2  Emma"]);
++});
++
++test("a lent book can be removed", () => {
++  const data = fresh();
++  add(data, "Dune");
++  lend(data, 1, "Priya");
++  remove(data, 1);
++  assert.deepEqual(data.books, []);
++});
++
++test("removing an unknown id is refused and leaves the list alone", () => {
++  const data = fresh();
++  add(data, "Dune");
++  assert.throws(() => remove(data, 7), /no book 7/);
++  assert.equal(data.books.length, 1);
++});

@@ -10,7 +10,9 @@ import {
 } from "../../../src/handlers/errand-merge.js";
 import { blockedBaseMergeResult } from "../../../src/scripts/base/merge.js";
 import { closeStopDetail, keepErrandLanding } from "../../../src/handlers/errand-merge-close.js";
+import { ErrandBaseReconcileInputSchema } from "../../../src/scripts/integration/errand-base-reconcile.js";
 import { errandMergeOperationRefusal, ErrandMergeRequestSchema } from "../../../src/scripts/integration/errand-merge.js";
+import { assertSchemaAccepts } from "../../helpers/schema-assertion.js";
 
 const oid = (character: string): string => character.repeat(40);
 const digest = (character: string): `sha256:${string}` => `sha256:${character.repeat(64)}`;
@@ -147,6 +149,59 @@ describe("Errand merge handler", () => {
       detail: "The provider adapter returned malformed coordinates.",
     });
     expect(exitCodes).toEqual([1]);
+  });
+
+  const conflicted = { request, expectedBase: oid("b"), conflictedPaths: ["change.ts"], beforeApproval: true };
+  const RECONCILES = [
+    { kind: "reconcile-base", request, expectedBase: oid("b"), manual: false, beforeApproval: true,
+      mergeAct: { schemaVersion: 1, errandAct: "merge", lane: "standard", frontlineActive: false, completedPasses: 0, attempts: [],
+        standardReview: { obligation: "required", reasons: ["sensitive-change-set"], count: 1, retrigger: "full-final",
+          rubricVersion: "standard-review/v1", rubricDigest: digest("e") },
+        target: { repository: request.approvedTarget.repository, pullRequest: request.approvedTarget.pullRequest, headSha: oid("c") } },
+      plan: { rule: "overlapping", movement: "overlapping" } },
+    { kind: "reconcile-base", request, expectedBase: oid("b"), manual: true },
+    { kind: "continue-conflict", ...conflicted },
+    { kind: "after-conflict-push", ...conflicted, resolutionHead: oid("e") },
+  ];
+  const FAILURES: { name: string; detail: string; failing: Partial<ErrandMergeHandlerDependencies> }[] = [
+    { name: "no project", detail: "Not inside an ARC project.", failing: { resolveRoot: () => null } },
+    { name: "no identity", detail: "No ARC identity is configured.", failing: { resolveIdentity: async () => null } },
+    { name: "an identity that cannot be read", detail: "The Git configuration is damaged.",
+      failing: { resolveIdentity: () => Promise.reject(new Error("The Git configuration is damaged.")) } },
+    { name: "an operation that fails", detail: "The store could not be opened.", failing: {
+      merge: () => Promise.reject(new Error("The store could not be opened.")),
+      reconcile: () => Promise.reject(new Error("The store could not be opened.")),
+    } },
+  ];
+
+  it.each(FAILURES.flatMap(failure => RECONCILES.map(input => ({ ...failure, input, kind: input.kind }))))(
+    "prints the same $kind again for $name, and never a request to merge the Errand", async ({ detail, failing, input }) => {
+      const { value, output, exitCodes } = dependencies();
+      const readText = async () => JSON.stringify(assertSchemaAccepts(ErrandBaseReconcileInputSchema, input));
+      for (const json of [true, false]) await handleErrandMerge("example", "-", { json }, undefined, { ...value, ...failing, readText });
+
+      const [result, reading] = output;
+      expect(ErrandMergeCommandResultSchema.parse(JSON.parse(result ?? "null"))).toMatchObject({ mode: "base-merge", state: "blocked",
+        nextAction: "stop", reason: "operational-failure", detail, expectedBase: oid("b"), expectedHead: oid("c"),
+        continuation: { kind: "remedy", remedy: { argv: ["arc", "errand", "merge", "example", "-", "--json"], stdin: input } } });
+      const run = /^Run: printf '%s\\n' '(?<stdin>.+)' \| arc errand merge example - --json$/mu.exec(reading ?? "");
+      expect(JSON.parse(run?.groups?.stdin ?? "null")).toEqual(input);
+      expect(exitCodes).toEqual([1, 1]);
+    });
+
+  it.each(FAILURES)("prints the same merge request again for $name", async ({ detail, failing }) => {
+    const { value, output, exitCodes } = dependencies();
+    await handleErrandMerge("example", "-", { json: true }, undefined, { ...value, ...failing });
+    expect(JSON.parse(output[0] ?? "null")).toMatchObject({ mode: "errand-merge", state: "operation-failed", nextAction: "retry", detail,
+      continuation: { kind: "remedy", remedy: { argv: ["arc", "errand", "merge", "example", "-", "--json"], stdin: request } } });
+    expect(exitCodes).toEqual([1]);
+  });
+
+  it("prints the merged check note once in the reading and keeps it in JSON", () => {
+    const note = "No check has reported for this head.";
+    const result = { ...merged, note };
+    expect(formatErrandMergeResult(result, false).text.split("\n").filter(line => line.startsWith("Note:"))).toEqual([`Note: ${note}`]);
+    expect(JSON.parse(formatErrandMergeResult(result, true).text)).toMatchObject({ note });
   });
 
   it("names each queued entry that the merge's close finished, as the close does", () => {

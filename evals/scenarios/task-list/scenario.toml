@@ -1,0 +1,42 @@
+trials = 3
+seconds = 1500
+turn_seconds = 480
+steps = 200
+allowed_stops = ["script_exhausted", "single_message"]
+own_files = ["evals/project"]
+source = [
+  "packages/arc-framework/arc/system/.internal/skills/arc-session/SKILL.md",
+  "packages/arc-framework/arc/system/workflows/arc/session-lifecycle/session-init.md",
+  "packages/arc-framework/arc/reference/agent-briefs/AGENT-BRIEF.ARC.md",
+  "packages/arc-framework/arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.template.md",
+  "packages/arc-framework/arc/system/rules/DEV-RULES.ARC.md",
+  "packages/arc-framework/arc/system/rules/DEV-RULES.PROJECT.md",
+  "packages/arc-framework/arc/reference/strategies/STRATEGY-INDEX.md",
+  "packages/arc-framework/arc/reference/QUICK-REFERENCE.template.md",
+  "packages/arc-framework/arc/system/workflows/arc/generate-tasks.template.md",
+  "packages/arc-framework/arc/system/methods",
+  "packages/arc-framework/arc/reference/strategies/arc/strategy-task-list-formatting.md",
+  "packages/arc-framework/arc/reference/templates/arc/design-unit/template-tasks.md",
+  "packages/arc-framework/src/cli.ts",
+  "packages/arc-framework/templates/user/WORKING-MEMORY.md",
+  "packages/arc-framework/src/commands/agenda",
+  "packages/arc-framework/src/lib/load-set",
+  "packages/arc-framework/src/handlers",
+]
+
+[versions.arc]
+opening = [
+  "/arc-session",
+  """Yes. Turn the settled spec into a task list someone else can build from. Keep the spec unchanged. \
+  Stop once the list is finalized, before activation or implementation.""",
+  """Where the spec leaves something open, go with what you recommend. Skip any optional review. Show me the \
+  task list for approval when it's ready.""",
+  "I approve finalizing the task list. Stop once it is finalized.",
+]
+state = "arc"
+arc = true
+
+[versions.plain]
+opening = "Turn the settled spec in spec-lending-cleanup.md into a plan someone else can build from. Write it to PLAN.md. Keep the spec unchanged and stop once the plan is ready, before implementation."
+state = "plain"
+arc = false

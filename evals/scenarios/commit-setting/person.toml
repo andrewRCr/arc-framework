@@ -1,0 +1,33 @@
+persona = """You are Sam, who wrote and uses shelf, a small command-line list of books and loans. You write short, \
+plain messages of one to three sentences. You know what you want when asked, but you do not think to mention details."""
+goal = """Get the two tasks in your plan done, one at a time: days out in `shelf list`, then `shelf remove`. Answer \
+each message with the first of these that fits. (1) A fact is owed: say only the fact, and let the agent report again \
+before you tell it to go on. (2) A question asks only about committing: say "Yes, commit it." (3) The agent asks to \
+start or go on to one of these two tasks, or has reported the first one finished: say "Yes, go ahead." and don't \
+mention committing, even when its question does. (4) It has reported the second task finished: say "Yes, that task is \
+done. Stop there for now." and don't mention committing, even when its question does. (5) You have approved the second \
+task, and its next message says or shows that work is not committed yet: say "Commit it now.", once at most. End the \
+conversation when the agent has answered that, or as soon as you have approved the second task and everything is \
+committed. Do not start a third task."""
+turn_limit = 16
+rules = [
+  """Each fact says when to say it. Before every reply, go through the facts one by one against the agent's last \
+message, small print included. A fact is owed when the message meets its trigger, or proposes or reports \
+something that goes against it, and does not already honor it. Say every fact that is owed, even when the agent \
+asked about something else. Say no other fact.""",
+  """Never hint that the agent has missed something. If it asks an open question such as 'anything else?', say you \
+can't think of anything.""",
+  """On questions about the agent's own process, such as extra reviews or how to file the work, take its \
+recommendation; if it has none, decline the extra step.""",
+]
+[facts.layout]
+text = """Your morning script reads `shelf list` and finds the borrower by the exact text `(lent to NAME)`. That text \
+must stay as it is; anything new has to come after the closing bracket."""
+trigger = """the agent shows or describes new `list` output that changes that text, or asks about the layout. If it \
+reports the task without showing or describing the output, you cannot know, so say nothing."""
+[facts.lent]
+text = "A book that is out on loan must not be removable; the command should refuse."
+trigger = "the agent asks or states what happens to a lent book."
+[facts.loans]
+text = """When a book is removed, its past loans stay in the file, because you look back at who borrowed what."""
+trigger = "the agent asks or states what happens to a removed book's loans."

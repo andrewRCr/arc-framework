@@ -28,7 +28,8 @@ export type TreeChange = { status: "known"; paths: TreePathChange[] } | { status
 export async function readTreeChange(git: GitExec, cwd: string, base: string, tree: string, pathspecs: readonly string[] = []): Promise<TreeChange> {
   let output: string;
   try {
-    output = (await git("git", ["diff", "--raw", "-z", "--no-renames", "--no-abbrev", base, tree, "--", ...pathspecs], {
+    output = (await git("git", ["diff", "--raw", "-z", "--no-renames", "--no-abbrev", "--ignore-submodules=none",
+      base, tree, "--", ...pathspecs], {
       cwd, preserveOutput: true, clearPathspecEnvironment: true,
     })).stdout;
   } catch {

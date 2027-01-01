@@ -2962,6 +2962,19 @@ export function registerDeliveryPositionSuite(mode: DeliveryPositionSuiteMode): 
       status: "commit-required",
       boundaryPath: resolveSubmissionBoundaryPath(fixture.plan.workUnitId),
     });
+    // a staged submodule that Git is set to hide is still a change beyond the boundary
+    await git(archivedCheckout, ["config", "diff.ignoreSubmodules", "all"]);
+    await mkdir(join(archivedCheckout, "vendor/component"), { recursive: true });
+    await git(archivedCheckout, ["update-index", "--add", "--cacheinfo", `160000,${currentBase},vendor/component`]);
+    await expect(productionCheckpoint.readShippedDeliveryPublicationCommit(
+      fixture.plan.workUnitId,
+      currentBase,
+    )).resolves.toEqual({
+      status: "blocked",
+      detail: "The worktree contains changes beyond the exact staged publication boundary.",
+    });
+    await git(archivedCheckout, ["update-index", "--force-remove", "vendor/component"]);
+    await git(archivedCheckout, ["config", "--unset", "diff.ignoreSubmodules"]);
     const refreshedStatus = await runArc(
       ["review", "status", "--work-unit", fixture.plan.workUnitId],
       archivedCheckout,

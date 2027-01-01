@@ -62,7 +62,7 @@ it("unites historical conflicts with staged paths that differ from every parent"
     { match: ["rev-parse", "--path-format=absolute", "--git-path", "MERGE_MSG"],
       responses: [{ stdout: "/private/MERGE_MSG", stderr: "" }] },
     { match: { prefix: ["ls-tree"] }, responses: [{ stdout: "src/ours.txt\0src/both.txt\0", stderr: "" }] },
-    { match: ["diff", "--name-only", "-z", "--no-renames", tree, head, parent, "--"],
+    { match: ["diff", "--name-only", "-z", "--no-renames", "--ignore-submodules=none", tree, head, parent, "--"],
       responses: [{ stdout: "src/both.txt\0src/resolution.txt\0", stderr: "" }] },
   ]);
   const observed = await readMergeCheckPaths(exec, root, head, tree, async path => {

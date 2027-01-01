@@ -63,9 +63,9 @@ Each layer of it has a different failure mode, so each gets different correctnes
   is mechanical validation (method dependency/coverage audits, lint, CI structural budgets). Mechanism:
   `draft-composable-workflows.md` D1/D2.
 - **Judgment and communication** — the irreducible prose residue: orientation framing, recommendation discipline,
-  elicitation, taste. It stays natural language, constrained by a controlled vocabulary and verifiable only
-  empirically: **evals are this layer's type system** (`workflow-eval-harness`). No static instrument exists for a
-  stochastic interpreter.
+  elicitation, taste. It stays natural language, constrained by a controlled vocabulary. **Evals are the only
+  instrument that tests it, and they are no type system.** A trial can show that an error is present, never that one is
+  absent, and what it shows holds for one model. No static instrument exists for a stochastic interpreter.
 
 **One schema kernel.** The typed surfaces above share a single type authority: one schema module in the CLI package
 (the `cli-substrate-adoption` Zod base) from which record classes, envelope slots, workflow contracts, the step
@@ -121,11 +121,12 @@ Contract surfaces the corpus documents — envelope slots, step vocabularies, me
 TypeScript types: one source, cannot drift (the managed-records philosophy applied to documentation). Don't
 hand-author a second copy of a shape the code already declares.
 
-### 5. Evals gate the prose layer
+### 5. Evals test the prose layer on demand
 
-Judgment prose cannot be statically verified, so behavioral regression tests are its only correctness instrument.
-Treat eval coverage as a correctness gate peer to typecheck and lint: a change that alters judgment-layer behavior
-wants an eval the way a code change wants a test. Owner: `workflow-eval-harness`.
+Judgment prose cannot be statically verified, so running it is the only way to test it. Evals run when a person asks
+for one, for a change to judgment-layer behavior whose effect is in doubt. They are not a gate beside typecheck and
+lint, and a change that has none is not blocked. They become a gate only as far as `workflow-eval-coverage` grows them
+toward CI. Owner of the instrument: `workflow-eval-harness`.
 
 ### 6. Emitted text is precomposed CLI-side
 
@@ -137,7 +138,7 @@ Keep enforced bounds and advisory considerations in separate blocks. Each consid
 condition under which it favors an allowed option; the CLI does not preselect the judgment. `localCoverageInteractionText`
 is an existing instance; `review-coverage-cadence`'s next-pass interaction is the first designed one. Whether this
 separation preserves judgment across models remains unvalidated until cross-model evals exist
-(`workflow-eval-harness`).
+(`workflow-eval-coverage`).
 
 ### 7. Controlled vocabulary for load-bearing concepts
 

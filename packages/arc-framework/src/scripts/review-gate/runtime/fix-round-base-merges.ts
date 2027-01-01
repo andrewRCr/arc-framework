@@ -105,9 +105,11 @@ Promise<Range> {
   if (held === false) return { unavailable: `The previous look's base tip ${from} is not in the history of this look's base tip ${to}.` };
   if (held === undefined) return unreadable;
   try {
-    const own = new Set(nulPaths(await git(exec, cwd, ["diff", "--name-only", "-z", "--no-renames", `${to}...${head}`])));
+    const own = new Set(nulPaths(await git(exec, cwd, ["diff", "--name-only", "-z", "--no-renames",
+      "--ignore-submodules=none", `${to}...${head}`])));
     const landings = parseLandings(await git(exec, cwd, ["log", "--first-parent", "--diff-merges=first-parent", "--no-renames",
-      "--name-only", "-z", "--format=%x01%H", `--max-count=${SCAN_LIMIT + 1}`, `${from}..${to}`]));
+      "--ignore-submodules=none", "--name-only", "-z", "--format=%x01%H", `--max-count=${SCAN_LIMIT + 1}`,
+      `${from}..${to}`]));
     if (landings.length > SCAN_LIMIT) return { unavailable: `More than ${SCAN_LIMIT} landings fall between the two looks' base tips.` };
     return { merges: landings.filter(landing => landing.paths.some(path => own.has(path))).map(landing => landing.oid) };
   } catch {

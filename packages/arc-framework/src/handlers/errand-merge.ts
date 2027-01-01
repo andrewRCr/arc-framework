@@ -36,7 +36,7 @@ import { SpineRemedySchema, spineRemedy } from "../scripts/integration/spine-ref
 
 import {
   ErrandBaseReconcileInputSchema, ErrandBaseReconcileResultSchema, ErrandBaseReconcilePrintedResultSchema,
-  continueErrandBaseReconcile, runErrandBaseReconcile,
+  blockedErrandBaseReconcile, continueErrandBaseReconcile, runErrandBaseReconcile,
   type ErrandBaseReconcileInput, type ErrandBaseReconcileResult,
 } from "../scripts/integration/errand-base-reconcile.js";
 
@@ -207,7 +207,8 @@ const errandMergeFacts: ReadingFacts = (result) => {
   const close = result.close;
   const notice = typeof close === "object" && close !== null && "notice" in close ? close.notice : undefined;
   const finished = FinishedQueueEntriesSchema.safeParse(typeof close === "object" && close !== null && "finished" in close ? close.finished : []);
-  return [...(risk.success ? [describeAcceptedReviewRisk(risk.data)] : []), ...(typeof notice === "string" ? [notice] : []),
+  return [...(risk.success ? [describeAcceptedReviewRisk(risk.data)] : []),
+    ...(typeof result.note === "string" ? [`Note: ${result.note}`] : []), ...(typeof notice === "string" ? [notice] : []),
     ...describeFinishedEntries(finished.data ?? [])];
 };
 
@@ -280,26 +281,30 @@ export async function handleErrandMerge(
     return;
   }
   const { request, reconcile } = submission;
+  // a base merge may come before any approval, so its failure repeats that merge and never the Errand's
+  const refuse = (detail: string): void => {
+    emit(reconcile === undefined ? errandMergeOperationRefusal(request, detail) : blockedErrandBaseReconcile(reconcile, detail));
+  };
   const root = dependencies.resolveRoot();
   if (root === null) {
-    emit(errandMergeOperationRefusal(request, "Not inside an ARC project."));
+    refuse("Not inside an ARC project.");
     return;
   }
   let identity: string | null;
   try {
     identity = await dependencies.resolveIdentity();
   } catch (error) {
-    emit(errandMergeOperationRefusal(request, stableFailureDetail(error)));
+    refuse(stableFailureDetail(error));
     return;
   }
   if (identity === null) {
-    emit(errandMergeOperationRefusal(request, "No ARC identity is configured."));
+    refuse("No ARC identity is configured.");
     return;
   }
   try {
     emit(reconcile === undefined ? ErrandMergeResultSchema.parse(await dependencies.merge(root, identity, request))
       : await dependencies.reconcile(root, identity, reconcile));
   } catch (error) {
-    emit(errandMergeOperationRefusal(request, stableFailureDetail(error)));
+    refuse(stableFailureDetail(error));
   }
 }

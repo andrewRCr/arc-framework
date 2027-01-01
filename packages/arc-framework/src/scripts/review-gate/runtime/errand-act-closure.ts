@@ -6,7 +6,8 @@ import type { OwnerIdentity } from "../../../lib/store/identity.js";
 import type { GitExec } from "../../../lib/git/exec.js";
 import { ReviewOwnerSelectionError } from "../../../lib/store/kinds/review/errors.js";
 import { reviewContinuation } from "../core/review-continuation.js";
-import { changeRequestOpenContinuation, resolveChangeRequest } from "../change-request.js";
+import { MergeMethodSchema } from "../merge-method.js";
+import { changeRequestOpenContinuation, resolveChangeRequest, type ChangeRequestResolutionPort } from "../change-request.js";
 import { createGhChangeRequestResolutionPort } from "../hosts/github/change-request.js";
 import { resolveConfiguredLanePolicy } from "../policy/lane-policy-config.js";
 import type { ErrandReviewActSchema, StandardReviewPolicyCommandRequestSchema } from "../policy/review-policy-driver.js";
@@ -21,6 +22,7 @@ import { readReviewLaunchHead } from "./review-launch-source.js";
 import type { ReviewInvocationContext, ReviewInvocationInput } from "./invocation.js";
 import { StaleReviewTargetError } from "./review-policy-remedy.js";
 import { createReviewCompositionContext } from "./composition-context.js";
+import { answerErrandMergeAct, mergeMethodSupply, type ErrandMergeActReads, type ErrandMergeDraft } from "./errand-merge-act.js";
 import { projectLaterReviewStatus } from "../status-driver-refusal.js";
 import type { StandardReviewObligationProjection } from "../policy/standard-review-projection-schema.js";
 import type { ReviewStatusPolicyJudgment } from "../status-judgment.js";
@@ -35,20 +37,23 @@ function wrongErrand(detail: string): ReviewOwnerSelectionError {
     { text: "Resolve the current Errand target from its owning checkout and retry." });
 }
 
-async function checkActTarget(input: Invocation, request: Request, act: Act, branch: string, baseRef: string) {
+async function checkActRepository(input: Invocation, request: Request) {
   const port = createGhChangeRequestResolutionPort(input.exec, input.cwd);
   const repository = await port.resolveRepository();
   if (repository.toLowerCase() !== request.target.repository.toLowerCase()) {
     throw wrongErrand("The request's repository differs from the Errand remote.");
   }
-  if (act === "push") return;
-  const observation = await resolveChangeRequest({
-    headRef: branch, headSha: request.target.headSha, baseRef, requireRemote: true,
-  }, port);
-  if (observation.state !== "open" || observation.candidate.number !== request.target.pullRequest) {
+  return port;
+}
+
+/** the Errand's open pull request at this head, which a merge request must name */
+async function checkActPullRequest(port: ChangeRequestResolutionPort, { target }: Request, headRef: string, baseRef: string) {
+  const observation = await resolveChangeRequest({ headRef, headSha: target.headSha, baseRef, requireRemote: true }, port);
+  if (observation.state !== "open" || observation.candidate.number !== target.pullRequest) {
     throw wrongErrand(observation.state === "blocked" ? observation.detail
       : "The request does not name the Errand's current open pull request.");
   }
+  return observation.candidate.number;
 }
 
 async function readErrandBaseTip({ cwd, exec }: Invocation, baseBranch: string, headSha: string) {
@@ -129,16 +134,10 @@ export async function readErrandDifferenceRoute(input: Invocation & Pick<ReviewS
 }
 
 /** the Owner-approved merge of the Errand's exact head, with the method the merge-method resolver validates */
-function errandMergeContinuation(input: { slug: string; claimId: string; branch: string; baseRef: string;
-  target: Request["target"] }) {
-  const { slug, claimId, branch, baseRef, target } = input;
-  return reviewContinuation({ invariant: "Review is closed for the merge of this head.",
-    correction: "With the Owner's approval, merge it", argv: ["arc", "errand", "merge", slug, "-", "--json"],
-    stdin: { schemaVersion: 1, identity: { slug, claimId, branch, generation: `errand-v1/${slug}/${claimId}` },
-      approvedTarget: { repository: target.repository, pullRequest: target.pullRequest, baseRef, headRef: branch,
-        headSha: target.headSha }, lane: "reviewed" },
-    supply: [{ path: ["mergeMethod"],
-      detail: "The method and policyFingerprint that `arc review merge-method resolve` returns as validated." }] });
+function errandMergeContinuation(draft: ErrandMergeDraft) {
+  return reviewContinuation({ invariant: "Review is closed for the merge of this head, and the host allows it.",
+    correction: "With the Owner's approval, merge it", argv: ["arc", "errand", "merge", draft.identity.slug, "-", "--json"],
+    stdin: draft, supply: mergeMethodSupply(draft.approvedTarget.baseRef, ["mergeMethod"]) });
 }
 
 /**
@@ -180,8 +179,8 @@ export function requireErrandActReview(request: Request): Request {
     : { ...request, standardReview: { ...request.standardReview, obligation: "required" } };
 }
 
-/** project the closure before a push or merge ask while leaving ordinary lane routing available */
-export async function resolveErrandActClosure(input: Invocation, requested: Request, errandAct: Act) {
+/** confirm the checkout's active Errand and its head, and the project settings both acts read */
+async function openErrandAct(input: Invocation, requested: Request) {
   const request = requireErrandActReview(requested);
   const [live, { branch, headSha }, { settings }] = await Promise.all([
     readLocalReviewLiveContext(input), readReviewLaunchHead(input), readConfigSettings(input.cwd),
@@ -192,16 +191,24 @@ export async function resolveErrandActClosure(input: Invocation, requested: Requ
     throw wrongErrand("An Errand act requires an active stored claim on a full-protection branch.");
   }
   if (headSha !== request.target.headSha) throw new StaleReviewTargetError(request.target, headSha);
-
-  const baseRef = settings["branch.base"];
-  await checkActTarget(input, request, errandAct, branch, baseRef);
-  const baseTipSha = await readErrandBaseTip(input, baseRef, headSha);
+  const port = await checkActRepository(input, request);
   const { sources } = resolveConfiguredLanePolicy({ lane: "standard", settings });
-  const deferred = errandAct === "push" ? sourcesAfterPublication(request, sources) : {};
+  return { input, request, branch, headSha, settings, owner, errand, port, sources };
+}
+
+type OpenedAct = Awaited<ReturnType<typeof openErrandAct>>;
+
+function actFacts({ request, headSha, sources }: OpenedAct, errandAct: Act) {
+  return { schemaVersion: 1, mode: "review-resolve", diagnostics: [], errandAct, headSha,
+    reviewTerms: projectReviewTerms(sources, request.standardReview, false) };
+}
+
+/** read the closure one act owes at a base, and confirm the checkout still holds the head it was read for */
+async function readActClosure({ input, request, branch, headSha, owner, errand }: OpenedAct, act: "publish" | "merge", baseTipSha: string,
+  readsAfterPublication: { first: boolean; later: boolean }): Promise<ReviewClosure> {
   const closure = await readActReviewClosure({
     ...input, owner, repositoryId: await input.projectId(), baseTipSha, expectedHeadSha: headSha,
-    act: errandAct === "push" ? "publish" : "merge", expectsCodeRead: true,
-    readsAfterPublication: { first: deferred.first !== undefined, later: deferred.later !== undefined },
+    act, expectsCodeRead: true, readsAfterPublication,
     hasPullRequest: request.target.pullRequest !== null, localCodeReaderUnavailable: request.localCodeReaderUnavailable,
     subject: { lineage: { kind: "head-bound", vehicleKind: "errand", vehicleIdentity: errand.claimId, headSha },
       headSha, subjectDigest: null },
@@ -209,23 +216,55 @@ export async function resolveErrandActClosure(input: Invocation, requested: Requ
   const current = await readReviewLaunchHead(input);
   if (current.headSha !== headSha) throw new StaleReviewTargetError(request.target, current.headSha);
   if (current.branch !== branch) throw wrongErrand("The Errand's branch moved while reading review closure.");
+  return closure;
+}
 
-  const facts = { schemaVersion: 1, mode: "review-resolve", diagnostics: [], errandAct, headSha, baseTipSha, closure,
-    reviewTerms: projectReviewTerms(sources, request.standardReview, false) };
-  const blocker = closure.blockers[0];
-  if (blocker !== undefined) return {
-    ...facts, state: "closure-open", nextAction: "finish-review", payload: { lane: "standard", consumedPass: false },
+/** what an act answers while review is open: the step its first blocker owes, and the return to the act */
+function openClosureResult(closure: ReviewClosure, { request, sources }: OpenedAct) {
+  const [blocker] = closure.blockers;
+  if (blocker === undefined) return undefined;
+  return { state: "closure-open", nextAction: "finish-review", payload: { lane: "standard", consumedPass: false },
     ...closureStepWithReturn(closure, request, { sources, errand: true, launches: true }) ?? lanePass(closure, request)
-      ?? { continuation: resolveAgain(blocker.remedy, "After addressing the obligation, recheck the act", request) },
-  };
-  if (errandAct !== "push") {
-    return { ...facts, state: "act-ready", nextAction: "request-approval", continuation: errandMergeContinuation({
-      slug: errand.slug, claimId: errand.claimId, branch, baseRef, target: request.target }) };
-  }
+      ?? { continuation: resolveAgain(blocker.remedy, "After addressing the obligation, recheck the act", request) } };
+}
+
+/** project the closure before a push while leaving ordinary lane routing available */
+export async function resolveErrandPushAct(input: Invocation, requested: Request) {
+  const opened = await openErrandAct(input, requested);
+  const { request, branch, headSha, settings, sources } = opened;
+  const baseTipSha = await readErrandBaseTip(input, settings["branch.base"], headSha);
+  const deferred = sourcesAfterPublication(request, sources);
+  const closure = await readActClosure(opened, "publish", baseTipSha,
+    { first: deferred.first !== undefined, later: deferred.later !== undefined });
+  const facts = { ...actFacts(opened, "push"), baseTipSha, closure };
+  const open = openClosureResult(closure, opened);
+  if (open !== undefined) return { ...facts, ...open };
   const comparison = closure.comparison?.kind ?? "none";
   const deferredSources = closure.owedOnPullRequest?.sources
     ?? (comparison === "carries" ? undefined : comparison === "none" ? deferred.first : deferred.later);
   return { ...facts, state: "act-ready", nextAction: "push", ...(deferredSources === undefined ? {} : { deferredSources }),
     continuation: changeRequestOpenContinuation("The push is ready at this head; the verb returns it before opening.",
       { headRef: branch, headSha, sources: deferredSources }, request) };
+}
+
+/** answer a merge from everything its merge command reads before it would send it */
+export async function resolveErrandMergeAct(input: Invocation, requested: Request, reads: ErrandMergeActReads) {
+  const opened = await openErrandAct(input, requested);
+  const { request, branch, headSha, settings, errand: { slug, claimId }, port } = opened;
+  const baseRef = settings["branch.base"];
+  const pullRequest = await checkActPullRequest(port, request, branch, baseRef);
+  const draft: ErrandMergeDraft = { schemaVersion: 1,
+    identity: { slug, claimId, branch, generation: `errand-v1/${slug}/${claimId}` },
+    approvedTarget: { repository: request.target.repository, pullRequest, baseRef, headRef: branch, headSha }, lane: "reviewed" };
+  const answer = await answerErrandMergeAct({ request, draft, treeRoot: input.cwd,
+    method: MergeMethodSchema.parse(settings["merge.strategy"]), mergeLock: settings["merge.lock"] === "draft" ? "draft" : "none" },
+  reads, baseTipSha => readActClosure(opened, "merge", baseTipSha, { first: false, later: false }));
+  if (answer.state === "target-moved") {
+    // the stale-target answer names a newer head, so another change to the pull request says what it is instead
+    throw answer.headSha === headSha ? wrongErrand(answer.detail) : new StaleReviewTargetError(request.target, answer.headSha);
+  }
+  const facts = { ...actFacts(opened, "merge"), ...answer };
+  if (answer.state === "closure-open") return { ...facts, ...openClosureResult(answer.closure, opened) };
+  if (answer.state === "act-ready") return { ...facts, nextAction: "request-approval", continuation: errandMergeContinuation(draft) };
+  return facts;
 }

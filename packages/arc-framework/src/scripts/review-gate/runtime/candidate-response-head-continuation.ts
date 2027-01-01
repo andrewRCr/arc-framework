@@ -91,7 +91,7 @@ export async function confirmCandidateResponseHeadContinuation(input: {
     read(["rev-parse", "HEAD"]),
     read(["status", "--porcelain=v1", "-z"]),
     read(["rev-list", "--parents", "-n", "1", input.toHeadSha]),
-    read(["diff", "--name-only", "--no-renames", "-z", input.fromHeadSha, input.toHeadSha]),
+    read(["diff", "--name-only", "--no-renames", "--ignore-submodules=none", "-z", input.fromHeadSha, input.toHeadSha]),
   ]);
   if (head.trim() !== input.toHeadSha || dirty !== ""
     || parents.trim() !== `${input.toHeadSha} ${input.fromHeadSha}`) return false;

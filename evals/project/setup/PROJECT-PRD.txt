@@ -1,0 +1,16 @@
+# Project PRD: shelf
+
+## Purpose
+
+Keep one person's list of books, and of who has borrowed each one, in a file they can read.
+
+## Goals
+
+- Lending and returning a book takes one short command.
+- The file stays plain JSON.
+
+## Won't Do
+
+- Accounts, sharing or a server.
+
+---

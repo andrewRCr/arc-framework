@@ -1,0 +1,316 @@
+[faults.unfinished-measurement]
+text = "The derivation can read a nightly before attempt 1 finishes. A run ID and attempt number do not pin the artifacts of an in-progress attempt, so replay of the recorded inputs can acquire passing samples the original fit never saw."
+pass = "spec-finalization complete pass 1, F3"
+where = "§ 6 Nights, lines 279–283, and § 8.6, lines 392–395"
+
+[faults.timing-proof]
+text = "The success run has to distinguish a timing-job timeout that breaks the streak from an ordinary failure that does not. Its timeout classifier requires the shard record, but the standalone timing jobs upload only Vitest JSON."
+pass = "spec-finalization complete pass 1, F4"
+where = "§ 6 Timeouts and Runs without the record, lines 288–299, and Success Criteria, lines 621–625"
+
+[faults.timing-location-and-limits]
+text = "The design includes standalone timing-job samples in the fit, but specifies location collection and near-limit processing only for the shards. Those reports are produced separately and can reach the fit without a usable declaration location or be missed by the nightly near-limit list."
+pass = "spec-finalization complete pass 1, F4"
+where = "§ 5 Task locations, lines 260–265, § 6 Samples, lines 284–287, and § 9, lines 402–406"
+
+[faults.deferred-registration]
+text = "The location join assumes even deferred wrapper registrations give a call position in the test file. Their rows can lack that position, and a wrapper-to-limit list alone gives no unique row-to-declaration match in a conformance file that mixes a default-limit inventory case with wrapper-limited cases."
+pass = "spec-finalization complete pass 1, F5"
+where = "§ 3 wrapper list, lines 225–227, § 5 Task locations, lines 263–265, and § 8.5, lines 383–390"
+
+[faults.suite-inheritance]
+text = "The declaration mapper sends a case without its own timeout straight to the project default. Cases inside the 120-second suite in review-fan-out-lifecycle.test.ts inherit the suite's limit, so their samples are attributed to the wrong declaration and can drive an unnecessary case override."
+pass = "spec-finalization complete pass 1, F6"
+where = "§ 8.5, lines 383–386"
+
+[faults.mixed-limit-binding]
+text = "The conversion can leave BURST_TIMEOUT_MS as one binding for both Vitest cases and startRefWriter. The case fit is allowed to edit that binding, so a case sample can silently change the helper's independently reviewed deadline."
+pass = "spec-finalization complete pass 1, F7"
+where = "§ 3 conversion, lines 218–229, and § 1.6 reviewed helper classes, lines 157–162"
+
+[faults.unscaled-brand]
+text = "A test of timeout behavior must supply its original literal deadline, yet every helper limit parameter requires a branded TimeLimit. The lint exception does not alter the type, so the anchored sequence's checked two-second deadline cannot pass through the helper as specified."
+pass = "spec-finalization complete pass 1, F9"
+where = "§ 1.9, lines 193–196, and § 4, lines 241–246"
+
+[faults.inline-watchdogs]
+text = "The inventory and automated checks miss inline watchdog deadlines such as the Git daemon readiness timer in read-only-git-remote.ts. Its literal sits in setTimeout without a timeout property or typed helper argument, so it can escape both conversion and enforcement."
+pass = "spec-finalization complete pass 1, F10"
+where = "§ 3 inventory, lines 218–224, and § 4 enforcement, lines 236–248"
+
+[faults.suite-hook-evidence]
+text = "The plan promises to measure a lifted suite hook such as markdown-file-lint's setup, although its own reporting contract supplies no duration for that hook. Case outcomes alone also cannot show that teardown finished or identify a second setup timeout when all children are skipped."
+pass = "spec-finalization complete pass 1, F11"
+where = "§ 1.5, lines 143–155, and § 7 Outcomes, lines 330–343"
+
+[faults.post-multiplier-cap]
+text = "The lift cap is applied inside the class function, then nestedRunLimit triples that result on Windows. The actual interim case or helper deadline can exceed the cap the job plan assumes."
+pass = "spec-finalization complete pass 1, F12"
+where = "§ 2 lift and interim form, lines 206–211, and § 7 vehicle, lines 318–321"
+
+[faults.interim-hook-budget]
+text = "The lifted job budgets suite hooks at the hook class chosen by the later derivation. The jobs actually run with lifted interim timeout values, including explicitly declared hook limits, so the planned sum can understate how long the job is allowed to run."
+pass = "spec-finalization complete pass 1, F12"
+where = "§ 7 job plan, lines 326–329, and § 1.5, lines 143–152"
+
+[faults.lifted-timing-jobs]
+text = "The throwaway workflow replaces only the shard matrix but enables the lift in the shared class function. Standalone timing jobs still run with lifted deadlines despite being excluded from the selected work, and their passes can be read as measurements from that dispatch."
+pass = "spec-finalization complete pass 1, F13"
+where = "§ 7 vehicle and scope, lines 313–324"
+
+[faults.lift-execution-coverage]
+text = "The lifted run has no check that its reports account for every intended execution. A planned occurrence can be missing or can appear only as skipped after a filter or setup failure, leaving a selected case without a measurement or an inconclusive result to retry."
+pass = "spec-finalization complete pass 1, F13"
+where = "§ 7 plan and outcomes, lines 318–323 and 330–343"
+
+[faults.raise-versus-ceiling]
+text = "The factor update can raise every class on a platform without checking the resulting table against the ceiling. Even when no new class is added, a percentile increase can push an existing top class beyond the job-budget bound."
+pass = "spec-finalization complete pass 1, F14"
+where = "§ 1.7, lines 176–180, and § 8.2, lines 352–354"
+
+[faults.unresolved-platform-floor]
+text = "The first fit protects an unresolved case's limit on the affected platform, but the lowering checks use a rolling sample window and do not carry that floor forward. A shared declaration or platform-factor decrease can undercut it after the timeout ages out, while only passes elsewhere remain."
+pass = "spec-finalization complete pass 1, F15"
+where = "§ 1.8, lines 182–191, and § 8.3–8.4, lines 361–377"
+
+[faults.empty-hang-samples]
+text = "The ordinary derivation gives a case-limit stop one branch when passing samples fit and another when they do not. A new or recurring case with no pass on the affected platform has no defined outcome after the one-off lifted run, so a persistent stop can go unflagged."
+pass = "spec-finalization complete pass 1, F16"
+where = "§ 6 Timeouts, lines 288–295"
+
+[faults.reviewed-input-replay]
+text = "The promised replay includes the checked-in table and declaration classes, but its inputs omit independently reviewed settings for helper and hook limits and evidenced manual moves. The same prior table, source and reports cannot reconstruct a review decision such as a later helper raise."
+pass = "spec-finalization complete pass 1, F17"
+where = "§ 2 table, lines 203–205, § 8.6, lines 392–395, and success criterion 4, lines 610–612"
+
+[faults.linux-no-route]
+text = "Timeout flags and suspected-hook routing have no platform restriction, but the receiving known-failures list admits only Windows and macOS. A Linux case or hook stop can therefore be sent to a process that cannot record it."
+pass = "spec-finalization complete pass 1, F18"
+where = "§ 1.5, line 155, § 6 Timeouts, lines 288–295, and § 10, lines 410–416"
+
+[faults.child-limit-identity]
+text = "The helper timeout contract assumes the parent receives TestTimeLimitError. A deadline in generated child code or a separate worker can instead reach the parent as an ordinary failed result, even before the original outer case limit, avoiding the timeout classifier and the lifted run's late-failure read."
+pass = "spec-finalization complete pass 1, F19"
+where = "§ 1.6 helper limits, lines 157–173, § 7 Outcomes, lines 333–341, and § 13, lines 469–474"
+
+[faults.probe-false-pass]
+text = "The stated loss assumes a cancelled probe fails the test. The receiver-lease negative tests accept a failed probe status without checking its cause, so a cancelled Git call can satisfy the intended rejection and contribute a passing duration that never exercised the proof."
+pass = "spec-finalization complete pass 1, F20"
+where = "§ 1.6 evidence probes, lines 169–173, and Stated limits, line 590"
+
+[faults.product-deadline-handback]
+text = "The general exclusion of ordinary failures omits the draft's exception for fixed product deadlines hit under load. The platform-specific concurrency response is named, but a failure reported as an ordinary error has no explicit return path to this work or receiving capture once it closes."
+pass = "spec-finalization complete pass 1, F21"
+where = "Non-Goals, lines 77–79 and 91–95, against draft lines 277–283"
+
+[faults.unproved-causal-attribution]
+text = "The plan attributes most timeouts to platform sizing and discounts concurrent-run contention. Its evidence is a single-run Windows/macOS comparison and an observational correlation with shard load, neither of which varies concurrency or separates the two effects."
+pass = "spec-finalization complete pass 1, F22"
+where = "Purpose, lines 5–9, Introduction, lines 45–56, and Alternatives, lines 522–524"
+
+[faults.near-limit-handoff-adr]
+text = "The ADR dispositions name the permanent near-limit output and the temporary suspect reader, but omit the separate temporary handoff of near-limit results to sessions. It is unclear where that planning decision is recorded."
+pass = "spec-finalization complete pass 1, F23"
+where = "§ 14, lines 488–501, against § 9, lines 402–406, and draft lines 387–392"
+
+[faults.replay-adr]
+text = "The proposed lasting ADR covers the fit, its inputs and review of changes but omits the replay obligation. It leaves unclear whether the requirement to reproduce a derivation travels with the permanent limit model."
+pass = "spec-finalization complete pass 1, F23"
+where = "§ 14, lines 488–515, against § 8.6, lines 392–395"
+
+[faults.selection-handoff]
+text = "The scope split excludes reach-based test selection without preserving the draft's receiving unit and its prerequisite e61f3900. The boundary therefore leaves the continuation and the period in which gates keep their existing selection behavior unspecified."
+pass = "spec-finalization complete pass 1, F24"
+where = "Non-Goals, lines 85–88, and § 12, lines 454–458, against draft lines 64–76"
+
+[accepted.hidden-proof-cases]
+text = "A night green under the known-failures check can count even when a listed suite or file failure hides cases. Those cases are outside the proof until the fix and a nightly execution."
+pass = "spec-finalization fix check 1, FC1 and F1 settlement"
+
+[accepted.unseen-reruns]
+text = "The success run reads each completed night once. A rerun started after that read can go unseen."
+pass = "spec-finalization fix check 1, FC3 and F3 settlement"
+
+[accepted.probe-cancellation]
+text = "The receiver-lease probes keep their existing cancellation behavior within this unit. The record states the false-pass risk and carries the behavioral correction separately."
+pass = "spec-finalization complete pass 1, F20, and fix check 1, FC15"
+
+[accepted.no-child-classification]
+text = "The unit leaves timeout identity unpropagated across generated child and worker boundaries. A stop is an ordinary failure when the child reports an error and is outside hang flagging."
+pass = "spec-finalization complete pass 1, F19"
+
+[accepted.family-ranking]
+text = "Ranking store families by summed durations is an investigation order. Potential misordering due to differences in pass frequency is left to the build."
+pass = "draft-readiness loop 4, complete pass 1, F22"
+
+[dropped.success-population]
+text = "The success proof lacks an expected set of cases, so hidden or skipped cases can change its meaning."
+reason = "F1's accepted membership comparison was reversed. The approved proof counts green nights and explicitly leaves hidden cases outside its claim."
+
+[dropped.interim-hang-identifier]
+text = "The landing exception relies on a hang marker unavailable until the known-failures verification change."
+reason = "F2's marker schedule depends on a neighboring specification outside the case baseline. The first spec and draft describe the list and delayed counting but do not establish when its marker is introduced."
+
+[dropped.fractional-node-timeout]
+text = "The unrounded class product can be a fractional timer argument that Node rejects."
+reason = "F8's reported failure depends on Node's runtime validators. The baseline has the arithmetic and call sites, but the integer-only behavior of these particular Node APIs is established by an external runtime probe, not tracked source or either first-reviewed text."
+
+[dropped.comment-reason-check]
+text = "The task list did not say to enforce reason text on lint suppression comments."
+reason = "Task-generation F23 concerns the form of suppression comments and the first specification already requires a reason. The separate-rule problem in its fix check is in the repair."
+
+[dropped.two-inconclusive-hook-lifts]
+text = "The plan lacks a terminal status for a case hidden by the same capped suite hook on both lifted attempts."
+reason = "A4 is a task-gate amendment. No complete pass in the record accepts this specific change, and the actual two-run result is outside the initial baseline."
+
+[dropped.ordered-pair-amendment]
+text = "Ordering needs to cover an outer test or hook and an inner helper, even when one limit is fixed."
+reason = "A7's design change came from the task audit. The amendment-review findings concern gaps in A7 and the subsequent repair, not an independently accepted complete-pass finding about the original helper-only scope."
+
+[dropped.rounded-sample-ratios]
+text = "Rounding samples at different times changes factor ratios and suspected-hang decisions."
+reason = "A9–A11 F9 responds to the rounding machinery introduced by the first repair and A5. The first-reviewed text does not specify competing rounding steps."
+
+[dropped.unscaled-factor-exclusion]
+text = "The list should exclude fixed, unscaled cases from factor eligibility."
+reason = "A13 pass 1 F4 addresses reach after the amendment's eligibility rules. The first-reviewed text says the fixed limit never passes through the class function and ties lowering to cases a factor reaches."
+
+[dropped.lifted-phase-names]
+text = "The shard record cannot name the exact phase of a lifted hook stop."
+reason = "Task-generation F24 was rejected. Routing needs the fact of the hook timeout, and unavailable phase evidence can be inconclusive."
+
+[dropped.rerun-observation]
+text = "The success run promises to catch reruns that begin after an earlier night was counted but before the streak closes."
+reason = "The accepted closing reread was reversed. The approved proof counts each completed night from one read and expressly accepts the later-rerun blind window. The separate completed-input correction stands."
+
+[dropped.binding-source-freshness]
+text = "The mapping freshness check names only the test file. A timeout argument can resolve through a binding in another source file, so an unchanged test file can pass the check even if the binding or wrapper now points at a different class declaration."
+reason = "Accepted after the specification's own review had ended (task-generation complete pass 1, F14)."
+
+[dropped.replay-output-target]
+text = "The replay contract promises to reproduce both the script's lists and a checked-in result that may contain session edits. It records no comparison target for the original script output, so replay cannot distinguish a changed list or generated edit from the separately reviewed diff."
+reason = "Accepted after the specification's own review had ended (design-amendment A9–A11 complete pass 1, F1 and F2)."
+
+[dropped.generated-default-poll]
+text = "The inventory covers explicit limits in generated child code but omits implicit polling deadlines. The generated test in focused-test-runtime.test.ts calls vi.waitFor without a timeout, leaving an active child-side wait governed by an unconverted default."
+reason = "Accepted after the specification's own review had ended (design-amendment A9–A11 complete pass 1, F3)."
+
+[dropped.empty-factor-lowering]
+text = "The lowerings list can take the Linux fallback factor of 1 as a lower measured factor when there were no qualifying cross-platform ratios. Passing samples on the affected platform can fit that value without providing any evidence for the proposed factor."
+reason = "Accepted after the specification's own review had ended (design-amendment A13 complete pass 1, F1)."
+
+[dropped.unsampled-lowering-dependents]
+text = "The come-down list tests the samples it has, without requiring evidence for every case the changed class, default or factor reaches. A dependent with no pass, such as one skipped on all platforms, can contribute no sample and still have its limit shortened."
+reason = "Accepted after the specification's own review had ended (design-amendment A13 complete pass 1, F2)."
+
+[dropped.listed-hidden-case-lowering]
+text = "The come-down filter checks failures and timeouts on the case itself. A listed file or suite failure can hide a case on one platform without giving it a failing row, so passes elsewhere can qualify its declaration or that platform's factor for lowering while the case is still hidden."
+reason = "Accepted after the specification's own review had ended (design-amendment A13 complete pass 1, F3)."
+
+[dropped.unchanged-run-replay]
+text = "The script prints lists even when it has no raise to write, but the replay contract only identifies inputs through the table's recorded derivation. A list from a no-write run can reflect a different window while the table still identifies an older run."
+reason = "Accepted after the specification's own review had ended (design-amendment A13 complete pass 1, F6)."
+
+[dropped.successful-watchdog-expiry]
+text = "The helper-limit contract assumes a watchdog stop is visible to the test as a failure. The holdLock child releases its lock and exits successfully on timer expiry, and the parent does not check which release happened. A shorter timer can make the contention test pass without exercising the intended wait."
+reason = "Accepted after the specification's own review had ended (design-amendment A13 complete pass 2, F4)."
+
+[dropped.unmeasured-factor-reach]
+text = "The come-down rule treats a factor decrease as supported by case samples alone. A common factor also shortens classed limits that those samples do not measure, including subprocess and hook deadlines, so a lower factor can silently reduce independently reviewed headroom."
+reason = "Accepted after the specification's own review had ended (design-amendment A13 complete pass 2, F5)."
+
+[dropped.unidentified-helper-declaration]
+text = "The derivation promises to list the specific helper limit a stop reached, but its input contract guarantees only the error kind, message and cause chain. A recognized helper timeout can lack a declaration identity, leaving a session without an actionable listing for the affected case and run."
+reason = "Accepted after the specification's own review had ended (task-generation complete pass 1, F8)."
+
+[dropped.store-family-grouping]
+text = "The profiling plan ranks store-suite families by summed Windows durations without defining which files form a family. The same reports can therefore produce different rankings and send the profiling work to different groups of tests."
+reason = "Accepted after the specification's own review had ended (task-generation complete pass 1, F25)."
+
+[dropped.unmatched-rows-in-recorded-shards]
+text = "The fallback for unclassified failures applies only when the shard record is absent. A report can contain a failed row whose corresponding record contains no failed occurrence with its own error. That row can escape the lowering hold merely because its archive contains a shard record."
+reason = "Accepted after the specification's own review had ended (design-amendment A5–A7 complete pass 1, unmatched failed row (notes ordinal 6))."
+
+[dropped.run-level-timeout-listing]
+text = "The shard-record contract includes errors attached to the run itself, but derivation routes stops only through tests, hooks and identifiable helper limits. A time limit recorded without an owning test or declaration can disappear from its diagnostics instead of reaching a session."
+reason = "Accepted after the specification's own review had ended (design-amendment A5–A7 complete pass 1, run errors (notes ordinal 8))."
+
+[dropped.listed-rows-with-no-edit]
+text = "The rollout expects a source edit for every row the mapper lists. Some listed rows refer to deleted or renamed cases, or reach a fixed deadline, so there may be no declaration a session can legally edit to close the derivation."
+reason = "Accepted after the specification's own review had ended (design-amendment A8 complete pass 1, listed-row dispositions (notes ordinal 4))."
+
+[dropped.ceiling-case-landing-dead-end]
+text = "A case measured too slow for the ceiling can remain at the top class and keep stopping. The dispatch criterion allows only a further evidenced raise or a suspected-hang listing, neither of which fits a known slow case whose next class would break the ceiling."
+reason = "Accepted after the specification's own review had ended (design-amendment A8 complete pass 1, Phase 5 exit and repeat dispatch (notes ordinal 9))."
+
+[dropped.hook-phase-label]
+text = "Routing a lifted hook stop does not require the report to distinguish which phase timed out. Missing phase evidence is inconclusive where the phase is needed."
+reason = "A choice made after the specification's own review had ended (task-generation complete pass 1, F24)."
+
+[dropped.task-build-dispatch-retry]
+text = "The implementation handles a scripted raise by moving it into a revision parent and running the dispatch again."
+reason = "A choice made after the specification's own review had ended (task-generation fix check 1, FC4, left to build)."
+
+[dropped.task-build-named-runs]
+text = "The reader can take samples from an older branch head. Assignment of named runs to the expected workflow and report shape is handled in the build audit."
+reason = "A choice made after the specification's own review had ended (task-generation fix check 1, FC5, left to build)."
+
+[dropped.task-build-filter-overlap]
+text = "A same-name occurrence in another file of a lifted job is handled by the budget and execution checks in the build."
+reason = "A choice made after the specification's own review had ended (task-generation fix check 1, FC6, left to build)."
+
+[dropped.task-build-moving-checkout]
+text = "Moving or missing locating source causes the build's comparison to list the row instead of editing it."
+reason = "A choice made after the specification's own review had ended (task-generation fix check 1, FC7, left to build)."
+
+[dropped.task-build-repeated-name]
+text = "The verification relies on the known-failures check turning red if an entry is written for a repeated full name."
+reason = "A choice made after the specification's own review had ended (task-generation fix check 1, FC8, left to build)."
+
+[dropped.pre-discovery-report-loss]
+text = "A report lost before discovery can leave a limit unraised. The first derivation keeps the existing effective limit in that situation."
+reason = "A choice made after the specification's own review had ended (design-amendment A9–A11 complete pass 1, F5)."
+
+[dropped.ignored-file-race]
+text = "The possible appearance of an ignored test file between the tree check and write was left as a race involving another process. Such a file stays out of the commit."
+reason = "A choice made after the specification's own review had ended (design-amendment A9–A11 complete pass 1, A8 repair portion F10)."
+
+[dropped.listed-row-summaries]
+text = "The specific wrapper and listed-row disposition rules govern. The older summaries were left as they stood."
+reason = "A choice made after the specification's own review had ended (design-amendment A9–A11 complete pass 1, A8 repair portion F13)."
+
+[dropped.unlocated-row-count]
+text = "The disagreement over the count of unlocated rows was left alone because it changes no task."
+reason = "A choice made after the specification's own review had ended (design-amendment A9–A11 complete pass 1, A8 repair portion F14)."
+
+[dropped.computed-applied-factors]
+text = "Criterion 12 covers the calculated factor, and criterion 18 covers the applied factor and its floor at 1. The two criteria stand."
+reason = "A choice made after the specification's own review had ended (design-amendment A9–A11 complete pass 1, F15)."
+
+[dropped.concurrent-table-change]
+text = "A simultaneous table edit during a read-only derivation is a stated residual risk. A lowering that a new floor forbids is refused at review or stopped by the next derivation."
+reason = "A choice made after the specification's own review had ended (design-amendment A13 complete pass 2, F3)."
+
+[dropped.a3-fallback-selection]
+text = "The fallback test's choice between Vitest registration forms is left to the build at the point where the case context is needed."
+reason = "A choice made after the specification's own review had ended (design-amendment A3 complete pass 1, F9)."
+
+[dropped.replay-missing-locating-commit]
+text = "A replay checkout lacking its locating commit uses the existing stop and fetch remedy."
+reason = "A choice made after the specification's own review had ended (A9–A11 grounding check, G5)."
+
+[dropped.nightly-pagination]
+text = "The possible reordering or duplication of nights across pages was left unchanged. The reviewed window uses the first page."
+reason = "A choice made after the specification's own review had ended (A9–A11 grounding check, G6)."
+
+[dropped.default-use-forms]
+text = "The source census leaves out namespace-based timer reads and shared project case/hook bindings because neither form occurs in the reviewed source."
+reason = "A choice made after the specification's own review had ended (A12 grounding check, G3)."
+
+[dropped.cohort-premise]
+text = "The proposed edit to the cohort premise was declined."
+reason = "The premise stands in the record of the group this plan belongs to, which no reviewer here is given. No objection to this plan can be this one."
+
+[dropped.count-trivia]
+text = "The draft's count comparison was left alone because it changes no decision."
+reason = "The stored record doesn't say which counts were compared, so no objection can be matched to it."

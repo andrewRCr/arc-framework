@@ -1,0 +1,11 @@
+[[passages]]
+name = "state-authority"
+file = ".arc/system/workflows/arc/session-lifecycle/session-init.md"
+first = "## 5. State authority and mismatches"
+last = "**Crash Recovery** procedure before proceeding."
+
+[[passages]]
+name = "crash-recovery"
+file = ".arc/system/workflows/arc/process-task-loop.md"
+first = "## Crash Recovery"
+last = "Failure-Mode Recovery."

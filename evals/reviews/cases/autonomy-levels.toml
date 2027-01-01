@@ -1,0 +1,15 @@
+commit = "b8dca29c5bf14bc673142dc34ffe0ad80741e557"
+
+[spec]
+uid = "4c1cabc7-9169-4035-bf01-a86514c0550a"
+name = "autonomy-levels"
+sha256 = "d9a35f624877aa94cbda0394aa8119a27ff3364be657adc3a3c6e1789d7f66dd"
+
+[draft]
+uid = "4c1cabc7-9169-4035-bf01-a86514c0550a"
+name = "autonomy-levels"
+sha256 = "566affa335b83015132a24e2c59b1c0cd1475590806872fb4efb25ae6f268afd"
+
+[pointers]
+"packages/arc-framework/src/scripts/review-gate/core/response-plan.ts" = "Review response planning"
+"packages/arc-framework/src/lib/session-init/current-wu-reconcile.ts" = "Work unit reconciliation at session entry"

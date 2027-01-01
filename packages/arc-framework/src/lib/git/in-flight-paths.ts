@@ -23,8 +23,10 @@ export interface PlacesRead { readonly paths: readonly string[]; readonly unread
 /** what one commit changed since it left the base, or why that can't be told */
 type CommitRead = { readonly files: readonly string[] } | { readonly error: unknown };
 
-/** read each name exactly as it is, and count a submodule whatever the person's or the repository's settings ignore */
-const EXACT_PATHS = { preserveOutput: true, clearPathspecEnvironment: true, submodules: "shown" } as const satisfies GitExecOptions;
+/** read each name exactly as it is */
+const EXACT_PATHS = { preserveOutput: true, clearPathspecEnvironment: true } as const satisfies GitExecOptions;
+/** count a changed submodule whatever the person's or the repository's settings ignore */
+const ALL_SUBMODULES = "--ignore-submodules=none";
 
 /**
  * read the places of every item against one base. a place that can't be read is returned as such, and never as
@@ -96,7 +98,7 @@ async function readCommitsTogether(exec: GitExec, base: string, commits: readonl
   const { stdout: ends } = await exec("git", ["rev-parse", ...commits.map((commit) => `${base}...${commit}`)]);
   const compared = pairWithMergeBases(commits, ends.split(/\r?\n/u).filter((line) => line !== ""));
   // a second commit on a line stands for the first one's parent
-  const { stdout } = await exec("git", ["diff-tree", "--stdin", "--always", "-r", "-z", "--name-only", "--no-renames", "--", ...pathspecs],
+  const { stdout } = await exec("git", ["diff-tree", "--stdin", "--always", "-r", "-z", "--name-only", "--no-renames", ALL_SUBMODULES, "--", ...pathspecs],
     { ...EXACT_PATHS, input: compared.map(([commit, mergeBase]) => `${commit} ${mergeBase}\n`).join("") });
   const asked = new Set(compared.map(([commit]) => commit)), reads = new Map<string, CommitRead>();
   let current: { files: string[] } | undefined;
@@ -125,7 +127,7 @@ function pairWithMergeBases(commits: readonly string[], lines: readonly string[]
 
 async function readCommit(exec: GitExec, base: string, commit: string, pathspecs: readonly string[]): Promise<CommitRead> {
   try {
-    const { stdout } = await exec("git", ["diff", `${base}...${commit}`, "--name-only", "-z", "--no-renames", "--", ...pathspecs], EXACT_PATHS);
+    const { stdout } = await exec("git", ["diff", `${base}...${commit}`, "--name-only", "-z", "--no-renames", ALL_SUBMODULES, "--", ...pathspecs], EXACT_PATHS);
     return { files: stdout.split("\0").filter((file) => file !== "") };
   } catch (error) { return { error }; }
 }
@@ -174,7 +176,7 @@ async function hasMergeInProgress(exec: GitExec, checkout: string): Promise<bool
 
 async function readStatusPaths(exec: GitExec, checkout: string, pathspecs: readonly string[]): Promise<string[]> {
   const { stdout } = await exec("git", ["status", "--porcelain", "-z", "--no-renames", "--", ...pathspecs],
-    { ...EXACT_PATHS, cwd: checkout, untrackedFiles: "shown" });
+    { ...EXACT_PATHS, cwd: checkout, untrackedFiles: "shown", submodules: "shown" });
   // reporting a rename as a deletion and an addition keeps both paths visible
   return [...new Set(stdout.split("\0").filter((entry) => entry !== "").map((entry) => entry.slice(3)))].sort();
 }
