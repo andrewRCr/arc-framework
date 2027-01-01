@@ -132,6 +132,17 @@ export function registerStateAssertions(context: SuiteContext): void {
     }
     expect(success(await fixture.store.changes({ from, to, limit: 500 }))).toEqual(success(await fixture.store.changes({ from, to })));
   });
+  assertion(context, "work-item", "changes-of-the-named-kinds-alone", async (fixture) => {
+    const from = await fixture.settle();
+    const meta = await seed(fixture, fixture.reference("work-item/meta"));
+    const notes = await seed(fixture, fixture.reference("work-item/notes"));
+    const to = await fixture.settle();
+    const both = success(await fixture.store.changes({ from, to })).map(({ reference }) => reference.kind).sort();
+    expect(both).toEqual(["work-item/meta", "work-item/notes"]);
+    const named = success(await fixture.store.changes({ from, to, kinds: ["work-item/notes"] }));
+    expect(named).toMatchObject([{ reference: notes.reference, content: notes.content }]);
+    expect(success(await fixture.store.changes({ from, to, kinds: ["work-item/notes"], references: [meta.reference] }))).toEqual([]);
+  });
   everyKind(context, "saved-state-reads-and-changes", async (fixture, reference) => {
     const before = await fixture.settle();
     const record = await seed(fixture, reference);

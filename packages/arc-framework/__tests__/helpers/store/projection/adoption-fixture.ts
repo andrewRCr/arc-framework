@@ -5,7 +5,8 @@ import { createRefFixture, type RefFixtureLayout } from "../ref-fixture.js";
 import { seed } from "../suite-tools.js";
 import { seedProjection } from "./seeded-projection.js";
 import { configureEngineCheckout } from "./engine-fixture.js";
-import { createKindRegistry, RecordReferenceSchema } from "../../../../src/lib/store/index.js";
+import { createKindRegistry, RecordReferenceSchema, type KindId } from "../../../../src/lib/store/index.js";
+import type { RecordParser } from "../../../../src/lib/store/registry.js";
 import { PRODUCTION_REGISTRATIONS } from "../../../../src/lib/store/kinds/registrations.js";
 import { makeMetaFixture } from "../../meta-fixture.js";
 import { writeWorktreeMarker } from "../../../../src/lib/git/worktree-marker.js";
@@ -45,8 +46,11 @@ export async function createAdoptionFixture(input: {
 }
 
 /** Project an active Errand through its exact ready claim and its description's real address. */
-export async function createErrandAdoptionFixture(input: { completed?: boolean; own?: boolean; unindexed?: boolean; legacyCompleted?: boolean } = {}) {
-  const registry = createKindRegistry(PRODUCTION_REGISTRATIONS), f = await createRefFixture(registry);
+export async function createErrandAdoptionFixture(input: { completed?: boolean; own?: boolean; unindexed?: boolean; legacyCompleted?: boolean;
+  parsers?: Partial<Record<KindId, RecordParser>> } = {}) {
+  const registry = createKindRegistry(PRODUCTION_REGISTRATIONS);
+  const parsed = Object.entries(input.parsers ?? {}).map(([kind, parser]) => [kind, { ...registry[kind as KindId], parser }]);
+  const f = await createRefFixture({ ...registry, ...Object.fromEntries(parsed) as Partial<typeof registry> });
   f.identity("andrew");
   const claimId = "a".repeat(32), slug = SlugSchema.parse("alpha");
   const primary = await seed(f, recordReferences["work-item/record"](OwnerIdentitySchema.parse({ type: "work-item", name: slug })),

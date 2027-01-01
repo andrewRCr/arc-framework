@@ -7,7 +7,7 @@ import { isArchiveRef, archiveMetadataObjects, type ArchivedFolder } from "./arc
 import { captureArchivedFolders } from "./ended-owners.js";
 import { readBatchObjects, readRefTrees, type BatchObject, type RefTreeEntry } from "./batch-read.js";
 import { missingChangeState, type RefChangeInterval, type ChangeWindowReader, type CapturedChangeWindow } from "./changes-graph.js";
-import { readRefMetadata } from "./metadata.js";
+import { readRefMetadata, type RefMetadata } from "./metadata.js";
 import { refPrototype } from "./read.js";
 import { readLineageOwners } from "./lineage-resolution.js";
 import { rootFamily } from "./codec.js";
@@ -90,14 +90,31 @@ async function scanEndRefs(context: RefBackendContext, interval: RefChangeInterv
   return { status: "ok", result: undefined };
 }
 
+/**
+ * one window's objects, with a memo of the metadata parsed from them. each close changes one folder, but every folder is
+ * compared before and after it, so without the memo the unchanged ones are parsed again for each close. an object's name
+ * stands for its exact bytes, and the parse reads nothing else.
+ */
+function parsedOnce(objects: ReadonlyMap<string, BatchObject | null>): ReadonlyMap<string, BatchObject | null> {
+  const readMemo = { metadata: new Map<string, RefMetadata | null>() };
+  return new Map([...objects].map(([query, object]) => [query, object && { ...object, readMemo }]));
+}
+
 function collectEndWindow(context: RefBackendContext, captured: CapturedChangeWindow, result: ChangeEnds,
   owners: readonly OwnerIdentity[] | undefined): StoreResult<undefined> {
+  const objects = parsedOnce(captured.objects), decoded = new Map<readonly RefTreeEntry[], StoreResult<ArchivedFolder[]>>();
+  // the state after one close is the state before the next, so each is decoded once
+  const folders = (entries: readonly RefTreeEntry[]): StoreResult<ArchivedFolder[]> => {
+    const known = decoded.get(entries) ?? endFolders(captured.window.ref, entries, objects, owners);
+    decoded.set(entries, known);
+    return known;
+  };
   for (const row of captured.rows) {
     const entries = captured.trees.get(row.revision) ?? [];
     const parent = row.parents[0] ? captured.trees.get(row.parents[0]) ?? [] : [];
     const collected = isArchiveRef(captured.window.ref)
-      ? collectChangedFolders(result, captured.window.ref, entries, parent, captured.objects, owners)
-      : collectChangedOrigins(context, result, entries, parent, captured.objects);
+      ? collectChangedFolders(result, folders(entries), folders(parent))
+      : collectChangedOrigins(context, result, entries, parent, objects);
     if (collected.status === "refused") return collected;
     if (captured.window.ref === "refs/arc/project/registry") {
       const provenance = parseStoreCommitProvenance(changeCommitMessage(captured, row.revision),
@@ -128,9 +145,7 @@ function endFolders(ref: string, entries: readonly RefTreeEntry[], objects: Read
   return { status: "ok", result: parsed.flatMap(({ folders }) => folders) };
 }
 
-function collectChangedFolders(result: ChangeEnds, ref: string, entries: readonly RefTreeEntry[], parent: readonly RefTreeEntry[],
-  objects: ReadonlyMap<string, BatchObject | null>, owners: readonly OwnerIdentity[] | undefined): StoreResult<undefined> {
-  const after = endFolders(ref, entries, objects, owners), before = endFolders(ref, parent, objects, owners);
+function collectChangedFolders(result: ChangeEnds, after: StoreResult<ArchivedFolder[]>, before: StoreResult<ArchivedFolder[]>): StoreResult<undefined> {
   if (after.status === "refused") return after;
   if (before.status === "refused") return before;
   for (const folder of after.result) {

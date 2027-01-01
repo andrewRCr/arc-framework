@@ -32,6 +32,7 @@ import { holdsCurrentRecord, planProjectionRebuild } from "./refresh-rebuild.js"
 import { leaveUnopenedArchiveEdit } from "./archive-inspection.js";
 import { laidProjectionPaths } from "./discovery-exclusions.js";
 import { markArrivingRecord } from "./changed-mark.js";
+import { replayedKinds } from "./listed-kinds.js";
 import type { StoreRefusal } from "../refusal.js";
 
 /**
@@ -40,6 +41,11 @@ import type { StoreRefusal } from "../refusal.js";
  * rebuild's cost grows with the store and a replay's with the commits.
  */
 export const PROJECTION_REPLAY_LIMIT = 500;
+
+/** the changes a refresh replays, asked for alike wherever a round asks, so that it answers them once */
+export function readReplayedChanges(source: ProjectionSource, from: StateVersion, to: StateVersion): ReturnType<ProjectionSource["changes"]> {
+  return source.changes({ from, to, limit: PROJECTION_REPLAY_LIMIT, kinds: replayedKinds });
+}
 
 /** Whether a refused window leaves the projection to lay current state: it cannot be read, or is too long to replay. */
 export function layCurrentStateInstead(refusal: StoreRefusal): boolean {
@@ -74,7 +80,7 @@ export async function refreshProjectionRoot(input: ProjectionRefreshInput): Prom
   const source = createProjectionReadMemo(input.source);
   const index = input.index;
   const changes = input.rebuild === true ? null : index.state === null || index.state === version ? { status: "ok" as const, result: [] }
-    : await source.changes({ from: index.state, to: version, limit: PROJECTION_REPLAY_LIMIT });
+    : await readReplayedChanges(source, index.state, version);
   if (changes?.status === "refused" && !layCurrentStateInstead(changes.refusal)) {
     root.context.report?.({ path: root.checkout, copy: null, mark: markStoreRefusal(changes.refusal) });
     input.onApplied?.(null);

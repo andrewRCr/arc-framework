@@ -4,6 +4,7 @@ import type { StoreRefusal } from "../refusal.js";
 import { RecordReferenceSchema, type RecordReference } from "../identity.js";
 import { expandStoredPath } from "../stored-path.js";
 import type { RefBackendContext } from "./context.js";
+import type { RefTreeEntry } from "./batch-read.js";
 import type { RefLookupTree } from "./lookup.js";
 import { lookupPrimary } from "./lookup-primary.js";
 import { decodeReference } from "./codec.js";
@@ -66,17 +67,30 @@ function claimId(fields: unknown): unknown {
 export function claimPayloadRefusal(context: Pick<RefBackendContext, "registry">, claim: CheckoutClaim,
   trees: ReadonlyMap<string, RefLookupTree>): StoreRefusal | undefined {
   for (const [ref, tree] of trees) {
-    const reference = claimPayloadReference(context, claim, ref, tree);
-    if (!reference) continue;
-    const path = expandStoredPath(reference, { registry: context.registry }).path;
-    const entry = tree.entries.find(entry => entry.path === path);
-    if (!entry || tree.objects?.get(entry.oid)?.type === "blob") continue;
+    const payload = claimPayload(context, claim, ref, tree);
+    if (!payload || tree.objects?.get(payload.entry.oid)?.type === "blob") continue;
+    const { reference, entry } = payload;
     return refObjectFault(ref, "missing", { reference,
       condition: `The captured claim payload ${entry.oid} is unavailable locally.`,
       remedy: { text: "Restore or fetch the missing claim payload, then repeat the lookup; its absence has not been established." },
     }).refusal;
   }
   return undefined;
+}
+
+/** the stored records whose content a claim is matched against, chosen by name so that no other record is loaded for it */
+export function claimPayloadEntries(context: Pick<RefBackendContext, "registry">, claim: CheckoutClaim,
+  trees: ReadonlyMap<string, RefLookupTree>): RefTreeEntry[] {
+  return [...trees].flatMap(([ref, tree]) => claimPayload(context, claim, ref, tree)?.entry ?? []);
+}
+
+function claimPayload(context: Pick<RefBackendContext, "registry">, claim: CheckoutClaim, ref: string,
+  tree: RefLookupTree): { reference: RecordReference; entry: RefTreeEntry } | undefined {
+  const reference = claimPayloadReference(context, claim, ref, tree);
+  if (!reference) return undefined;
+  const { path } = expandStoredPath(reference, { registry: context.registry });
+  const entry = tree.entries.find(entry => entry.path === path);
+  return entry && { reference, entry };
 }
 
 function claimPayloadReference(context: Pick<RefBackendContext, "registry">, claim: CheckoutClaim,

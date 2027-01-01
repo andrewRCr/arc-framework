@@ -6,13 +6,13 @@ import type { RefBackendContext } from "./context.js";
 import type { RefWriteGroup } from "./write-commits.js";
 import { captureRefPointViewState, captureRefViewState, overlayRefViewState, viewRefFamily, viewRefMetadata, type RefViewState, type RefViewGroup } from "./view-state.js";
 import type { ListingDiagnostic, ReadInput, StoreRecord, ListInput, ListingOutcome } from "../read.js";
-import type { LookupInput, LookupResult } from "../lookup.js";
+import type { CheckoutClaim, LookupInput, LookupResult } from "../lookup.js";
 import type { StoreResult, StoreRefusal } from "../refusal.js";
 import { RecordReferenceSchema, sameOwner, sameReference, type RecordReference, type OwnerIdentity } from "../identity.js";
-import { decodeCapturedRef, resolveCapturedOwner, refListingRefusal, readableRefListing, resolveReadReference, otherIdentityRef, listingIdentity, readArchivedFolder, refPrototype } from "./read.js";
+import { decodeCapturedRef, resolveCapturedOwner, refListingRefusal, readableRefListing, resolveReadReference, otherIdentityRef, listingIdentity, readArchivedFolder, refPrototype, takenFolderEntries, withEntryObjects } from "./read.js";
 import { matchesFamilyRef, refOwner, decodeRecord } from "./codec.js";
 import { resolveCapturedReference, resolveCapturedListInput, listOwnerReference } from "./reference-resolution.js";
-import { claimIdentityRefusal } from "./lookup-claims.js";
+import { claimIdentityRefusal, claimPayloadEntries } from "./lookup-claims.js";
 import { appendArchivedLookupTrees, type RefLookupCapture } from "./lookup-trees.js";
 import { withLookupNameIndex } from "./lookup-index.js";
 import { isArchiveRef } from "./archive-read.js";
@@ -40,7 +40,7 @@ export function createRefWriteViews(context: RefBackendContext, tips: ReadonlyMa
   const nextPoints = new Map<string, Promise<RefViewState>>();
   const before = (reference?: RecordReference) => {
     const key = pointViewKey(context, reference);
-    if (key === undefined || !reference) return prior ??= captureRefViewState(context, tips, { archivedRecords: true });
+    if (key === undefined || !reference) return prior ??= captureRefViewState(context, tips);
     let point = priorPoints.get(key);
     if (!point) { point = captureRefPointViewState(context, tips, reference); priorPoints.set(key, point); }
     return point;
@@ -77,7 +77,14 @@ async function lookupView(context: RefBackendContext, state: RefViewState, input
   const missingIdentity = claimIdentityRefusal(input, identity);
   if (missingIdentity) return { status: "refused", refusal: missingIdentity };
   const trees = await lookupViewTrees(context, state, identity);
-  return trees.status === "refused" ? trees : lookupCapturedRefTrees(context, input, trees.result);
+  if (trees.status === "refused") return trees;
+  return lookupCapturedRefTrees(context, input, input.kind === "claim" ? await withClaimPayloads(context, state, input.claim, trees.result) : trees.result);
+}
+
+/** a claim is matched against the content of each record that could hold it, which a captured state lacks for a finished Errand */
+async function withClaimPayloads(context: RefBackendContext, state: RefViewState, claim: CheckoutClaim, capture: RefLookupCapture): Promise<RefLookupCapture> {
+  const objects = await withEntryObjects(context, state.objects, claimPayloadEntries(context, claim, capture.trees));
+  return { ...capture, trees: new Map([...capture.trees].map(([ref, tree]) => [ref, { ...tree, objects }])) };
 }
 
 async function lookupViewTrees(context: RefBackendContext, state: RefViewState, identity: string | null = null): Promise<StoreResult<RefLookupCapture>> {
@@ -269,7 +276,7 @@ function canonicalViewReference(context: RefBackendContext, reference: RecordRef
 }
 
 /** A reference with no live ref reads from the quarters; one whose tree is unavailable may hold its folder, or a later one. */
-function archivedViewRead(context: RefBackendContext, state: RefViewState, reference: RecordReference): StoreResult<StoreRecord> {
+async function archivedViewRead(context: RefBackendContext, state: RefViewState, reference: RecordReference): Promise<StoreResult<StoreRecord>> {
   if (!archivable(context, reference)) return missing(reference, state.saved);
   const unreadable = [...state.refs].find(([ref, captured]) => isArchiveRef(ref) && !captured.entries)?.[0];
   if (unreadable) return { status: "refused", refusal: refObjectFault(unreadable, "missing", {
@@ -279,7 +286,10 @@ function archivedViewRead(context: RefBackendContext, state: RefViewState, refer
   const diagnostic = ended.diagnostics[0];
   if (diagnostic) return { status: "refused", refusal: refDiagnosticRefusal(diagnostic.key.split(":")[0] ?? diagnostic.key, diagnostic) };
   const folder = ended.folders.find(({ owner }) => sameOwner(owner, reference.owner));
-  return folder ? readArchivedFolder(context, folder, reference, state.objects, state.saved) : missing(reference, state.saved);
+  if (!folder) return missing(reference, state.saved);
+  const { family } = context.registry[reference.kind], kind = canonicalPrimaryKind(reference.kind, folder.metadata);
+  const objects = await withEntryObjects(context, state.objects, takenFolderEntries(context, { family, kind }, folder));
+  return readArchivedFolder(context, folder, reference, objects, state.saved);
 }
 
 /** Only a work item or cohort with a UID can have ended into a quarter. */

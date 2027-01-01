@@ -12,3 +12,5 @@ const workItemKinds = Object.values(KIND_REGISTRY).filter(({ family }) => family
 export const listedWorkItemKinds: readonly KindId[] = workItemKinds.filter(isListed);
 /** the work-item kinds no projection lists. finished items keep theirs for good, so listing them would cost more with each. */
 export const unlistedWorkItemKinds: readonly KindId[] = workItemKinds.filter(kind => !isListed(kind));
+/** every kind but those: what a refresh replays, since a change to a record no projection lists moves no file */
+export const replayedKinds: readonly KindId[] = Object.values(KIND_REGISTRY).map(({ id }) => id).filter(kind => !unlistedWorkItemKinds.includes(kind));

@@ -75,8 +75,8 @@ export const storeLatencyBounds: StoreLatencyBounds = {
   rows: {
     "arc status --json": {
       "long-idle": {
-        small: { counts: { gitStarts: 98, decodes: 500, metadataParses: 689, contentParses: 184 } },
-        large: { counts: { gitStarts: 98, decodes: 11000, metadataParses: 8189, contentParses: 184 } },
+        small: { counts: { gitStarts: 98, decodes: 497, metadataParses: 689, contentParses: 182 } },
+        large: { counts: { gitStarts: 98, decodes: 10997, metadataParses: 8189, contentParses: 182 } },
       },
       "caught-up": {
         small: {
@@ -92,11 +92,11 @@ export const storeLatencyBounds: StoreLatencyBounds = {
     "arc agenda session-init --json": {
       "caught-up": {
         small: {
-          counts: { gitStarts: 108, decodes: 616, metadataParses: 224, contentParses: 258 },
+          counts: { gitStarts: 108, decodes: 595, metadataParses: 224, contentParses: 258 },
           medianMs: { linux: 2000, darwin: 4680, win32: 8932 },
         },
         large: {
-          counts: { gitStarts: 108, decodes: 14716, metadataParses: 8024, contentParses: 2358 },
+          counts: { gitStarts: 108, decodes: 14695, metadataParses: 8024, contentParses: 2358 },
           medianMs: { linux: 13062, darwin: 12270, win32: 21733 },
         },
       },
@@ -104,11 +104,11 @@ export const storeLatencyBounds: StoreLatencyBounds = {
     "arc status --session-init --json": {
       "caught-up": {
         small: {
-          counts: { gitStarts: 106, decodes: 549, metadataParses: 207, contentParses: 255 },
+          counts: { gitStarts: 106, decodes: 528, metadataParses: 207, contentParses: 255 },
           medianMs: { linux: 2000, darwin: 3285, win32: 8598 },
         },
         large: {
-          counts: { gitStarts: 106, decodes: 14349, metadataParses: 8007, contentParses: 2355 },
+          counts: { gitStarts: 106, decodes: 14328, metadataParses: 8007, contentParses: 2355 },
           medianMs: { linux: 12761, darwin: 12380, win32: 20994 },
         },
       },
@@ -116,11 +116,11 @@ export const storeLatencyBounds: StoreLatencyBounds = {
     "arc status --session-handoff --json": {
       "caught-up": {
         small: {
-          counts: { gitStarts: 42, decodes: 185, metadataParses: 162, contentParses: 158 },
+          counts: { gitStarts: 42, decodes: 181, metadataParses: 162, contentParses: 157 },
           medianMs: { linux: 1405, darwin: 1275, win32: 2997 },
         },
         large: {
-          counts: { gitStarts: 42, decodes: 6185, metadataParses: 1662, contentParses: 1658 },
+          counts: { gitStarts: 42, decodes: 6181, metadataParses: 1662, contentParses: 1657 },
           medianMs: { linux: 4321, darwin: 3006, win32: 5992 },
         },
       },

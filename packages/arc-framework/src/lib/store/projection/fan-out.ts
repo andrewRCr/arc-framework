@@ -17,7 +17,7 @@ import { observeProjectionConfiguration } from "./command-configuration.js";
 import { createProjectionReadMemo, type ProjectionSource } from "./record-source.js";
 import { readProjectionIndex, commitProjectionIndex, type ProjectionIndexRead } from "./index-file.js";
 import { markStoreRefusal } from "./refusal-mark.js";
-import { layCurrentStateInstead, PROJECTION_REPLAY_LIMIT } from "./refresh.js";
+import { layCurrentStateInstead, readReplayedChanges } from "./refresh.js";
 import type { ProjectionIndex } from "./index-schema.js";
 import { SIBLING_LOCK_WAIT_MS, type ProjectionLockSession } from "./lock.js";
 import { withProjectionFanOutLock } from "./fan-out-lock.js";
@@ -208,7 +208,7 @@ async function refreshTarget(round: FanOutRound, target: FanOutTarget, session: 
 async function windowRoute(round: FanOutRound, root: ProjectionRootState, held: ProjectionIndex,
   own: boolean): Promise<"replay" | "rebuild" | "leave"> {
   if (held.state === null || held.state === round.version) return "replay";
-  const changes = await round.source.changes({ from: held.state, to: round.version, limit: PROJECTION_REPLAY_LIMIT });
+  const changes = await readReplayedChanges(round.source, held.state, round.version);
   if (changes.status === "ok") return "replay";
   if (own && changes.refusal.code === "window-too-long") return "rebuild";
   if (!layCurrentStateInstead(changes.refusal)) root.context.report?.({ path: root.checkout, copy: null, mark: markStoreRefusal(changes.refusal) });

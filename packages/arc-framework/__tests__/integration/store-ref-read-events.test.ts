@@ -1,11 +1,12 @@
 import { channel, subscribe, unsubscribe } from "node:diagnostics_channel";
 import { expect, it, onTestFinished, vi } from "vitest";
-import { createRefFixture } from "../helpers/store/ref-fixture.js";
+import { createRefFixture, type RefConformanceFixture } from "../helpers/store/ref-fixture.js";
 import { seed, success, update } from "../helpers/store/suite-tools.js";
 
 import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
 import { ConflictRecordSchema } from "../../src/lib/store/conflict.js";
-import { RecordReferenceSchema } from "../../src/lib/store/identity.js";
+import { RecordReferenceSchema, type RecordReference, type StateVersion } from "../../src/lib/store/identity.js";
+import type { StoreResult } from "../../src/lib/store/refusal.js";
 import { expandStoredPath } from "../../src/lib/store/stored-path.js";
 import { plantRef } from "../helpers/store/ref-plant.js";
 import { capturedEntries } from "../helpers/store/ref-fixture-plant.js";
@@ -33,6 +34,47 @@ it("publishes each listing record decode and each blob parse", async () => {
   expect(metadata).toEqual(Array.from({ length: 2 }, () => ({ blobId: expect.stringMatching(/^[a-f0-9]{40}$/u), session: null })));
   expect(content).toEqual(Array.from({ length: 2 }, () => ({ blobId: expect.stringMatching(/^[a-f0-9]{40}$/u),
     kind: "work-item/meta", kept: false, session: null })));
+});
+
+it("publishes the name and size of each object it reads, once for each read", async () => {
+  const f = await createRefFixture();
+  const { reference } = await seed(f, f.reference("work-item/meta"));
+  const { ref, path } = expandStoredPath(reference);
+  const [blob] = (await f.ports.exec("git", ["rev-parse", `${ref}:${path}`])).stdout.trim().split("\n");
+  const events = observe("arc:store:object-read") as { count: number; objects: { name: string; size: number }[] }[];
+
+  for (let read = 0; read < 2; read += 1) success(await f.store.read({ reference }));
+
+  const objects = events.flatMap(event => event.objects);
+  expect(events.map(({ count }) => count)).toEqual(events.map(event => event.objects.length));
+  expect(objects.filter(({ name }) => name === blob)).toHaveLength(2);
+  for (const { name, size } of objects) expect((await f.ports.exec("git", ["cat-file", "-s", name])).stdout.trim()).toBe(String(size));
+});
+
+interface LogCase { finished: boolean; read: (f: RefConformanceFixture, meta: RecordReference, from: StateVersion, to: StateVersion) => Promise<StoreResult<unknown>> }
+const besideLog: Record<string, LogCase> = {
+  "a comparison of a live item's named kinds": { finished: false, read: (f, _, from, to) => f.store.changes({ from, to, kinds: ["work-item/meta"] }) },
+  "a comparison of a finished item's named kinds": { finished: true, read: (f, _, from, to) => f.store.changes({ from, to, kinds: ["work-item/meta"] }) },
+  "a read of a finished item's own record": { finished: true, read: (f, reference) => f.store.read({ reference }) },
+  "a saved read of a live item's own record": { finished: false, read: (f, reference, _, asOf) => f.store.read({ reference, asOf }) },
+  "a saved read of a finished item's own record": { finished: true, read: (f, reference, _, asOf) => f.store.read({ reference, asOf }) },
+  "a saved listing of a live item's named kinds": { finished: false, read: (f, _, from, asOf) => f.store.list({ family: "work-item", kinds: ["work-item/meta"], asOf }) },
+};
+
+it.each(Object.entries(besideLog))("%s leaves the item's log unread", async (_, { finished, read }) => {
+  const f = await createRefFixture(), from = await f.settle();
+  const meta = await seed(f, f.reference("work-item/meta"));
+  const log = await seed(f, RecordReferenceSchema.parse({ kind: "work-item/autonomy-log", owner: meta.reference.owner }));
+  if (finished) success(await f.store.write({ ...update(f, meta, meta.content), placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") } }));
+  const to = await f.settle();
+  const { stdout } = await f.ports.exec("git", ["hash-object", "--stdin"], { input: log.content });
+  const events = observe("arc:store:object-read") as { objects: { name: string }[] }[];
+  const logReads = () => events.splice(0).flatMap(({ objects }) => objects).filter(({ name }) => name === stdout.trim()).length;
+
+  expect(JSON.stringify(success(await read(f, meta.reference, from, to)))).toContain(JSON.stringify(meta.content));
+  expect(logReads()).toBe(0);
+  success(await f.store.read({ reference: log.reference, asOf: to }));
+  expect(logReads()).toBe(1);
 });
 
 it("publishes the stored ID parse during Errand claim lookup", async () => {

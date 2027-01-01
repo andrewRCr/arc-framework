@@ -90,7 +90,7 @@ export async function trackedChanges(context: InRepoContext, input: ChangesInput
   for (const reference of input.references ?? []) await changesAdmission(context, reference);
   const commits = await intervalCommits(context, input);
   const revisions = [...new Set([input.from, input.to, ...commits.flatMap((commit) => [commit.revision, ...commit.parents])])];
-  const references = input.references ?? await intervalReferences(context, revisions);
+  const references = (input.references ?? await intervalReferences(context, revisions)).filter(({ kind }) => input.kinds?.includes(kind) ?? true);
   await admitIntervalRecords(context, input, references, revisions);
   const entries: HistoryEntry[] = [];
   for (const commit of commits) {

@@ -29,7 +29,7 @@ export async function readSnapshotRecord(context: RefBackendContext, input: Read
     const named = await bindSavedName(bound, input.reference, tips.result);
     if (named.status === "refused") return atSavedVersion(named, asOf);
     const reference = named.result;
-    const state = namesOwner(reference) ? await captureRefPointViewState(bound, tips.result, reference)
+    const state = namesOwner(reference) ? await captureRefPointViewState(bound, tips.result, reference, { recordAlone: true })
       : await captureRefViewState(bound, tips.result);
     return atSavedVersion(await savedView(bound, state).read({ ...input, reference }), asOf);
   });
@@ -53,7 +53,7 @@ export async function listSnapshotRecords(context: RefBackendContext, input: Lis
 async function snapshotView(context: RefBackendContext, version: StateVersion, input: ListInput): Promise<StoreResult<StoreView>> {
   const tips = await snapshotTips(context, version, input);
   if (tips.status === "refused") return tips;
-  const state = await captureRefViewState(context, tips.result, { identityOnly: rootFamily(input.family) === "project-inbox" });
+  const state = await captureRefViewState(context, tips.result, { identityOnly: rootFamily(input.family) === "project-inbox", kinds: input.kinds });
   const unavailable = [...state.refs].filter(([, group]) => group.entries === undefined).map(([ref]) => ref);
   return unavailable.length ? unavailableSnapshot(context, version, unavailable) : { status: "ok", result: savedView(context, state) };
 }

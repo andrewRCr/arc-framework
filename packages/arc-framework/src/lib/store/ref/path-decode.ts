@@ -101,6 +101,22 @@ export function fixedStoredPathKind(registry: Readonly<Record<KindId, KindDefini
     && kind.id !== "work-item/companion" && kind.id !== "personal/document" && storedKindPattern(kind.ref.path).expression.test(path))?.id;
 }
 
+/** recognize a work item's stored files whose kind a reader takes none of, by name, so that their content can stay unread */
+export function unreadItemFiles(registry: Readonly<Record<KindId, KindDefinition>>, reads: (kind: KindId) => boolean): (path: string) => boolean {
+  const unread = Object.values(registry).flatMap(kind => kind.ref && kind.family === "work-item" && kind.id !== "work-item/companion" && !reads(kind.id)
+    ? [storedKindPattern(kind.ref.path).expression] : []);
+  return path => unread.some(expression => expression.test(path));
+}
+
+/** a work item's stored files that a read of one record takes nothing from. its conflicts, and the primary its folder may
+ * hold under the other primary kind, belong to the read */
+export function filesBesideRecord(registry: Readonly<Record<KindId, KindDefinition>>, { kind }: RecordReference): (path: string) => boolean {
+  return unreadItemFiles(registry, each => each === kind || each === "work-item/meta" || each === "work-item/record" || isConflictKind(each));
+}
+
+/** whether a kind holds the conflicts over other records, which a read of any of those draws from */
+export function isConflictKind(kind: KindId): boolean { return kind.endsWith("/conflict-record"); }
+
 function storedKindPattern(template: string): { expression: RegExp; coordinates: string[] } {
   const coordinates: string[] = [];
   const pattern = escapeRegex(template).replace(/<(slug|uid|person|key)>/gu, (_token, coordinate: string) => {

@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 import type { Slug } from "../kernel/schema/slug.js";
-import { RecordReferenceSchema, RecordVersionSchema, StateVersionSchema, type RecordReference, type StateVersion } from "./identity.js";
+import { KindIdSchema, RecordReferenceSchema, RecordVersionSchema, StateVersionSchema, type RecordReference, type StateVersion } from "./identity.js";
 import { StoredProvenanceSchema } from "./links.js";
 import { BatchCreationReceiptSchema } from "./creation-receipt.js";
 import type { LookupInput, LookupResult } from "./lookup.js";
@@ -27,6 +27,8 @@ export const HistoryInputSchema = z.strictObject({ reference: RecordReferenceSch
   through: HistoryEndSchema.optional() });
 /** Changes between saved states, optionally bound to named records. */
 export const ChangesInputSchema = z.strictObject({ from: StateVersionSchema, to: StateVersionSchema, references: z.array(RecordReferenceSchema).optional(),
+  /** only these kinds' changes, for a reader of most of them. a work item's content of any other kind is never loaded */
+  kinds: z.array(KindIdSchema).min(1).readonly().optional(),
   /**
    * Lets the backend refuse as `window-too-long`, before reading any change, when it estimates that the compared state
    * is more than this many commits behind. The estimate may be low or high: it decides only whether to refuse, never

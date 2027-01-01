@@ -54,7 +54,7 @@ async function compareBoundWindows(context: RefBackendContext, input: ChangesInp
   if (tooLong !== null) return { status: "refused", refusal: tooLong };
   const evidence = new StoreCreationReceiptReader();
   const replay: RefBackendContext = { ...context, replayObjects: true };
-  const readWindow = createChangeWindowReader(replay, evidence);
+  const readWindow = createChangeWindowReader(replay, evidence, input.kinds);
   if (needsLifecycleWindows(context, input.references)) {
     const lifecycle = await lifecycleChangeWindows(context, { ...interval, input }, readWindow, evidence);
     if (lifecycle.status === "refused") return lifecycle;
@@ -136,7 +136,8 @@ async function collectChangeEvents(context: RefBackendContext, input: ChangesInp
     const memo = new HistoricalReadMemo();
     const references = await changeWindowReferences(context, captured.result, projectOwner, memo);
     if (references.status === "refused") return references;
-    const selected = input.references ? references.result.filter((reference) => input.references?.some((requested) => matchesChangeRestriction(requested, reference))) : references.result;
+    const selected = references.result.filter((reference) => (input.kinds?.includes(reference.kind) ?? true)
+      && (input.references?.some((requested) => matchesChangeRestriction(requested, reference)) ?? true));
     const changes = await changeWindowEvents(context, captured.result, selected, window.placements, memo);
     if (changes.status === "refused") return changes;
     events.push(...changes.result);

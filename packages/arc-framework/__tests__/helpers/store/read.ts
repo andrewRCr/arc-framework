@@ -165,6 +165,7 @@ export function changesReference(context: ReferenceContext, input: ChangesInput)
   const restricted = input.references?.map((reference) => recordKey(canonicalReference(context.state, reference)));
   return ok(context.state.events.filter((event) => included.has(event.stateVersion)
     && (context.environment.identity !== undefined || FAMILY_REGISTRY[familyOf(event.reference.kind)].scope !== "identity")
+    && (input.kinds?.includes(event.reference.kind) ?? true)
     && (restricted === undefined || restricted.includes(recordKey(event.reference))))
     .map((event) => historyEntry(context,event)));
 }

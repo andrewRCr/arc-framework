@@ -18,6 +18,7 @@ import { parseHistoryRows, orderHistoryCommits, type HistoryCommit } from "./his
 import { captureHistoricalNamespaces } from "./historical-namespace.js";
 import { refObjectFault } from "./object-fault.js";
 import { missingHistoryRefs } from "./missing-history.js";
+import { unreadItemFiles } from "./path-decode.js";
 
 /**
  * An exact upper commit with an optional older ancestry exclusion. `placements` names each bound an ended owner's latest
@@ -39,18 +40,20 @@ export interface RefChangeInterval { input: ChangesInput; before: ReadonlyMap<st
 export type ChangeWindowReader = (window: RefChangeWindow) => Promise<StoreResult<CapturedChangeWindow>>;
 
 /** Reuse an end ref's captured graph when it also supplies ordinary record events. */
-export function createChangeWindowReader(context: RefBackendContext, evidence = new StoreCreationReceiptReader()): ChangeWindowReader {
+export function createChangeWindowReader(context: RefBackendContext, evidence = new StoreCreationReceiptReader(),
+  kinds?: ChangesInput["kinds"]): ChangeWindowReader {
   const reads = new Map<string, Promise<StoreResult<CapturedChangeWindow>>>();
   return (window) => {
     const key = JSON.stringify([window.ref, window.upper, window.lower, window.paths, window.version]);
     let captured = reads.get(key);
-    if (!captured) { captured = captureChangeWindow(context, window, evidence); reads.set(key, captured); }
+    if (!captured) { captured = captureChangeWindow(context, window, evidence, kinds); reads.set(key, captured); }
     return captured;
   };
 }
 
 /** Read each branch in local-before-remote order, bounded by the caller's exact commits. */
-async function captureChangeWindow(context: RefBackendContext, window: RefChangeWindow, evidence = new StoreCreationReceiptReader()): Promise<StoreResult<CapturedChangeWindow>> {
+async function captureChangeWindow(context: RefBackendContext, window: RefChangeWindow, evidence: StoreCreationReceiptReader,
+  kinds: ChangesInput["kinds"]): Promise<StoreResult<CapturedChangeWindow>> {
   const heads = await readBatchObjects(context, [window.upper, ...window.lower ? [window.lower] : []]);
   if ([...heads.values()].some((object) => object?.type !== "commit")) return { status: "refused", refusal: missingChangeState(window, await missingHistoryRefs(context, [window.ref])) };
   const headReceipts = captureCommitReceipts(heads, window.ref, evidence);
@@ -64,9 +67,10 @@ async function captureChangeWindow(context: RefBackendContext, window: RefChange
   const revisions = [...new Set([...rows.flatMap(({ revision, parents }) => [revision, ...parents]), ...window.lower ? [window.lower] : []])];
   const trees = await readRefTrees(context, new Map(revisions.map((revision) => [revision, revision])), window.paths);
   if (revisions.some((revision) => !trees.has(revision))) return { status: "refused", refusal: missingChangeState(window, await missingHistoryRefs(context, [window.ref])) };
+  const unread = unreadItemFiles(context.registry, kind => kinds?.includes(kind) ?? true);
   // a quarter's window only finds which folders changed, so their metadata is enough
   const contents = isArchiveRef(window.ref) ? archiveMetadataObjects(trees.values())
-    : [...trees.values()].flatMap((entries) => entries.map(({ oid }) => oid));
+    : [...trees.values()].flatMap((entries) => entries.flatMap(({ path, oid }) => unread(path) ? [] : [oid]));
   const objects = await readBatchObjects(context, [...new Set([...revisions, ...contents])]);
   if (revisions.some((revision) => objects.get(revision)?.type !== "commit")) return { status: "refused", refusal: missingChangeState(window, await missingHistoryRefs(context, [window.ref])) };
   const receipts = captureCommitReceipts(objects, window.ref, evidence);

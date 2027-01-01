@@ -171,8 +171,9 @@ describe("an Errand's stored grant", () => {
     expect(success(await h.b.store.pull()).pulls).toMatchObject([{ status: "pulled", notices: [] }]);
     expect(success(await h.b.store.push()).publishes[0]).toMatchObject({ status: "pushed" });
     expect(success(await h.b.store.read({ reference: grant })).content).toContain('"passCeiling":4');
-    for (const rebuild of [false, true]) {
-      expect(await refresh(h.b, rebuild)).toMatchObject({ kind: "ready" });
+    // a refresh that gave up on the grant would rebuild the checkout's files each time
+    for (const [rebuild, applied] of [[false, "replayed"], [true, "rebuilt"]] as const) {
+      expect(await refresh(h.b, rebuild)).toMatchObject({ kind: "ready", applied });
       expect(await laidFiles(h.cloneB)).toEqual([errandFile]);
       expect(await readFile(join(h.cloneB, errandFile), "utf8")).toContain("Sort every import.");
     }
