@@ -18,9 +18,13 @@ export const ReviewStopRequestSchema = z.discriminatedUnion("action", [
 ]);
 export type ReviewStopRequest = z.infer<typeof ReviewStopRequestSchema>;
 
+const OfferedStopDisclosureSchema = AcceptedStopDisclosureSchema.extend({
+  fixTerms: z.string().min(1).optional(),
+});
+
 const header = { schemaVersion: z.literal(1), mode: z.literal("review-stop"), diagnostics: z.tuple([]) };
 export const OfferedReviewStopSchema = z.strictObject({ ...header, state: z.literal("offered"),
-  nextAction: z.literal("obtain-owner-acceptance"), disclosure: AcceptedStopDisclosureSchema,
+  nextAction: z.literal("obtain-owner-acceptance"), disclosure: OfferedStopDisclosureSchema,
   payload: z.strictObject({ offer: AcceptedStopOfferSchema, offerReference }) });
 export type OfferedReviewStop = z.infer<typeof OfferedReviewStopSchema>;
 export const ReviewStopEnvelopeSchema = z.discriminatedUnion("state", [
@@ -31,16 +35,10 @@ export const ReviewStopEnvelopeSchema = z.discriminatedUnion("state", [
 ]);
 export type ReviewStopEnvelope = z.infer<typeof ReviewStopEnvelopeSchema>;
 
-const ResponseStopDisclosureSchema = AcceptedStopDisclosureSchema.extend({
-  fixTerms: z.string().min(1).optional(),
-});
-export const ResponseOfferedReviewStopSchema = OfferedReviewStopSchema.extend({ disclosure: ResponseStopDisclosureSchema });
-export type ResponseOfferedReviewStop = z.infer<typeof ResponseOfferedReviewStopSchema>;
-
 export const ResponseStopPreviewSchema = z.strictObject({
   offer: AcceptedStopOfferSchema,
   criteriaFixFindingIds: z.array(z.string().min(1)).min(1),
-  disclosure: ResponseStopDisclosureSchema.optional(),
+  disclosure: OfferedStopDisclosureSchema.optional(),
 });
 export type ResponseStopPreview = z.infer<typeof ResponseStopPreviewSchema>;
 export const StopUnconfirmedCriteriaSchema = z.array(ReviewLaunchCriterionIdentitySchema).min(1);
