@@ -31,7 +31,7 @@ export interface EntriesRaiseInput extends Omit<RaiseInput, "plan" | "move"> {
 type Asked = Extract<RaiseResult, { outcome: "confirmation-required" }>;
 /** what came of asking for a run of each entry. no Errand is open yet, so a refusal names none */
 export type EntriesRaiseResult = RunRefusal
-  | (Omit<Asked, "errand"> & {
+  | (Omit<Asked, "errand" | "stands"> & {
     /** the entries with an approval, or a conflict over one, that a yes puts this one in place of. the text says so for each */
     readonly replaces: readonly string[];
   })

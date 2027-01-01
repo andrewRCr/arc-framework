@@ -124,7 +124,11 @@ function sayOwed({ stops, decisions, unread }: ReturnType<typeof countOwed>): st
 function describeRaise(raised: RaiseResult, checkoutPath: string, input: SetInput): AutonomySetResult {
   if (raised.outcome === "refused") return refused(raised.reason, raised.condition, raised.remedy, raised.errand === null ? undefined : errandOf(raised.errand, checkoutPath));
   const errand = { operation: "autonomy-set" as const, ...errandOf(raised.errand, checkoutPath) };
-  if (raised.outcome === "confirmation-required") return { ...errand, ...describeQuestion(raised, input), destructiveEffect: "hand over publication and review spend for this Errand" };
+  if (raised.outcome === "confirmation-required") {
+    // the plan alone keeps the stops the Errand has with no run, so a run that stands has to end
+    const question = describeQuestion(raised, input), alone = input.plan === undefined || !raised.stands ? "" : `\n\nIf they approve the plan alone, run: ${["arc", "autonomy", "set", "task", ...input.json === true ? ["--json"] : []].join(" ")}`;
+    return { ...errand, ...question, recommendedPromptText: question.recommendedPromptText + alone, destructiveEffect: "hand over publication and review spend for this Errand" };
+  }
   const { slug } = raised.errand.record, { grant: { id, level, clone, generation, spanStart } } = raised, grant = { id, level, clone, generation, spanStart };
   const owed = countOwed({ status: "whole", ...raised.owed }), applied = { ...errand, outcome: "applied" as const, grant, owed };
   if (raised.outcome === "resumed") return { ...applied, change: "resumed", answered: { suspensions: [...raised.suspensions], stops: [...raised.stops] },

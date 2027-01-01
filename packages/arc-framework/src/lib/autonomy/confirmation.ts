@@ -292,6 +292,6 @@ function questionWords({ work }: Shown): string[] {
     : [`a run of \`${work.slug}\``, "to", "on it to"];
   return work.plan === null
     ? [stands ? "A no leaves what stands as it is." : "A no gives no grant, and the Errand keeps the stops it has now.", `**Do you approve ${run} ${on} its merge ask?**`]
-    : [`You can also approve the plan alone. ${stands ? "That gives no new grant and leaves the one that stands as it is." : "That gives no grant, and the Errand keeps the stops it has without one."}`,
+    : [`You can also approve the plan alone. ${stands ? "That gives no new grant and ends what stands, and the Errand keeps the stops it has without one." : "That gives no grant, and the Errand keeps the stops it has without one."}`,
       `**Do you approve this plan, and ${run} ${through} the merge ask?**`];
 }

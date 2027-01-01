@@ -84,6 +84,7 @@ it("gives a run only on an answer to the text it printed, and replaces it only o
   expect(asked.generation).toBe(`errand-v1/tidy-imports/${asked.subject.claimId}`);
   for (const part of [asked.confirmation.text, asked.preflight.text, `arc autonomy set merge-ready --plan ${plan} --confirm ${asked.confirmation.id}`]) expect(read.stderr).toContain(part);
   expect(asked.recommendedPromptText).toContain(`--confirm ${asked.confirmation.id} --json`);
+  expect(asked.recommendedPromptText).not.toContain("arc autonomy set task");
   await expect(stored()).rejects.toThrow();
 
   const given = await ask([...set, plan, "--confirm", asked.confirmation.id], 0), first = await stored();
@@ -99,6 +100,8 @@ it("gives a run only on an answer to the text it printed, and replaces it only o
   const again = await over([], 1);
   if (again.outcome !== "confirmation-required") throw new Error(JSON.stringify(again));
   expect(again.recommendedPromptText).toContain("with the same plan on stdin");
+  // the plan alone keeps the stops the Errand has with no run, so the one that stands has to end
+  expect(again.recommendedPromptText).toContain("If they approve the plan alone, run: arc autonomy set task --json");
   expect(await over(["--confirm", again.confirmation.id], 0)).toMatchObject({ outcome: "applied", replaced: first.grant.id });
   const second = await stored();
   expect(second.grant).toMatchObject({ plan: "Sort by hand.\n", confirmation: again.confirmation });

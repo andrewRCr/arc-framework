@@ -127,6 +127,16 @@ describe("a run given over what already stands", () => {
       expect.objectContaining({ id: second.grant.generation, kind: "given", grant: second.grant.id })]);
     expect(await errand.standing(a)).toMatchObject({ state: "in-force", release: { generation: second.grant.generation }, owed: { unansweredStops: [{ id: "aaaaaaaa" }] } });
   });
+  it("is held to a plan approved with it, and the plan approved alone leaves no run to a session that comes later", async () => {
+    const errand = await errandToRaise(), { h: { a } } = errand, first = await errand.give(a, { plan: null });
+    const second = await errand.give(a, { plan: PLAN });
+    expect(second).toMatchObject({ replaced: first.grant.id, grant: { plan: PLAN } });
+    expect(asked(await errand.raise(a, { plan: "Sort them by hand." }))).toMatchObject({ stands: true, confirmation: { text: expect.stringContaining("approve the plan alone. That gives no new grant and ends what stands") } });
+    await errand.end(a);
+    expect(await errand.standing(a)).toMatchObject({ state: "none", release: null });
+    // asking with nothing new goes on with a run that stands, and here there is none to go on with
+    expect(asked(await errand.raise(a, { plan: null }))).toMatchObject({ because: "not-answered", stands: false });
+  });
   it("ends nothing where the log has ended the grant already", async () => {
     const errand = await errandToRaise(), { h: { a } } = errand, first = await errand.give(a);
     await errand.add(a, "aaaaaaaa", { ...ENTRIES.ended, grant: first.grant.id });

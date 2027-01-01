@@ -51,6 +51,8 @@ export type RaiseResult = RunRefusal | ResumedRun
     /** no answer was given, the one given is for another text, or a record changed between its check and the write */
     readonly because: "not-answered" | "text-changed" | "records-changed";
     readonly errand: HeldErrand;
+    /** whether a grant stands already, which a yes replaces and a yes to the plan alone ends */
+    readonly stands: boolean;
     readonly confirmation: Pick<Confirmation<unknown>, "id" | "text">;
     readonly preflight: Preflight;
   }
@@ -101,8 +103,8 @@ interface Question {
 }
 type Resumable = { readonly outcome: "resumable" } & Pick<Question, "errand" | "standing">;
 
-function ask({ errand, confirmation: { id, text }, preflight }: Question, because: Extract<RaiseResult, { outcome: "confirmation-required" }>["because"]): RaiseResult {
-  return { outcome: "confirmation-required", because, errand, confirmation: { id, text }, preflight };
+function ask({ errand, standing, confirmation: { id, text }, preflight }: Question, because: Extract<RaiseResult, { outcome: "confirmation-required" }>["because"]): RaiseResult {
+  return { outcome: "confirmation-required", because, errand, stands: standing.state !== "none", confirmation: { id, text }, preflight };
 }
 
 /** the project's settings where they let a run be given */

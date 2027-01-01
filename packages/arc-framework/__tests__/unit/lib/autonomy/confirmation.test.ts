@@ -140,11 +140,11 @@ describe("the one question", () => {
       "**Do you approve this plan, and a run of `tidy-imports` on it to the merge ask?**"],
     ["no plan", { plan: null }, "A no gives no grant, and the Errand keeps the stops it has now.", "**Do you approve a run of `tidy-imports` to its merge ask?**"],
     ["a plan over a standing grant", stands(),
-      "That gives no new grant and leaves the one that stands as it is.", "**Do you approve this plan, and a run of `tidy-imports` on it to the merge ask?**"],
+      "You can also approve the plan alone. That gives no new grant and ends what stands, and the Errand keeps the stops it has without one.", "**Do you approve this plan, and a run of `tidy-imports` on it to the merge ask?**"],
     ["no plan over a standing grant", { plan: null, ...stands() }, "A no leaves what stands as it is.",
       "**Do you approve a run of `tidy-imports` to its merge ask?**"],
     ["a move", { plan: null, ...stands({ move: CLONES }) }, "A no leaves what stands as it is.", "**Do you approve moving the run of `tidy-imports` to this clone, and on to its merge ask?**"],
-    ["a plan for a move", stands({ move: CLONES }), "That gives no new grant and leaves the one that stands as it is.",
+    ["a plan for a move", stands({ move: CLONES }), "You can also approve the plan alone. That gives no new grant and ends what stands, and the Errand keeps the stops it has without one.",
       "**Do you approve this plan, and moving the run of `tidy-imports` to this clone, to follow it to the merge ask?**"],
   ])("closes the text and names the alternative before it, with %s", (_with, work, alternative, question) => {
     const text = textOf(work);
