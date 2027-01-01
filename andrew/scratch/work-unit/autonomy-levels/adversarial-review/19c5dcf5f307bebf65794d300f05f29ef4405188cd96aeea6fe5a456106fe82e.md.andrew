@@ -1,0 +1,109 @@
+findings:
+  - id: F1
+    title: Restoring a setting can turn an accepted start without a run into a granted start
+    severity: major
+    locus: 'Spec D3.5:963–969,979–995, Tasks 5.2.a–b and 5.3:726–735,752–754'
+    evidence: >-
+      Probed the shipped offer and open guard with a read-only queue and inbox in review-probes/fold-probes.mjs.
+      In packages/arc-framework/src/lib/inbox/errand-start-entry.ts:35,108–118,128–132, the accepted offer still
+      passes on its unchanged key and entry version. Traced packages/arc-framework/src/handlers/errand.ts:521–539
+      and handlers/errand-entry-storage.ts:34–49. Open reads the current protection and pulls before planning
+      adoption. The new Task 5.3 branch leaves the original approval in place, and D3.5 and Task 5.2.a transfer
+      a matching approval when the settings at open permit it.
+    rationale: >-
+      If the ceiling is restored after an offer that promised a start without a run, the offer guard can still
+      pass and the same approval can transfer. No edit, reorder, new grant, or replacement is needed. The plan
+      needs to bind the accepted no-run choice at admission and exercise restoration between the offer and open.
+    fails: 'New failure and completeness in the round-one F4 repair.'
+
+  - id: F2
+    title: The hosted conflict-push result rejects typed instructions to supply the latest generation
+    severity: major
+    locus: 'Task 3.4:487–503, Task 6.2.a, and the push-for-hosted continuation'
+    evidence: >-
+      Probed the shipped result schemas in review-probes/fold-probes.mjs. A continuation that advertises
+      autonomyGeneration in supply passes ReviewContinuationSchema and fails the nested push-for-hosted result
+      with an unrecognized supply key. Traced packages/arc-framework/src/scripts/integration/errand-base-reconcile.ts:65–70,219–230
+      and errand-base-review.ts:34–47,136–151. The nested result uses the strict SpineRemedySchema, defined at
+      spine-refusal.ts:16–25. The shipped arc/system/methods/code-review.md:61–63 allows only input additions
+      named in supply, and arc/system/workflows/arc/supplemental/run-errand.md:449–454 runs the supplied
+      continuation after the push.
+    rationale: >-
+      A held push can be approved with the grant still in force. The stripped continuation then needs its
+      generation added by the caller, while Task 3.1 refuses a missing generation. The new ending-grant test
+      needs no field addition and can pass without proving that path. Carry the rule through the printed
+      result schema and workflow, and exercise a push answer that leaves the grant standing.
+    fails: 'Propagation and completeness in the round-one F7 repair.'
+
+  - id: F3
+    title: An unrecordable recovery stop has no answer the new universal contract can log
+    severity: major
+    locus: 'Spec D2.9 and D4.2:1271–1275, Tasks 6.2.c–d:908–920'
+    evidence: >-
+      Traced packages/arc-framework/src/handlers/recover.ts:107–136,158–176. handleRecoverAudit can emit
+      seed-locus-unresolved and return before binding any checkout. The shipped
+      packages/arc-framework/arc/system/workflows/arc/session-lifecycle/session-recover.md:27–46 still discloses
+      that stop and allows a fresh Owner acknowledgement to authorize fresh-session re-entry. D2.9 and Task
+      6.2.c retain disclosure when the stopped session cannot write a stop. D2.5 and Task 2.4.b require
+      an answer to name an existing stop and use one of its offered answers. The new Task 6.2.d explicitly
+      requires a note prelude and a logged answer before any way on for every named workflow ask.
+    rationale: >-
+      When recovery cannot identify the work item, no successful note result or stop ID exists. The plan
+      leaves the builder to choose whether a fresh session can act on the acknowledgement, must reconstruct
+      a missing stop, or must block re-entry. Define what is shown and what permits re-entry on the no-write
+      branch, and give that branch its own test condition.
+    fails: 'New failure and completeness in the round-one F5 repair.'
+
+  - id: F4
+    title: A corrected review disposition can still ask and act outside the prelude contract test
+    severity: major
+    locus: 'Spec D4.2:1271–1275, Tasks 6.2.b–d, and shipped review-response § Correct an approved disposition before response performance'
+    evidence: >-
+      Traced. packages/arc-framework/arc/system/methods/code-review.md:337–349 sends the selected response
+      action through review-response. In packages/arc-framework/arc/system/methods/review-response.md:90–115
+      the proposal can be corrected before the approved fix commits, including on an Errand. That method shows
+      a successor report for fresh approval and submits the reply. packages/arc-framework/src/scripts/review-gate/runtime/respond-command.ts:2147–2164,2174–2184
+      composes an awaiting-approval result with supersedes and validates the fresh reply against the bound ask.
+      Tasks 6.2.b–d cover asks in the listed texts and leave the review-response method and its separate ask path
+      outside those tests.
+    rationale: >-
+      A first findings ask can have the new prelude while the corrected approval is still presented and
+      acted on through review-response without one. The workflow edits and their test need to reach the
+      method's fresh approval, or explicitly apply the same prelude and answer rule to that nested ask.
+    fails: 'Propagation and completeness in the round-one F5 repair.'
+
+  - id: F5
+    title: A warm close can offer the next run using a different checkout's settings
+    severity: major
+    locus: 'Spec D3.5:979–985 and Task 5.3:722–732, settings for an offer made by close'
+    evidence: >-
+      Probed readConfigSettings against two checkout roots in review-probes/fold-probes.mjs. The same shipped
+      reader returned full for one root and partial for the other. Traced
+      packages/arc-framework/src/handlers/errand.ts:1352–1358. closeFullProtectionErrand passes the primary
+      checkout as the inbox context root and the parent path separately. In lib/errand/terminal-authority.ts:197–204,
+      restorationCheckout can choose the live parent. The shipped run-errand.md:530–535 runs the accepted open
+      from restorationCheckoutPath. runErrandOpenHandler reads its invocation checkout's settings at errand.ts:521–531.
+    rationale: >-
+      Applying the new check to the existing inbox context can print an automatic start from a full primary
+      when the warm continuation will run under partial protection. With the settings reversed, it can ask
+      for a start without a run even though the actual start checkout allows the saved approval. The task
+      needs to name which checkout supplies the offer's settings and cover a warm close where they differ.
+    fails: 'Behavioral grounding and propagation in the round-one F4 repair.'
+
+withstood:
+  - >-
+    Probed both kept document pairs in review-probes/fold-probes.mjs. The after copies match the active files,
+    and the settled specification criteria are byte-identical. identifyCriteria and bindReviewLaunchCriteria
+    keep Success Criteria > 26 and > 30 as separate marks after the wording move. Traced Task 5.5 and
+    errand-merge-release D4, D6, D10 and D12. The change-gate exclusion stays with the retained row, and the
+    note now identifies only the rows that transfer with the second-step merge.
+  - >-
+    Traced the steady-state close and open for the two supported blocking settings. D3.5 and Tasks 5.2.b
+    and 5.3 test both an unchanged and an edited approval. The two settings suppress an unusable renewal
+    while the ordinary entry eligibility checks remain in force.
+  - >-
+    Traced the named successful note paths through run-errand, code-review and session-handoff. The new
+    common rule requires the prelude and answer order for their held pushes and review asks. It leaves
+    review's exact report and its own response binding in place.
+
+verdict: 'No. The repairs leave unresolved behavior at queue admission, conflict continuation, and workflow asks. Fold scope at e3114431c6, independent runner, no session files loaded.'
