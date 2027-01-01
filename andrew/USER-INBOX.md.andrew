@@ -1319,13 +1319,21 @@
 ### `[ ]` **Let one answer approve a list of merges, if the count of fallbacks says to**
 
 - _WU_Target:_ `TBD`
-- _Shapes:_ `` `draft-errand-merge-release.md` § The merge given ahead ("Not built: one answer for a list of merges") ``
+- _Shapes:_ `` `errand-merge-release`: its rollout, and one answer for a list of merges ``
 - _Created:_ `2026-12-23`
 - _Id:_ `41e9d70b`
 
-- _Observation:_ A merge approval given ahead (`errand-merge-release`) falls back to today's merge ask whenever a condition fails at the exact head, and each fallback takes its own ask. One answer for a list of such merges was set aside when that unit was designed, until use shows how many merges still fall back. The count reads merges made after that unit lands, so the question has to outlive it.
-- _Approach:_ The project manager counts the first 30 merges where the word could have been given, with the reason for each that fell back to an ask. Build the list if at least a third fell back and they tend to wait in groups; otherwise close this entry with the count.
-- _Captured during:_ `autonomy-levels` draft-design, at the cohort's cut
+- _Observation:_ A merge approval given ahead (`errand-merge-release`) falls back to today's merge ask whenever a
+  condition fails at the exact head, and each fallback takes its own ask. One answer for a list of such merges was set
+  aside when that unit was designed, until use shows how many merges still fall back. The count reads merges made after
+  that unit lands, so the question has to outlive it.
+- _Approach:_ The project manager counts the first 30 merges where the word could have been given, with the reason for
+  each that fell back to an ask. The count answers two questions:
+    - **A list of merges:** build it if at least a third fell back and they tend to wait in groups.
+    - **Other asks:** whether any ask outside the design's three should be able to give a merge too.
+- _When answered:_ close this entry with the count, unless one of the two is to be built.
+- _Captured during:_ `autonomy-levels` draft-design, at the cohort's cut; the second question came from
+  `errand-merge-release`'s finished spec.
 
 ### `[ ]` **Consider a light entry point for a single short task**
 
