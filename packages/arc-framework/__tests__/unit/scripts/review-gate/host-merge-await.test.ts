@@ -13,6 +13,7 @@ import {
 import { awaitHostMerge } from "../../../../src/scripts/review-gate/host-merge-await.js";
 import type { HostHoldPorts } from "../../../../src/scripts/review-gate/host-hold.js";
 import type { HostMergeReading } from "../../../../src/scripts/review-gate/host-merge-verdict.js";
+import type { MergeMethod } from "../../../../src/scripts/review-gate/merge-method.js";
 import { assertSchemaAccepts } from "../../../helpers/schema-assertion.js";
 
 const target = { repository: "owner/repo", pullRequest: 42, headSha: "a".repeat(40) };
@@ -92,7 +93,7 @@ function hostThatShows(scenes: readonly Scene[]) {
 const bounds = { timeoutMs: 2_000, pollIntervalMs: 500 };
 
 /** wait on a host that shows these scenes, and say how many readings it took */
-async function waitOn(scenes: readonly Scene[], mergeLock: "draft" | "none" = "none", method: "rebase" | null = null) {
+async function waitOn(scenes: readonly Scene[], mergeLock: "draft" | "none" = "none", method: MergeMethod | null = null) {
   const { ports, clock, readings } = hostThatShows(scenes);
   const result: ChecksAwaitResult = await awaitHostMerge({ ...target, ...bounds, forMerge: true }, { ports, clock, mergeLock, method });
   return { result: assertSchemaAccepts(ChecksAwaitResultSchema, result), readings: readings() };
@@ -139,6 +140,31 @@ describe("waiting on a rebase merge", () => {
       { verdict: { ...allowed, rebaseable: null }, checks: [lint] },
       { verdict: allowed, checks: [lint] },
     ], "none", "rebase")).resolves.toEqual({ result: settledAllowed, readings: 2 });
+  });
+});
+
+describe("waiting on a branch whose rules the merge cannot meet", () => {
+  const readsCheckDifferently = { ...settledAllowed, detail: expect.stringContaining("build is unfinished") };
+  const restrictions: { name: string; rules: Partial<BranchRules> }[] = [
+    { name: "merges through a queue", rules: { mergeQueue: true } },
+    { name: "forbids the method", rules: { mergeMethods: { merge: false, rebase: true, squash: true } } },
+  ];
+
+  it.each(restrictions)("ends at once where the branch $name and the host allows the merge", async ({ rules }) => {
+    await expect(waitOn([{ verdict: allowed, checks: [build], rules }], "none", "merge"))
+      .resolves.toEqual({ result: readsCheckDifferently, readings: 1 });
+  });
+
+  it.each(restrictions)("ends at once where the branch $name and a hold clears while ARC explains it", async ({ rules }) => {
+    await expect(waitOn([{ verdict: held, next: allowed, checks: [lint], rules }], "none", "merge"))
+      .resolves.toEqual({ result: settledAllowed, readings: 1 });
+  });
+
+  it.each(restrictions)("waits for a run that decides where the branch $name and names no check", async ({ rules }) => {
+    await expect(waitOn([
+      { verdict: allowed, checks: [build], rules: { ...rules, ...noCheckNamed } },
+      { verdict: allowed, checks: [lint], rules: { ...rules, ...noCheckNamed } },
+    ], "none", "merge")).resolves.toEqual({ result: settledAllowed, readings: 2 });
   });
 });
 

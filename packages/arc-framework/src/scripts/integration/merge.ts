@@ -861,9 +861,7 @@ async function stopDeliveryOnChecks(attempt: MergeAttempt, target: IntegrationMe
     case "not-required":
     case "unreported": {
       const liveTarget = IntegrationMergeTargetSchema.parse(await dependencies.refreshTarget(target));
-      const unmoved = liveTarget.repository === target.repository && liveTarget.pullRequest === target.pullRequest
-        && liveTarget.baseRef === target.baseRef && liveTarget.headRef === target.headRef && liveTarget.headSha === target.headSha;
-      return unmoved ? undefined : invalidated(attempt, "head-mismatch",
+      return sameTarget(liveTarget, target) ? undefined : invalidated(attempt, "head-mismatch",
         { approvedHead: target.headSha, actualHead: liveTarget.headSha, checkpointTarget: target, liveTarget }, target);
     }
   }
@@ -950,7 +948,7 @@ async function runIntegrationMerge(attempt: MergeAttempt, observeAfterBaseMove =
     if (
       status.actualHead !== checkpoint.approvedHead
       || liveTarget.headSha !== checkpoint.approvedHead
-      || liveTarget.repository !== checkpoint.target.repository
+      || liveTarget.repository.toLowerCase() !== checkpoint.target.repository.toLowerCase()
       || liveTarget.pullRequest !== checkpoint.target.pullRequest
       || liveTarget.baseRef !== checkpoint.target.baseRef
       || liveTarget.headRef !== checkpoint.target.headRef

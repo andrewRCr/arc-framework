@@ -10,6 +10,6 @@ export function describeMergeWithoutReview({ workItem, mergeLock }: {
     ...(mergeLock === "draft" ? ["Mark it ready there first if it is a draft."] : []),
     workItem === "errand"
       ? "After it merges, ARC closes the Errand fully."
-      : "After it merges, resume the design unit's integration, which confirms the merge and archives the unit.",
+      : "After it merges, resume the design unit's integration, which confirms the merge and says what is left.",
   ].join(" ");
 }

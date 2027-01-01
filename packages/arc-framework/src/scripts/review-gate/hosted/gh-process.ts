@@ -281,8 +281,8 @@ export async function readGhReviewThreadPages(
     const output = await readHosted(runner, [
       "graphql",
       "--raw-field", `query=${query}`,
-      "-F", `owner=${owner ?? ""}`,
-      "-F", `repo=${repo ?? ""}`,
+      "--raw-field", `owner=${owner ?? ""}`,
+      "--raw-field", `repo=${repo ?? ""}`,
       "-F", `number=${target.pullRequest}`,
       ...(threadCursor === null ? [] : ["-F", `threadCursor=${threadCursor}`]),
     ], options);

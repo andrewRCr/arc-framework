@@ -99,6 +99,15 @@ const findingOrder: Record<HostHoldFinding["kind"], number> = {
   "review-required": 0, "changes-requested": 0, "threads-open": 1, "check-failed": 2, "check-unfinished": 3,
 };
 
+/** how many of one kind a text lists before it says how many more there are */
+const LISTED = 5;
+
+/** list the first few and say how many more there are, so a long list leaves room for what to do next */
+export function listFew(items: readonly string[], more: (count: number) => string): string[] {
+  const left = items.length - LISTED;
+  return left > 0 ? [...items.slice(0, LISTED), more(left)] : [...items];
+}
+
 function describeFinding(finding: HostHoldFinding): string {
   switch (finding.kind) {
     case "check-unfinished":
@@ -108,16 +117,27 @@ function describeFinding(finding: HostHoldFinding): string {
     case "review-required":
       return "A review is required. Get approval on the pull request.";
     case "changes-requested": {
-      const authors = finding.blockingReviews.map(({ author }) => author).join(", ");
+      const authors = listFew(finding.blockingReviews.map(({ author }) => author), count => `and ${count} more`).join(", ");
       const who = authors ? ` by ${authors}` : "";
       return `Changes requested${who}. Address the feedback and ask for another review.`;
     }
     case "threads-open": {
       const noun = finding.count === 1 ? "thread" : "threads";
-      const urls = finding.urls.filter((url) => url !== null).join(" ");
+      const urls = listFew(finding.urls.filter((url) => url !== null), count => `and ${count} more.`).join(" ");
       return [`Resolve ${finding.count} open review ${noun} on the pull request.`, urls].filter(Boolean).join(" ");
     }
   }
+}
+
+function describeFindings(findings: readonly HostHoldFinding[]): string[] {
+  const describe = (matches: (kind: HostHoldFinding["kind"]) => boolean) =>
+    findings.filter(({ kind }) => matches(kind)).map(describeFinding);
+  return [
+    ...describe((kind) => kind !== "check-failed" && kind !== "check-unfinished"),
+    ...listFew(describe((kind) => kind === "check-failed"), count => `${count} more ${count === 1 ? "check" : "checks"} failed.`),
+    ...listFew(describe((kind) => kind === "check-unfinished"),
+      count => `${count} more ${count === 1 ? "check is" : "checks are"} unfinished.`),
+  ];
 }
 
 function holdEffect(findings: HostHoldFinding[], unread: string[]): Explained["effect"] | null {
@@ -130,7 +150,7 @@ function holdEffect(findings: HostHoldFinding[], unread: string[]): Explained["e
 export function describeHold(
   findings: HostHoldFinding[], unread: string[], effect: Explained["effect"], draftOrLifted: boolean,
 ): string {
-  const details = [...findings.map(describeFinding), ...unread];
+  const details = [...describeFindings(findings), ...unread];
   if (effect === "wait") details.push("Wait for the checks to finish, then continue.");
   if (draftOrLifted && findings.some(({ kind }) => kind === "check-unfinished")) {
     details.push("If one runs only on a ready pull request, or starts again when it is marked ready, "

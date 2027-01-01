@@ -46,6 +46,18 @@ describe("GitHub open review threads", () => {
       .resolves.toEqual([{ url: url(1) }, { url: null }, { url: url(4) }]);
   });
 
+  it("sends a repository named like a number as text", async () => {
+    const asked: (readonly string[])[] = [];
+    const runner: HostedProcessRunner = { run: async (args) => {
+      asked.push(args);
+      return { stdout: JSON.stringify(page([], null)), stderr: "" };
+    } };
+    await createGhOpenThreadsPort(runner).readOpen("404/2048", pullRequest, new AbortController().signal);
+    // gh reads a number, a boolean or null out of a value that `-F` passes
+    const sentAsText = asked[0]?.filter((_, index, args) => args[index - 1] === "--raw-field");
+    expect(sentAsText).toEqual(expect.arrayContaining(["owner=404", "repo=2048"]));
+  });
+
   it("reports pagination failure instead of returning a partial list of threads", async () => {
     const runner: HostedProcessRunner = {
       async run() {

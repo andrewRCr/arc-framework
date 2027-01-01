@@ -1,6 +1,8 @@
 /** the checkpoint asks the host last: what each answer gives, and what each stop tells its reader */
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { readCommandResult } from "../../../../src/handlers/command-result-reading.js";
+import { handleIntegrationCheckpoint } from "../../../../src/handlers/integration.js";
+import { runWithResultOutput } from "../../../../src/lib/result-output-scope.js";
 import { recordReferences } from "../../../../src/lib/store/identity.js";
 import type { BaseMergePort } from "../../../../src/scripts/base/merge.js";
 import { checkpointIntegration, type IntegrationCheckpointDependencies } from "../../../../src/scripts/integration/checkpoint.js";
@@ -136,7 +138,7 @@ describe("what the host's answer gives a checkpoint", () => {
     { name: "a missing review", ports: explaining({ review: { read: async () => ({ state: "approval-required" }) } }),
       evidence: { ...nothingFound, findings: [{ kind: "review-required" }] },
       says: ["A review is required. Get approval on the pull request.", "whose account may bypass the branch's rules can merge",
-        "resume the design unit's integration, which confirms the merge and archives the unit"] },
+        "resume the design unit's integration, which confirms the merge and says what is left"] },
     { name: "requested changes", evidence: { ...nothingFound, findings: [{ kind: "changes-requested", blockingReviews: changesRequested }] },
       ports: explaining({ review: { read: async () => ({ state: "changes-requested", blockingReviews: changesRequested }) } }),
       says: ["Changes requested by reviewer. Address the feedback and ask for another review."] },
@@ -416,6 +418,16 @@ describe("the ready checkpoint's check line", () => {
     if (result.state !== "ready") throw new Error("expected a ready checkpoint");
     expect(result.payload.interlockSurface.machineEvidence.text.split("\n").filter(text => text.startsWith("- "))).toEqual([line]);
     expect(handles).toHaveLength(1);
+  });
+
+  it.each([{ name: "no check has reported", checks: unreported, notes: [`Note: ${HEAD_CHECKS_UNREPORTED_NOTE}`] },
+    { name: "every check passed", checks: checkReading("green"), notes: [] }])("prints $notes.length notes where $name", async ({ checks, notes }) => {
+    const { result } = await checkpoint({ checks });
+    expect(result).toMatchObject({ state: "ready" });
+    const write = vi.spyOn(process.stdout, "write").mockReturnValue(true);
+    onTestFinished(() => { write.mockRestore(); });
+    await runWithResultOutput("reading", () => handleIntegrationCheckpoint("example", {}, undefined, { checkpoint: async () => result }));
+    expect(String(write.mock.calls[0]?.[0]).split("\n").filter(line => line.startsWith("Note: "))).toEqual(notes);
   });
 });
 

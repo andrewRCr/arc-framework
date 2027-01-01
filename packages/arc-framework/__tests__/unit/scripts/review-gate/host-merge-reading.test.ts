@@ -278,16 +278,23 @@ describe("a verdict that changes while ARC explains it", () => {
     expect(await decide(host)).toEqual({ outcome: "proceed", verdict: "allowed" });
   });
 
-  it.each([
-    { name: "no reported checks", checks: checkPort([]) },
-    { name: "unavailable checks", checks: { ...checkPort([]), readRequiredChecks: unexpected("the check run") } },
-  ])("keeps the step's own reading when the explanation has $name", async ({ checks }) => {
+  it("keeps the step's own reading when the explanation finds no reported checks", async () => {
     const host = changingHost(allowed, {
-      checks,
+      checks: checkPort([]),
       rules: { read: async () => ({ ...rules, requiredStatusCheck: "none" }) },
     });
     expect(await decide(host, { checks: await checkReading("failed") })).toMatchObject({
       outcome: "stop", reason: "checks-failed",
+    });
+  });
+
+  it("retries when the explanation's later read of the checks failed on a branch that names no check", async () => {
+    const host = changingHost(allowed, {
+      checks: { ...checkPort([]), readRequiredChecks: unexpected("the check run") },
+      rules: { read: async () => ({ ...rules, requiredStatusCheck: "none" }) },
+    });
+    expect(await decide(host, { checks: await checkReading("green") })).toMatchObject({
+      outcome: "retry", reason: "checks-unavailable", unread: [expect.stringContaining("the check run")],
     });
   });
 

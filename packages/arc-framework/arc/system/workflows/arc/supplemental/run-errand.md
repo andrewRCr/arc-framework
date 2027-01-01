@@ -362,7 +362,8 @@ pass for the same content counts. Save each result as it arrives, for [the landi
    - `reconcile-base`, `reconcile-regenerable`, or `stop` with a base-merge command: fill in `mergeMethod` as its
      `supply` directs, using the resolved method and fingerprint. Run the printed command without a merge approval.
      Follow Step 6's base-merge results. A hand-resolved conflict takes Step 3's interlock before its commit.
-   - `await`: run the printed `--for-merge` wait, then send the merge act again using its `retry`.
+   - `await`: run the printed `--for-merge` wait, then send the merge act again using its `retry`. If the wait ends
+     with a check still unfinished, show the approver its printed instructions and stop.
    - `retry`: send the merge act again using its continuation.
    - Other `stop`: surface and follow the printed findings, then use the continuation to send the act again once the
      findings clear. If it supplies `release`, offer that command to lift the draft lock so a reviewer can be asked.
@@ -381,15 +382,15 @@ pass for the same content counts. Save each result as it arrives, for [the landi
 
 > [!IMPORTANT]
 > `integration-interlock`: Stop after the exact Errand merge request is settled. Surface the request, exact head,
-> verification, approved responses already performed, proposed final dispositions, required checks and approvals, and
-> base freshness. Show the act's verdict and any note. Name the last observed base OID as freshness evidence and
-> describe any overlap from the base merge. Required checks cover the approved head unless the host supplies a stronger
-> currency guarantee. The base can still move during the host's merge call. State that completed responses are not
-> re-approved at this gate. Say what review covered: a clean result, review off, or the risk the Owner accepted, which
-> is never a clean result. Under an accepted stop, later findings stay outside ARC's review. Approval covers the exact
-> request and its bounded wait. It applies remaining dispositions and channel settlement, releases the draft lock, and
-> authorizes the exact-head merge. A redirect may select another complete review pass or release-only for asynchronous
-> host review or later manual merge. Close with `Approve (or redirect)?`.
+> verification, approved responses already performed, proposed final dispositions, and base freshness. Show
+> the act's verdict and any note. Name the last observed base OID as freshness evidence and describe any overlap from
+> the base merge. Required checks cover the approved head unless the host supplies a stronger currency guarantee. The
+> base can still move during the host's merge call. State that completed responses are not re-approved at this gate. Say
+> what review covered: a clean result, review off, or the risk the Owner accepted, which is never a clean result. Under
+> an accepted stop, later findings stay outside ARC's review. Approval covers the exact request and its bounded wait. It
+> applies remaining dispositions and channel settlement, releases the draft lock, and authorizes the exact-head merge. A
+> redirect may select another complete review pass or release-only for asynchronous host review or later manual merge.
+> Close with `Approve (or redirect)?`.
 
 **Another complete pass** is recorded with
 `arc review status --target <targetRef> --additional-pass '<authorization>' --json`. Pass
@@ -440,7 +441,8 @@ This separate operation authorizes no merge. Otherwise, continue to the terminal
    - `merged / run-quality-gates` — when `dependencyChange` is not null, reinstall the project's dependencies first.
      Then run its continuation, the check of the merged head, take that head through Step 3, and return to Step 5.
    - `skipped-clean / continue-reconcile`, `base-moved / rerun-checkpoint`, `head-moved / rerun-checkpoint`, and
-     `head-contained-by-base / rerun-checkpoint` return to Step 5 without gates or push.
+     `head-contained-by-base / rerun-checkpoint` return to Step 5 without gates or push. After an approval,
+     `base-moved / rerun-checkpoint` sends the approved merge request again instead.
    - `conflict / stop` with a `remedy` leaves the merge in progress. Resolve the named paths, stop as Step 3 says before
      committing, then run the remedy, with `localCodeReaderUnavailable: true` where the configured local reader cannot
      run. Its `merged / run-quality-gates` also names the `review` the resolution owes. Run a `local-read` by its printed

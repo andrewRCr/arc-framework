@@ -369,7 +369,7 @@ export function createIntegrationMergeDependencies(options: ReviewInvocationInpu
         handle,
       );
     },
-    executeSettlement: async ({ settlementPlan }) => {
+    executeSettlement: async ({ settlementPlan, mergeMethod }) => {
       if (settlementPlan.actions.some(carriesRetiredReviewWork)) throw new FrontlineReviewWorkError("unit");
       return executeSettlementPlan(settlementPlan, {
         settleHosted: (request) => settleHostedFinding(request, { port: hostedPort }),
@@ -377,7 +377,7 @@ export function createIntegrationMergeDependencies(options: ReviewInvocationInpu
           fixTarget === null ? request : { ...request, settledFixTarget: fixTarget },
           respond(),
         ),
-      });
+      }, { outsideDelivery: mergeMethod.stackPosition === "non-delivery" });
     },
     readStatus: async (workUnit) => {
       const [target, cadence, actualHead] = await Promise.all([
@@ -423,7 +423,7 @@ export function createIntegrationMergeDependencies(options: ReviewInvocationInpu
         changeRequestPort,
       );
       if (resolved.state !== "merged-at-head"
-        || resolved.targetRef.repository !== target.repository
+        || resolved.targetRef.repository.toLowerCase() !== target.repository.toLowerCase()
         || resolved.candidate.number !== target.pullRequest
         // the resolver also accepts the branch below a stacked change request, and merging there lands nothing on the base
         || resolved.candidate.baseRefName !== (await settings()).settings["branch.base"]) return { merged: false, providerMergeId: null };
@@ -438,7 +438,7 @@ export function createIntegrationMergeDependencies(options: ReviewInvocationInpu
     refreshTarget: async (target) => {
       const current = await liveTarget(target);
       if (
-        current.repository !== target.repository
+        current.repository.toLowerCase() !== target.repository.toLowerCase()
         || current.pullRequest !== target.pullRequest
         || current.baseRef !== target.baseRef
         || current.headRef !== target.headRef

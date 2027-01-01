@@ -76,6 +76,8 @@ export interface HostMergeInput {
   method: MergeMethod | null;
   headContainsBase: boolean | null;
   lockLifted: boolean;
+  /** set by the wait, which cannot clear the branch's queue or method rules and leaves them to the command that merges */
+  waiting?: true;
   /** the step's own check reading; a function is called only where that reading counts */
   checks?: RequiredChecksObservationResult | (() => Promise<RequiredChecksObservationResult>);
 }
@@ -132,9 +134,9 @@ function differingNote(checks: UnsettledCheckReading): string {
 }
 
 function retryForBranchRules(
-  rules: BranchRules | null, method: MergeMethod | null, verdict: SettledReading["verdict"],
+  rules: BranchRules | null, { method, waiting }: HostMergeInput, verdict: SettledReading["verdict"],
 ): Extract<HostMergeOutcome, { outcome: "retry" }> | undefined {
-  if (rules === null || method === null) return undefined;
+  if (rules === null || method === null || waiting === true) return undefined;
   const restriction = rules.mergeQueue === true ? "The branch now merges through a queue."
     : rules.mergeMethods[method] === false ? "The branch no longer allows this merge method." : undefined;
   if (restriction === undefined) return undefined;
@@ -146,7 +148,7 @@ async function weighUnsettledChecks(
   checks: UnsettledCheckReading, { verdict, draft, baseRef }: SettledReading, { input, ports, signal }: ReadingContext,
 ): Promise<HostMergeOutcome> {
   const rules = await readForHold("branch rules", () => ports.rules.read(input.target.repository, baseRef, signal));
-  const retry = retryForBranchRules(rules.value, input.method, verdict);
+  const retry = retryForBranchRules(rules.value, input, verdict);
   if (retry !== undefined) return retry;
   const requiredCheck = rules.value?.requiredStatusCheck ?? "unknown";
   if (requiredCheck === "named") return { outcome: "proceed", verdict, note: differingNote(checks) };
@@ -192,8 +194,7 @@ function mostRecentChecks(
   given: HostMergeInput["checks"], explained: Exclude<RequiredChecksObservationResult, MovedCheckReading>,
 ): HostMergeInput["checks"] {
   if (given === undefined || typeof given === "function") return given;
-  if (explained.state === "unavailable" || (explained.state === "pending" && explained.checks.length === 0)) return given;
-  return explained;
+  return explained.state === "pending" && explained.checks.length === 0 ? given : explained;
 }
 
 async function explainHold(reading: SettledReading, context: ReadingContext): Promise<HostMergeOutcome> {
@@ -241,7 +242,7 @@ async function settleReading(reading: HostMergeReading, context: ReadingContext,
     case "proceed": {
       if (reading.verdict === "pending") throw new Error("A pending verdict cannot permit a merge or explain a hold.");
       if (decision.decision === "explain") return explainHold(reading, context);
-      return retryForBranchRules(rules, method, reading.verdict) ?? weighChecks(reading, context);
+      return retryForBranchRules(rules, context.input, reading.verdict) ?? weighChecks(reading, context);
     }
   }
 }

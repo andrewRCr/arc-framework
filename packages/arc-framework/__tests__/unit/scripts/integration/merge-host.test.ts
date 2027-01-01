@@ -11,7 +11,7 @@ import { again, allowed, approvedUnit, BASE, checkpointHandle, facts, HEAD, noNe
   type Arranged, type Host, type Reading } from "../../../helpers/approved-merge.js";
 import { behind, branchRules, crowdedHold, explaining, held, latePolicyStops, missingReview, namesNoCheck, nothingFound, observed, running, green, stops, unavailable,
   type Stop } from "../../../helpers/host-merge-answers.js";
-import { HEAD_CHECKS_UNREPORTED_NOTE } from "../../../../src/scripts/review-gate/checks-await.js";
+import { HEAD_CHECKS_UNREPORTED_NOTE, type RequiredCheck } from "../../../../src/scripts/review-gate/checks-await.js";
 import { checkReading } from "../../../helpers/integration-checkpoint.js";
 import { assertSchemaAccepts, assertSchemaRefuses } from "../../../helpers/schema-assertion.js";
 
@@ -389,13 +389,21 @@ describe("the printed result", () => {
     expect(readCommandResult(result).text).toMatch(keepsReview);
   });
 
+  it("names the runs of the first failed checks, and where the rest are named", async () => {
+    const failed = Array.from({ length: 80 }, (_, index): RequiredCheck => ({ name: `CI ${index + 1}`, state: "failed", witness: {
+      repository: "owner/repo", pullRequest: 42, headSha: HEAD, event: "pull_request", runId: 200 + index, workflowId: 73, attempt: 2 } }));
+    const { text } = printed(await approvedUnit({ verdict: () => held, ports: explaining({}, failed) }).merge());
+    expect(text).toContain("CI 5 failed in run 204, attempt 2. The JSON result names the runs of 75 more failed checks.");
+    expect(text).not.toContain("run 205");
+  });
+
   it("prints each finding once, then the command to run again", async () => {
     const { merge } = approvedUnit({ verdict: () => held, ports: missingReview });
     const { stream, text } = readCommandResult(await merge());
     expect(stream).toBe("stderr");
     expect(text.split("A review is required.")).toHaveLength(2);
     expect(text).toContain("can merge the pull request on GitHub");
-    expect(text).toContain("resume the design unit's integration, which confirms the merge and archives the unit");
+    expect(text).toContain("resume the design unit's integration, which confirms the merge and says what is left");
     expect(text).toContain(`Run: ${again.join(" ")}`);
   });
 

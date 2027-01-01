@@ -594,6 +594,14 @@ export class RespondCommandError extends Error {
   }
 }
 
+/** an approved response whose stored decision is another one, as after a correction */
+export class SupersededResponseError extends RespondCommandError {
+  constructor() {
+    super("corrupt-state", "conflicting approved disposition record");
+    this.name = "SupersededResponseError";
+  }
+}
+
 /** A verified fix submitted while its exact target still reads as the reviewed one. */
 export class UnchangedVerifiedFixTargetError extends RespondCommandError {
   constructor() {
@@ -1769,7 +1777,7 @@ async function settleApprovedReplay(
   }
   if (canonicalize(currentApprovedDispositionNode(existing).approvedDisposition)
     !== canonicalize(dispositions)) {
-    throw new RespondCommandError("corrupt-state", "conflicting approved disposition record");
+    throw new SupersededResponseError();
   }
   if (dispositions.dispositionSet.findings.some(({ disposition }) => disposition === "fix")) {
     if (!await approvedFixPerformedForReplay(source, existing, dispositions, dependencies)) {
@@ -2607,7 +2615,7 @@ async function settleNewApprovedResponse(
     if (existing !== null
       && canonicalize(currentApprovedDispositionNode(existing).approvedDisposition)
         !== canonicalize(dispositions)) {
-      throw new RespondCommandError("corrupt-state", "conflicting approved disposition record");
+      throw new SupersededResponseError();
     }
     if (existing !== null) {
       const current = currentApprovedDispositionNode(existing);

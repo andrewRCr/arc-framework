@@ -3,7 +3,7 @@
 import type { AcceptedReviewRisk } from "../../lib/store/kinds/review/decision/accepted-stop-schema.js";
 import type { RequiredCheck, RequiredChecksObservationResult } from "../review-gate/checks-await.js";
 import { describeHostClearing, type HeldOutcome } from "../review-gate/host-clearing.js";
-import { readForHold, type HostHoldFinding } from "../review-gate/host-hold.js";
+import { listFew, readForHold, type HostHoldFinding } from "../review-gate/host-hold.js";
 import type { HostMergeOutcome } from "../review-gate/host-merge-reading.js";
 import type { HostMergeVerdict } from "../review-gate/host-merge-verdict.js";
 import type { MergeMethod } from "../review-gate/merge-method.js";
@@ -110,7 +110,8 @@ export function unfinishedChecks({ findings }: HeldOutcome): RequiredCheck[] {
 export function describeHeldAnswer(answer: HeldAnswer, workItem: WorkItem): string[] {
   const failedRuns = answer.outcome.findings.flatMap(finding => finding.kind === "check-failed" && finding.check.witness !== undefined
     ? [`${finding.check.name} failed in run ${finding.check.witness.runId}, attempt ${finding.check.witness.attempt}.`] : []);
-  return [...failedRuns, ...describeHostClearing({ ...answer, workItem })];
+  return [...listFew(failedRuns, count => `The JSON result names the runs of ${count} more failed ${count === 1 ? "check" : "checks"}.`),
+    ...describeHostClearing({ ...answer, workItem })];
 }
 
 /** the result for a merge the host does not allow now: it names each finding, what clears it and the same merge to send again */

@@ -103,7 +103,7 @@ export async function awaitHostMerge(
   const target = { repository, pullRequest, headSha };
   const readChecks = createHeadChecksReader(target, ports.checks);
   const read = async (signal: AbortSignal): Promise<MergeWaitStep> => weigh(target, await readHostMerge({
-    target, mergeLock, method, headContainsBase: null, lockLifted: false, checks: () => readChecks(signal),
+    target, mergeLock, method, headContainsBase: null, lockLifted: false, waiting: true, checks: () => readChecks(signal),
   }, ports, signal));
 
   const readAtLimit = async (elapsedMs: number): Promise<ChecksAwaitResult> => {

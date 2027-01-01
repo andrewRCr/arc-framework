@@ -123,6 +123,38 @@ describe("explaining a held merge", () => {
   });
 });
 
+describe("a long list of what holds a merge", () => {
+  const checksNamed = (state: "failed" | "pending", count: number): RequiredCheck[] =>
+    Array.from({ length: count }, (_, index) => ({ name: `${state} ${index + 1}`, state }));
+  const markReady = "mark the pull request ready on GitHub, let the checks finish, and continue";
+
+  it("lists the first of each kind, says how many more there are, and keeps every instruction", async () => {
+    const urls = Array.from({ length: 64 }, (_, index) => ({ url: `${threadUrl}${index + 100}` }));
+    const blockingReviews = Array.from({ length: 40 }, (_, index) => ({ ...review, author: `reviewer-${index + 1}` }));
+    const result = await explain(portsWith({
+      checks: checkPort([...checksNamed("pending", 80), ...checksNamed("failed", 80)]),
+      review: { read: async () => ({ state: "changes-requested", blockingReviews }) },
+      rules: { read: async () => ({ ...defaultRules, threadsMustBeResolved: true }) },
+      threads: { readOpen: async () => urls },
+    }), { draft: true, lockLifted: false });
+
+    expect(result.findings).toHaveLength(162);
+    expect(result.detail.length).toBeLessThan(4_096);
+    for (const says of [
+      "reviewer-5, and 35 more. Address the feedback", "Resolve 64 open review threads", `${threadUrl}104 and 59 more.`,
+      "Check failed 5 failed. Fix the failure and rerun the check. 75 more checks failed.",
+      "Check pending 5 is unfinished. 75 more checks are unfinished.", markReady,
+    ]) expect(result.detail).toContain(says);
+    expect(result.detail).not.toContain("pending 6 is");
+  });
+
+  it("names every check where only a few hold the merge, and counts a single one left out", async () => {
+    const listing = async (count: number) => (await explain(portsWith({ checks: checkPort(checksNamed("pending", count)) }))).detail;
+    await expect(listing(5)).resolves.toMatch(/Check pending 5 is unfinished\. Wait for the checks/u);
+    await expect(listing(6)).resolves.toMatch(/Check pending 5 is unfinished\. 1 more check is unfinished\. Wait for the checks/u);
+  });
+});
+
 describe("unread evidence for a held merge", () => {
   it("retries when checks, host review, and branch rules could not be read", async () => {
     const checks = checkPort([]);

@@ -408,6 +408,13 @@ describe("integration merge composition", () => {
     expect(exec).not.toHaveBeenCalled();
   });
 
+  it("takes a repository named with other capital letters as the same one", async () => {
+    const dependencies = createIntegrationMergeDependencies({ cwd: "/candidate", exec: vi.fn() as unknown as GitExec,
+      workUnit: "example", changeRequestPort: port(oid("c")) });
+    const target = { pullRequest: 42, baseRef: "main", headRef: "feat/example", headSha: oid("c") };
+    await expect(dependencies.refreshTarget({ ...target, repository: "Owner/Repo" })).resolves.toEqual({ ...target, repository: "owner/repo" });
+  });
+
   it("refuses a live pull request whose stable identity moved", async () => {
     const moved: ChangeRequestResolutionPort = {
       ...port(oid("f")),
@@ -459,6 +466,11 @@ describe("integration merge composition", () => {
         .resolves.toEqual({ merged: true, providerMergeId: null });
       await expect((await dependencies(unavailable, false)).readMerged(target))
         .resolves.toEqual({ merged: true, providerMergeId: null });
+    });
+
+    it("reads the merge of a repository named with other capital letters", async () => {
+      await expect((await dependencies(confirmation(target.headSha), true)).readMerged({ ...target, repository: "Owner/Repo" }))
+        .resolves.toEqual({ merged: true, providerMergeId: oid("d") });
     });
 
     it("reads a native merge without confirming its identity when the caller records no landing link", async () => {

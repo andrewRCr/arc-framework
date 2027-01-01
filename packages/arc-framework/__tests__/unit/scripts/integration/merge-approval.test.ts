@@ -530,6 +530,13 @@ describe("a change that is undone", () => {
     await expect(unit.merge()).resolves.toMatchObject({ state: "invalidated", reason: "head-mismatch", approvalAskedAgain: { value: 1, changed } });
   });
 
+  it.each(["non-delivery", "top"] as const)("merges a %s unit whose repository's name has other capital letters", async (stackPosition) => {
+    const repository = "Owner/Repo", { unit, now } = watched({ stackPosition });
+    now.status = { ...approved, target: { ...target, repository } };
+    unit.dependencies.refreshTarget = async asked => ({ ...asked, repository });
+    await expect(unit.merge()).resolves.toMatchObject({ state: "merged", approvalAskedAgain: noNewApproval });
+  });
+
   it("still reports a delivery's changed record as a moved head", async () => {
     const { unit, now } = watched({ stackPosition: "top" });
     now.status = { ...approved, ...edited };
