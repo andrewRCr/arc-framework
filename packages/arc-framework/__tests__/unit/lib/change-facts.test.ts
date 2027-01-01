@@ -6,6 +6,7 @@ import {
   isCodeSurfacePath,
   isPackagedContentSensitivePath,
   isPortabilitySurfacePath,
+  matchesGlob,
   parseRawDiff,
   resolveChangeSet,
 } from "../../../src/lib/change-facts.js";
@@ -99,6 +100,27 @@ describe("retired unmanaged content", () => {
   it("does not select code or sensitive-content gates for inert residue", () => {
     expect(isCodeSurfacePath(".arc/system/extensions/inert.md")).toBe(false);
     expect(isPackagedContentSensitivePath("packages/arc-framework/arc/system/extensions/inert.md")).toBe(false);
+  });
+});
+
+describe("path patterns", () => {
+  it.each([
+    ["a star crosses a folder", "docs/*", "docs/adr/2027/one.md", true],
+    ["a star takes a leading dot", "*", ".github/workflows/ci.yml", true],
+    ["a star takes a leading dot below a folder", "app/*", "app/.env", true],
+    ["a star takes nothing", "docs/*", "docs/", true],
+    ["case counts", "docs/*", "Docs/one.md", false],
+    ["a question mark is itself", "docs/why?.md", "docs/why?.md", true],
+    ["a question mark makes nothing optional", "docs/why?.md", "docs/wh.md", false],
+    ["a question mark stands for no character", "docs/why?.md", "docs/whys.md", false],
+    ["a bracket is itself", "app/[slug]/page.tsx", "app/[slug]/page.tsx", true],
+    ["a bracket opens no set", "app/[slug]/page.tsx", "app/s/page.tsx", false],
+    ["a dot stands for no character", "a.md", "a-md", false],
+    ["nothing may come before", "docs/*", "src/docs/one.md", false],
+    ["nothing may come after", "docs/*.md", "docs/one.md.bak", false],
+    ["a folder's name is not what it holds", "docs", "docs/one.md", false],
+  ])("matches a whole path, where only a star is special: %s", (_rule, pattern, path, matches) => {
+    expect(matchesGlob(path, pattern)).toBe(matches);
   });
 });
 

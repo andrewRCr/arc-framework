@@ -1,0 +1,19 @@
+# Merge given ahead
+
+What decides whether a merge can be approved before it is ready. More than one feature asks, each with its own record of
+who approved what, so nothing here knows of a stored approval.
+
+`settings.ts` reads the project's three `merge.given_ahead` settings from `arc-config.yml` at one commit. It reads the
+file from Git and never from the checkout, and fetches nothing. `readGivenAheadSettings` returns one of three states:
+
+- `on`, with the excluded path patterns, the line limit and a digest of both
+- `off`, with the reason: the switch is not `true`, no list is named, a value is not in its form, or the commit holds no
+  settings file
+- `unread`, with the reason, where Git cannot read the file at that commit or the file is not UTF-8
+
+An unnamed list and `[]` differ. The first leaves the step off; the second turns it on with no path excluded.
+
+A caller that shows a person these terms keeps the digest and compares it with a later read. Spacing and quotes do not
+change it. Any other change to the list or the limit does, except that two Unicode spellings of one text share a digest.
+
+Patterns are matched by `matchesGlob` in `../change-facts.ts`, against the whole path from the repository root.

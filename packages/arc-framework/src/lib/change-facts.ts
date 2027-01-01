@@ -425,8 +425,15 @@ const PORTABILITY_SURFACE_GLOBS = [
   "scripts/classify-change.sh",
 ] as const;
 
-function matchesGlob(path: string, glob: string): boolean {
-  const escaped = glob.replace(/[.+^${}()|[\]\\]/gu, "\\$&").replaceAll("*", "[\\s\\S]*");
+/**
+ * whether a pattern names a path, matched whole and in its exact case
+ *
+ * @param path - the path from the repository root, with `/` separators
+ * @param glob - the pattern: `*` stands for any run of characters, `/` and a leading dot included, and every other
+ *   character for itself
+ */
+export function matchesGlob(path: string, glob: string): boolean {
+  const escaped = glob.replace(/[.?+^${}()|[\]\\]/gu, "\\$&").replaceAll("*", "[\\s\\S]*");
   return new RegExp(`^${escaped}$`, "u").test(path);
 }
 
