@@ -4,4 +4,5 @@ export { decodeAutonomyGrant, decodeEntryGrant, readAutonomyGrant, readEntryGran
   type AutonomyGrantReading, type EntryGrantReading } from "./grant-codec.js";
 export { readStoredAutonomyGrant, replaceAutonomyGrant, type AutonomyGrantChange, type StandingGrantRecords,
   type StoredAutonomyGrant } from "./access.js";
+export { addToAutonomyLog, type AutonomyLogChange } from "./access.js";
 export { readStoredEntryGrant, removeEntryGrant, replaceEntryGrant, type EntryGrantChange, type StoredEntryGrant } from "./entry-access.js";

@@ -42,7 +42,7 @@ export type AutonomyDecision =
  * whether each release command is always on in this build. neither is: each has an opt-in, and refuses an act at a
  * setting nobody chose. a change that makes one always on sets its value to true
  */
-const RELEASE_COMMANDS_ALWAYS_ON: Readonly<Record<ReleaseOperation, boolean>> = { commit: false, push: false };
+export const RELEASE_COMMANDS_ALWAYS_ON: Readonly<Record<ReleaseOperation, boolean>> = { commit: false, push: false };
 
 // what `merge-ready` answers where no setting holds it. `task` hands nothing over, so there only what is never a level's
 // to release answers otherwise than held

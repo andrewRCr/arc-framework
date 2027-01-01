@@ -53,3 +53,21 @@ export async function replaceAutonomyGrant(store: Pick<Store, "read" | "batch">,
 function observe(reference: RecordReference, read: RecordState | null): RecordObservation {
   return { reference, expected: read === null ? null : { version: read.version, conflicts: [...read.conflicts] } };
 }
+
+/** what became of an entry added to the log. one that lost a race wrote nothing */
+export type AutonomyLogChange = { status: "written" | "moved-on" } | { status: "refused"; refusal: StoreRefusal };
+
+/**
+ * store the log with its new entries, and nothing else, only while the grant and the log are both as they were read. an act
+ * is admitted by what the two said, and the store would otherwise merge its entry into a log that has since said stop
+ * @param change - the whole log with its new entries, and the two records as the caller read them
+ */
+export async function addToAutonomyLog(store: Pick<Store, "batch">, owner: OwnerIdentity, change: { log: string; standing: StandingGrantRecords },
+  provenance: CallerProvenance): Promise<AutonomyLogChange> {
+  const grant = recordReferences["work-item/autonomy-grant"](owner), log = recordReferences["work-item/autonomy-log"](owner), { standing } = change;
+  const written = await store.batch({ provenance,
+    writes: [{ action: "put", reference: log, content: change.log, expected: standing.log?.version ?? null }],
+    observations: [observe(grant, standing.grant.status === "none" ? null : standing.grant), observe(log, standing.log)] });
+  if (written.status === "ok") return { status: "written" };
+  return written.refusal.code === "version-conflict" ? { status: "moved-on" } : written;
+}

@@ -49,4 +49,18 @@ the write, it asks again and never repeats the write. `errand-in-hand.ts` finds 
 the settings ARC can't use. It is shown beside the text, the ID does not cover it, and it refuses nothing. A command
 that a run comes to call needs a line there.
 
+`act-check.ts` is the one step an acting command takes. `checkAutonomyAct` reads the grant, the log and the settings,
+writes nothing, and gives an admission or a refusal with the boundary to ask. `enterAutonomyAct` takes only that
+admission and logs the act, where the command makes it or finds it already made. It writes over the two records as they
+were checked, and refuses where either has changed. With no grant standing and no generation given, the act is left to
+the person's own approval, which its command checks, and no act is logged.
+
+Each act brings its exact target to the check, but for a review. A review is checked before its launch is stored or
+found, so its command gives the launch's ID with the entry. The types refuse a review entered without one and any other
+act entered with one.
+
+`act-decision.ts` holds that decision and reads nothing. It asks in one order: an entry this build doesn't know, an
+unanswered stop, what a merge owes, the standing, the generation, whether the grant lists the act, and the level rule.
+An act that a setting holds goes ahead on the logged approval of its own stop, shown at the same head.
+
 The stored records and their codecs are in `src/lib/store/kinds/autonomy/` and `src/lib/store/kinds/autonomy-log/`.
