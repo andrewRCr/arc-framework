@@ -349,21 +349,19 @@ wait for.
   `approval-needed` and names the condition. Once the lock is lifted, today's results stand. The next run reads every
   condition again, and asks where one still fails.
 - **Every other state today's command can answer keeps its meaning.** `review-closure-open`, `awaiting-checks` and
-  `host-pending` are halts already: the word stands and no ask comes. `host-pending` is also the answer where the branch
-  stops allowing the merge method during the run (`retryForBranchRules`). A step that repeats the merge repeats the
+  `host-pending` are halts already: the word stands and no ask comes. A step that repeats the merge repeats the
   `given-ahead` request.
 - **Every result that asks for an approval on this path has `ask --at other` as its step,** today's
-  `invalidated / request-approval` included. The ending it writes ends the word before the ask is shown. So the merge
-  act then answers `request-approval`, and never `merge-given` again for that word.
+  `invalidated / request-approval` included. The ending it writes ends the word before the ask is shown, so the merge
+  act never answers `merge-given` for that word again.
 - **A base to merge in first, or a conflict, takes today's step.** That step carries the completed request
   (`errandBaseReconcileRemedy`), and its input kind can only merge the base into the branch. The commit it makes leaves
   the head with no word.
 - **The count of repeated approvals** (`approvalAskedAgain`) is built from the approval's merge method
   (`errandApprovalBinding`), which this request lacks until step 3. A result given before then leaves the count out, as
   the result's schema allows: a landing already made, a log not read whole, no standing word, or a refusal before the
-  command starts. From step 3 on, a result counts it as today: by which of the word's head, target, method and policy no
-  longer match what the merge read. A `method-disallowed` refusal is counted the same way, where today's count passes
-  over it (`methodChanges`).
+  command starts. From step 3 on, a result counts which of the word's head, target, method and policy no longer match
+  what the merge read.
 - **The result is read by its `state`,** never by the exit code, which can be 0 for a stop, as it is today (capture
   `4fe4a65d`).
 
