@@ -288,20 +288,28 @@ _Mode:_ `slice` through Phase 4 — closes on one open Errand run under a grant 
   no overlap.
 
 - _Note:_ The spec's § Prerequisites says what today's overlap read covers and what it leaves out. The first step of
-  the merge given ahead needs the complete read as well. If it has not built it by then, this task does: a path read
-  that loses nothing, for every other in-flight work item, at every tip this clone can see and in its uncommitted work,
-  on one observation.
+  the merge given ahead needs the complete read as well, and whichever is built first builds it for both.
 
-    - Each boundary makes the read `arc errand check` makes (`runStoreErrandOverlap`), over the paths the change
-      touches.
-    - The break-outs that come from review and from the base merge are Tasks 3.2 and 3.4's.
-    - Build `test-first` (one behavior at a time):
-        - an overlap breaks out, and once answered the same work item and path does not stop the run again, while a new
-          path does
-        - an incomplete read goes on, is read again at the next boundary and is reported
-        - with no grant the overlap stays advice
-        - a fetched branch that no record names, and parked work, neither stop the run nor count as unsettled, while a
-          record that could not be read leaves the read incomplete
+    - `[ ]` **2.6.a Read the whole overlap, and say when it is not whole**
+        - The read covers every other in-flight work item, at every tip this clone can see and in its uncommitted work, on
+          one observation, and loses no path. It answers clean, overlap or incomplete, and names what it could not show.
+          `arc errand check` goes through the same reader and keeps its output.
+        - It fetches only where its caller asks. A boundary does not, and the merge given ahead does.
+        - Build `test-first` (one behavior at a time):
+            - an overlap at a local tip, at a remote tip that is ahead and in uncommitted work, and each kind of path that
+              a read can lose
+            - a fetched branch that no record names, and parked work, do not count as unsettled, while a record that
+              could not be read leaves the read incomplete
+
+    - `[ ]` **2.6.b Break out once for each overlap at a boundary**
+        - Each boundary makes the read over the paths the change touches.
+        - The break-outs that come from review and from the base merge are Tasks 3.2 and 3.4's.
+        - Build `test-first` (one behavior at a time):
+            - an overlap breaks out, and once answered the same work item and path does not stop the run again, while a
+              new path does
+            - an incomplete read goes on, is read again at the next boundary and is reported
+            - with no grant the overlap stays advice
+            - neither a fetched branch that no record names nor parked work stops the run
 
 ## **Phase 3:** The acting commands under a grant
 
