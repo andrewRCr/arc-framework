@@ -1,0 +1,34 @@
+findings:
+  - title: The lock recovery rule leaves the next action ambiguous when the hold is refused
+    severity: major
+    locus: .arc/active/current/spec-errand-merge-release.md:345–350 and :690–695, and .arc/active/current/tasks-errand-merge-release.md:464–484
+    evidence: >-
+      D7 and Task 4.3 say the recovery step locks the pull request and repeats the request, as today. `lockAgainRemedy` in packages/arc-framework/src/scripts/review-gate/merge-lock-refusal.ts:46–48 and Step 6 of packages/arc-framework/arc/system/workflows/arc/supplemental/run-errand.md:429–432 direct the retry even if the hold refuses. `relockAfterAttempt` also lets the original result through when the pull request is out of reach, including when it has closed. In `review-probes/lock.mjs`, a refused hold followed by a cleared review condition let today's retry send a merge while the pull request was still unlocked. Closing the pull request during the host read instead returned the original review finding.
+    rationale: >-
+      A builder can require a successful hold before retrying or preserve today's retry after a refused hold. Those implementations send different requests in the same case. Specify the continuation for a refused hold and an out-of-reach pull request, and carry the exception into the spec's cross-cutting rule, which still says a word asks before those conditions can clear.
+    fails: Behavioral grounding and propagation and completeness.
+
+  - title: The independent trial omits a source of recorded standalone asks
+    severity: major
+    locus: .arc/active/current/tasks-errand-merge-release.md:377–383
+    evidence: >-
+      Task 3.6 names stored findings answers and branch commits as its sources for asks. The Stop line in packages/arc-framework/arc/system/methods/code-review.md:482–504 also permits a standalone acceptance. `acceptStop` in packages/arc-framework/src/scripts/review-gate/runtime/review-stop-command.ts:254–285 writes that answer at the exact head through `createReviewDecisionPort`, which stores `review/decision`. The branch can stay at the same commit. `readAcceptedStopComparison` in packages/arc-framework/src/scripts/review-gate/runtime/accepted-stop-policy.ts:46–59 drops the stop from current closure when it finds a later credited read. Under D4 and D6, the standalone ask still ends an earlier word.
+    rationale: >-
+      One reader can replay only the named sources and keep the word standing. Another can count the stored standalone ask and end the word at the same head, even after Review passes. Define which recorded decisions count as asks for both readers, including how to count a stop carried by a findings ask only once.
+    fails: Closure and propagation and completeness.
+
+  - title: Eleven replay events leave the ask kind unspecified
+    severity: minor
+    locus: .arc/active/current/notes-errand-merge-release.md:303–307 and Task 3.5
+    evidence: >-
+      Task 3.5 and spec Success Criterion 5 require each ask's kind. D4 distinguishes `findings` from `author-check`. The notes use `fixes` for either kind in eleven events across six rows. For example, #1451 names commit `822f614570`, whose `Context: standalone (code review)` trailer fits both routes. The author-check instructions in `code-review.md` and `reviewFixCommitMessage` both use the code-review context.
+    rationale: >-
+      The rows reproduce the verdicts, but copying them cannot supply the required ask kind. Record the kind for each event or explicitly define `fixes` as the category the committed fixture uses.
+    fails: Closure and propagation and completeness.
+
+withstood:
+  - All 70 merge commits and event heads resolve in the review clone. The current path and size readers and the D6 word rule reproduced all 70 verdicts, including #1586 with 172 changed paths.
+  - The sync fixture correction reaches the intended read. A real ref-store pull applied the incoming dependency in both variants. Only the variant with a local edit to the same work item ran the sync checks and loaded an unrelated archived log.
+  - Removing the zero-send test for a method prohibited during the run matches the source. The probe sent one refused request after the policy changed, then returned `invalidated / request-approval` when the next run reached method resolution.
+
+verdict: "Andrew, the Heavy task-list repairs and their specification and notes chain do not fully hold at probe-backed fold scope. Runner independent. Session files loaded none."
