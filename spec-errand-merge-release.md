@@ -345,8 +345,8 @@ wait for.
   as it may for a failed check, a missing required review or a review that asks for changes, it answers this request
   with `approval-needed` and names the condition. That holds at every read of the host, those made after the draft lock
   is lifted or the merge is refused included. A method the host no longer allows is found by the first read of the next
-  run where it changed during this one. Where the lock cannot be put back, that result comes before the ask, as today
-  (`relock`): its step locks the pull request and runs this request again, which reads every condition afresh.
+  run where it changed during this one. Where the lock cannot be put back, today's result and step come first
+  (`relock`), with this request in that step.
 - **Every other state today's command can answer keeps its meaning.** `review-closure-open`, `awaiting-checks` and
   `host-pending` are halts already: the word stands and no ask comes. A step that repeats the merge repeats the
   `given-ahead` request.
@@ -691,7 +691,8 @@ and whichever lands second is fitted to what it finds:
   or the wait brings an ending. A result that waits, retries or completes brings none, even one that reports a missing
   required review. A refusal that is one of D8's failures asks, even where that design answers it with a retry, as it
   does for a failed check and a missing required review. Someone who approves at the merge ask has just seen the pull
-  request. Nobody has looked since a word was given, so a word does not wait for those to clear.
+  request. Nobody has looked since a word was given, so a word does not wait for those to clear. D7 says what comes
+  first where the lock cannot be put back.
 - `act-ready / merge-given` then comes only after those reads, and "the path without a word" (D1) is whatever that path
   then is.
 - The fields and next action this design adds to the merge act's answer (`errandMergeContinuation`) are additions, so
