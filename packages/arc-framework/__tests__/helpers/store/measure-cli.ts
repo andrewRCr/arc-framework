@@ -102,6 +102,11 @@ function gitStarts(events: unknown[]): GitStart[] {
   return starts;
 }
 
+/** the Git processes a trace file records as started by the traced process, without the ones Git starts itself */
+export async function readGitStarts(trace: string): Promise<GitStart[]> {
+  return gitStarts(await readJsonLines(trace));
+}
+
 /** run the built CLI in a fixture and collect the measured run's Git starts, subscribed store events and output */
 export async function measureStoreCli(args: readonly string[], options: MeasureStoreCliOptions): Promise<MeasuredStoreCli> {
   assertCliBuilt();
@@ -109,9 +114,9 @@ export async function measureStoreCli(args: readonly string[], options: MeasureS
   try {
     if (options.warmUp !== false) await runFixtureCli(args, options, "warm-up", directory);
     const { trace, diagnostics, wallMs, stdout, stderr } = await runFixtureCli(args, options, "measured", directory);
-    const [traceEvents, diagnosticEvents] = await Promise.all([trace === undefined ? [] : readJsonLines(trace), readJsonLines(diagnostics)]);
+    const [starts, diagnosticEvents] = await Promise.all([trace === undefined ? [] : readGitStarts(trace), readJsonLines(diagnostics)]);
     // the preload writes the channel name with each payload from the store's typed publishers
-    return { stdout, stderr, wallMs, gitStarts: gitStarts(traceEvents), events: diagnosticEvents as StoreDiagnosticEvent[] };
+    return { stdout, stderr, wallMs, gitStarts: starts, events: diagnosticEvents as StoreDiagnosticEvent[] };
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

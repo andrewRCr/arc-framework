@@ -16,8 +16,8 @@ export const contentParseChannel = channel("arc:store:content-parse");
 export const projectionStartChannel = channel("arc:store:projection-start");
 export const pullChannel = channel("arc:store:pull");
 
-/** objects acquired from Git in a batch, including repeated reads */
-export interface ObjectReadEvent { count: number }
+/** objects acquired from Git in a batch, each with the name Git gives it and its size in bytes, including repeated reads */
+export interface ObjectReadEvent { count: number; objects: readonly { name: string; size: number }[] }
 
 type Session = string | null;
 export type DecodeEvent = { session: Session } & ({ key: string } | { blobId: string; kind: KindId });

@@ -97,9 +97,11 @@ async function readStoredObjects(context: RefBackendContext, queries: readonly s
   });
   const objects = parseBatch(stdout, physical, context.replayObjects ? undefined : context.readSession);
   if (objectReadChannel.hasSubscribers) {
-    let count = 0;
-    for (const query of physical) if (objects.get(query) != null) count += 1;
-    objectReadChannel.publish({ count } satisfies ObjectReadEvent);
+    const read = physical.flatMap(query => {
+      const object = objects.get(query);
+      return object ? [{ name: object.oid, size: object.bytes.length }] : [];
+    });
+    objectReadChannel.publish({ count: read.length, objects: read } satisfies ObjectReadEvent);
   }
   if (await missingFromDepartedStore(context, objects)) {
     return await readBatchObjects({ ...context, batchReader: undefined }, queries);

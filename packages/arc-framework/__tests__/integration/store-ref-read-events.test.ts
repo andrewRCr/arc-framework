@@ -35,6 +35,21 @@ it("publishes each listing record decode and each blob parse", async () => {
     kind: "work-item/meta", kept: false, session: null })));
 });
 
+it("publishes the name and size of each object it reads, once for each read", async () => {
+  const f = await createRefFixture();
+  const { reference } = await seed(f, f.reference("work-item/meta"));
+  const { ref, path } = expandStoredPath(reference);
+  const [blob] = (await f.ports.exec("git", ["rev-parse", `${ref}:${path}`])).stdout.trim().split("\n");
+  const events = observe("arc:store:object-read") as { count: number; objects: { name: string; size: number }[] }[];
+
+  for (let read = 0; read < 2; read += 1) success(await f.store.read({ reference }));
+
+  const objects = events.flatMap(event => event.objects);
+  expect(events.map(({ count }) => count)).toEqual(events.map(event => event.objects.length));
+  expect(objects.filter(({ name }) => name === blob)).toHaveLength(2);
+  for (const { name, size } of objects) expect((await f.ports.exec("git", ["cat-file", "-s", name])).stdout.trim()).toBe(String(size));
+});
+
 it("publishes the stored ID parse during Errand claim lookup", async () => {
   const f = await createRefFixture({ "work-item/record": { parser: null } });
   const record = await seed(f, f.reference("work-item/record"));
