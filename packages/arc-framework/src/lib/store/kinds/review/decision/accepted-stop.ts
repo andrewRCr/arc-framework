@@ -30,6 +30,7 @@ export function projectAcceptedReviewRisk(value: Stop): AcceptedReviewRisk {
   const { offer, covers, reason, unconfirmedCriteria } = value.choice;
   return AcceptedReviewRiskSchema.parse({ outcome: "accepted-risk", decisionKey: reviewDecisionKey(value),
     acceptedPassCount: offer.passCount, covers, reason, fixes: offer.fixes, withdrawals: offer.withdrawals,
+    unaskedFixes: offer.unaskedFixes,
     ...(offer.vehicle === "singleton" && offer.fixes.length > 0 ? { criteriaMarks: "accepted-unconfirmed" } : {}),
     unconfirmedCriteria, ...acceptedStopDisclosure });
 }
@@ -69,6 +70,29 @@ export async function readStoppedReviewLaunches(input: OwnerContext, launches: r
       isLiveReviewVehicle(value.choice.offer.vehicle, binding.kind) && value.choice.offer.pair.headSha === head
       && Date.parse(launch.recordedAt) <= Date.parse(value.decidedAt ?? ""));
   }).map(launch => launch.id));
+}
+
+type FixAnswers = readonly { fixId: string }[];
+
+/** whether the stop names each of these fixes, through its finding or as one no finding asked for */
+export function stopNamesEveryFix({ offer }: Choice, answers: FixAnswers = []): boolean {
+  const named = new Set([...offer.fixes.flatMap(fix => fix.findingIds), ...offer.unaskedFixes ?? []]);
+  return answers.every(({ fixId }) => named.has(fixId));
+}
+
+/** whether the stop ends a criteria read asked for over these fixes, naming each of them and one no finding asked for */
+export function stopEndsCriteriaRead(choice: Choice, answers: FixAnswers = []): boolean {
+  return answers.some(({ fixId }) => choice.offer.unaskedFixes?.includes(fixId) === true) && stopNamesEveryFix(choice, answers);
+}
+
+/** of the launches a stop may end the criteria read of, those a later stop ended by naming their fixes */
+export async function readStoppedCriteriaReads(input: OwnerContext, launches: readonly ReviewLaunch[]): Promise<ReadonlySet<string>> {
+  if (launches.length === 0) return new Set();
+  const { stops, withdrawn } = await readStopDecisions(input);
+  const standing = stops.filter(({ value }) => !withdrawn.has(reviewDecisionKey(value)));
+  return new Set(launches.filter(launch => "postPublicationFixes" in launch
+    && standing.some(({ value }) => stopEndsCriteriaRead(value.choice, launch.postPublicationFixes)
+      && Date.parse(launch.recordedAt) <= Date.parse(value.decidedAt ?? ""))).map(launch => launch.id));
 }
 
 /** take the latest unwithdrawn stop for this repository and owner generation */

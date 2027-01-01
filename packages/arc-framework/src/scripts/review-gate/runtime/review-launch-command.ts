@@ -15,7 +15,7 @@ import { HostedWholeTargetRequiredError } from "./hosted-request-input.js";
 import { launchPermitsWholeTarget, readOwedReviewSources, readReviewLaunchRouting } from "./review-launch-routing.js";
 import { hasDeliveryReviewPlan } from "./accepted-stop-policy.js";
 import { createReviewOutcomePort } from "../../../lib/store/kinds/review/outcome/access.js";
-import { compareLaunchMarks, hasAcceptedFixMarks, observeMarksWitness, readMarkingToResume, readPriorLaunchMarks } from "./review-launch-marks.js";
+import { compareLaunchMarks, hasAcceptedFixMarks, hasDeclinedCriteriaRead, observeMarksWitness, readMarkingToResume, readPriorLaunchMarks } from "./review-launch-marks.js";
 import { withRepositoryReviewOperationLock } from "../hosts/local/git-common-state.js";
 import type { ReviewFixRoundApproval, ReviewLaunch, ReviewLaunchCodeRead, ReviewLaunchCriteriaMarkingSchema, ReviewLaunchReadSkip } from "../../../lib/store/kinds/review/launch/schema.js";
 import type { ReviewTarget } from "../core/gate-contract-v2-schema.js";
@@ -226,7 +226,7 @@ async function priorCriteria(source: LaunchSource, plan: LaunchPlan): Promise<Pr
 async function marksAtMovedHead(basis: Extract<LaunchSource["basis"], { kind: "singleton" }>, criteria: ReviewLaunchCriterion[],
   { request, input, target, admission, routing }: LaunchPlan): Promise<PriorCriteria | undefined> {
   if (admission === undefined && request.criteriaFixesOf === undefined && request.criteriaFixWitness === undefined
-    && await hasAcceptedFixMarks(input, basis, target)) {
+    && await hasAcceptedFixMarks(input, basis, target, request.postPublicationFixes)) {
     return { criteria, marking: "accepted-unconfirmed" as const };
   }
   if (admission !== undefined || (request.criteriaFixesOf !== undefined && request.criteriaReaderUnavailable !== true)) {
@@ -240,11 +240,11 @@ async function marksAtMovedHead(basis: Extract<LaunchSource["basis"], { kind: "s
 }
 
 function composeLaunchRouting({ routing, admission }: LaunchPlan,
-  marking?: z.infer<typeof ReviewLaunchCriteriaMarkingSchema>) {
+  marking?: z.infer<typeof ReviewLaunchCriteriaMarkingSchema>, criteriaDeclined = false) {
   const carried = marking === "carried";
   const accepted = marking === "accepted-unconfirmed";
   const owedCodeRead = carried || accepted ? undefined : routing.owedCodeRead;
-  const skippedReads = carried ? [] : acceptedCriteriaSkip(routing.skippedReads, accepted);
+  const skippedReads = carried ? [] : acceptedCriteriaSkip(routing.skippedReads, accepted || criteriaDeclined);
   const { codeRead, supersedes } = admission ?? {};
   return { ...(skippedReads.length === 0 ? {} : { skippedReads }),
     ...(supersedes === undefined ? {} : { supersedes }),
@@ -260,8 +260,11 @@ async function composeReviewLaunch(source: LaunchSource, plan: LaunchPlan): Prom
   if (source.basis.kind === "errand") {
     return { ...header, ...composeLaunchRouting(plan), binding: { kind: "errand", headSha: target.headSha } };
   }
-  const criteria = await composeSingletonCriteria(source, plan);
-  return { ...header, ...composeLaunchRouting(plan, criteria.criteriaMarking), ...criteria,
+  const { criteriaRead, ...criteria } = await composeSingletonCriteria(source, plan);
+  const declined = criteriaRead !== undefined && criteriaRead.fixesOf === undefined
+    && await hasDeclinedCriteriaRead(plan.input, source.basis, target, plan.request.postPublicationFixes);
+  return { ...header, ...composeLaunchRouting(plan, criteria.criteriaMarking, declined), ...criteria,
+    ...(criteriaRead === undefined || declined ? {} : { criteriaRead }),
     artifacts: source.basis.artifacts,
     binding: { kind: "singleton", singleton: { workUnit: owner.name, uid: owner.uid, headSha: target.headSha } } };
 }

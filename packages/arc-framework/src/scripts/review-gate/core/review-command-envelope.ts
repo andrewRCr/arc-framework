@@ -41,7 +41,7 @@ import { ErrandReviewBindingSchema, StandardReviewReductionProjectionSchema } fr
 import { NormalizedReviewFindingsSchema } from "./finding-records.js";
 import { StandardApprovedDispositionSetSchema, StandardProposedDispositionSetSchema } from "./disposition-records.js";
 import { ProvisionalPassAssessmentSchema } from "./provisional-pass-assessment.js";
-import { ResponseOfferedReviewStopSchema, ResponseStopPreviewSchema, StopUnconfirmedCriteriaSchema } from "./review-stop-command-schema.js";
+import { OfferedReviewStopSchema, ResponseStopPreviewSchema, StopUnconfirmedCriteriaSchema } from "./review-stop-command-schema.js";
 import { ReviewEarlierFindingSchema, ReviewFixAnswerSchema, ReviewFixQuestionSchema } from "./review-report-inputs.js";
 import { ReviewResponseAskSchema } from "./review-response-ask.js";
 import { ReviewCopyInDiffSchema } from "./review-primitives.js";
@@ -366,7 +366,7 @@ const DispositionPayloadSchema = z.strictObject({
   dispositionReportText: z.string().trim().min(1),
   dispositions: StandardApprovedDispositionSetSchema.optional(),
   criteriaRecord: ReviewAdversarialRecordPayloadSchema.optional(),
-  stopOffer: ResponseOfferedReviewStopSchema.optional(),
+  stopOffer: OfferedReviewStopSchema.optional(),
   criteriaFixFindingIds: z.array(z.string().min(1)).min(1).optional(),
   postPublicationFixAnswers: z.array(ReviewFixAnswerSchema).min(1).optional(),
   /**
@@ -428,7 +428,7 @@ const RespondEnvelopeVariants = z.union([
       /** the lane's findings an earlier look's approved response rejected, as the lane read projects them */
       earlierRejections: z.array(ReviewLaneRejectionSchema).min(1).optional(),
       closure: ReviewProposalClosureSchema.optional(),
-      stopOffer: ResponseOfferedReviewStopSchema.optional(),
+      stopOffer: OfferedReviewStopSchema.optional(),
       stopPreview: ResponseStopPreviewSchema.optional(),
       stopUnconfirmedCriteria: StopUnconfirmedCriteriaSchema.optional(),
       stopUnavailable: z.strictObject({ condition: z.string().min(1), remedy: RemedySchema }).optional(),

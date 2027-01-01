@@ -111,7 +111,7 @@ function bindsAcceptedStop(value: ReviewDecision, choice: z.infer<typeof Accepte
     && lineage.headSha === headSha && headSha === choice.offer.pair.headSha && subjectDigest === null
     && choice.pair.headSha === headSha && choice.pair.diffBaseSha === choice.offer.pair.diffBaseSha
     && value.basis?.passCount === choice.offer.passCount
-    && (choice.postPublicationFixes?.every(answer => choice.offer.fixes.flatMap(fix => fix.findingIds)
+    && (choice.postPublicationFixes?.every(answer => [...choice.offer.fixes.flatMap(fix => fix.findingIds), ...choice.offer.unaskedFixes ?? []]
       .filter(id => id === answer.fixId).length === 1) ?? true);
 }
 

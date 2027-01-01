@@ -33,7 +33,7 @@ import { readAcceptedStopComparison, readAttestedLocalFailure } from "./accepted
 import { resolveConfiguredLanePolicy } from "../policy/lane-policy-config.js";
 import { reviewDecisionKey } from "../../../lib/store/kinds/review/decision/key.js";
 import {
-  readStoppedReviewLaunches, readStopsWithFixWithdrawals, stopNamesCodeFixSet, withdrawnCriteriaFixes, type AcceptedStopChoice,
+  readStoppedCriteriaReads, readStoppedReviewLaunches, readStopsWithFixWithdrawals, stopNamesCodeFixSet, withdrawnCriteriaFixes, type AcceptedStopChoice,
 } from "../../../lib/store/kinds/review/decision/accepted-stop.js";
 import { reviewFactListingError } from "../../../lib/store/kinds/review/fact-access.js";
 import { ReviewOwnerSelectionError } from "../../../lib/store/kinds/review/errors.js";
@@ -43,7 +43,7 @@ import { laterReadRemedy, REVIEW_SOURCE_CAPABILITIES, runnableReviewSources, run
 import { compareStandingReviewEvidence } from "./standing-review-comparison.js";
 import { readHeldAdditionalPass } from "../../../lib/store/kinds/review/decision/held-additional-pass.js";
 import { owesCriteriaMarks } from "./landing-reads.js";
-import { criteriaStandSince, firstCriteriaReadOrSkip, isCriteriaWalkLaunch } from "./review-launch-amendment.js";
+import { criteriaStandSince, firstCriteriaReadOrSkip, isCriteriaWalkLaunch, readFixOnlyCriteriaReads } from "./review-launch-amendment.js";
 import { readReviewLaunchHead, readReviewLaunchSource } from "./review-launch-source.js";
 import { OWED_COMPLETE_PASS_REMEDY, owedCompletePassTerms } from "./owed-complete-pass.js";
 
@@ -53,7 +53,8 @@ function isCriteriaRead(launch: ReviewLaunch): launch is CriteriaLaunch {
   return "criteriaRead" in launch && launch.criteriaRead !== undefined;
 }
 
-function unfinishedCriteriaReads(launches: readonly CriteriaLaunch[], completed: ReadonlySet<string>): ReviewClosure["blockers"] {
+function unfinishedCriteriaReads(launches: readonly CriteriaLaunch[], completed: ReadonlySet<string>,
+  fixOnly: readonly CriteriaLaunch[]): ReviewClosure["blockers"] {
   const replaced = new Set<string>();
   const seen = new Set<string>();
   for (const launch of [...launches].reverse()) {
@@ -66,8 +67,15 @@ function unfinishedCriteriaReads(launches: readonly CriteriaLaunch[], completed:
     launchId: launch.id,
     headSha: launch.binding.singleton.headSha,
     remedy: "Run the criteria read this launch admitted if it has not run, then return its result before publication "
-      + "or record it after.",
+      + `or record it after.${fixOnly.includes(launch) ? declineRemedy(launch) : ""}`,
   }));
+}
+
+/** the way past a read the Owner declines, where a stop can name the launch's fixes on its own */
+function declineRemedy({ fixRoundApproval, postPublicationFixes }: CriteriaLaunch): string {
+  if (fixRoundApproval !== undefined || postPublicationFixes === undefined) return "";
+  const terms = JSON.stringify({ fixes: [], withdrawals: [], unaskedFixes: postPublicationFixes.map(({ fixId }) => fixId) });
+  return ` Where the Owner declines it and no finding asked for the fix, offer a stop that names the fix with arc review stop -, as terms ${terms}.`;
 }
 
 type ClosureOwner = { store: Store; owner: OwnerIdentity; repositoryId: string };
@@ -99,7 +107,11 @@ async function readCriteriaBlockers(input: ClosureInput, launches: readonly Revi
   if (reads.length === 0) return [];
   const passes = await listAdversarialPasses(input.store, input.owner, "criteria");
   const completed = new Set(passes.flatMap(({ pass }) => "launchId" in pass ? [pass.launchId] : []));
-  return [...unfinishedCriteriaReads(reads, completed), ...await criteriaFixBlockers(input, launches, passes, completed, withdrawals)];
+  // a read a stop ended stands in for no earlier one, which is then owed again
+  const fixOnly = await readFixOnlyCriteriaReads(input.store, input.owner, launches);
+  const stopped = await readStoppedCriteriaReads(input, fixOnly);
+  const asked = reads.filter(({ id }) => completed.has(id) || !stopped.has(id));
+  return [...unfinishedCriteriaReads(asked, completed, fixOnly), ...await criteriaFixBlockers(input, launches, passes, completed, withdrawals)];
 }
 
 async function criteriaFixBlockers(input: ClosureInput, launches: readonly ReviewLaunch[], passes: CriteriaPasses,

@@ -7,7 +7,7 @@ import { reviewDecisionKey } from "../../../lib/store/kinds/review/decision/key.
 import { readHeldAdditionalPass } from "../../../lib/store/kinds/review/decision/held-additional-pass.js";
 import { projectAcceptedReviewRisk, readAcceptedStopPair } from "../../../lib/store/kinds/review/decision/accepted-stop.js";
 import { AcceptedStopDecisionSchema, type ReviewDecision } from "../../../lib/store/kinds/review/decision/schema.js";
-import { acceptedStopDisclosure, AcceptedStopOfferSchema, type AcceptedStopOffer } from
+import { acceptedStopDisclosure, AcceptedStopOfferSchema, type AcceptedStopOffer, type AcceptedStopTerms } from
   "../../../lib/store/kinds/review/decision/accepted-stop-schema.js";
 import { ReviewOwnerSelectionError } from "../../../lib/store/kinds/review/errors.js";
 import { sameOwner } from "../../../lib/store/identity.js";
@@ -18,6 +18,8 @@ import { LocalTargetDerivationError, observeReviewBaseTip } from "../hosts/local
 import { resolveLocalReviewVehicle } from "../hosts/local/review-authority.js";
 import { createReviewCompositionContext } from "./composition-context.js";
 import { hasDeliveryReviewPlan } from "./accepted-stop-policy.js";
+import { isDesignUnitPublished } from "./design-unit-publication.js";
+import { listAdversarialPasses } from "./adversarial-record-command.js";
 import { readReviewLaunchHead } from "./review-launch-source.js";
 import { readApprovedCriteriaFixes } from "./review-launch-criteria-fixes.js";
 import { createReviewResponsePort } from "../../../lib/store/kinds/review/evidence-root-selection/responses.js";
@@ -39,8 +41,7 @@ function stopRefusal(condition: string, text: string): ReviewOwnerSelectionError
 }
 
 // the offer for the same terms is the remedy; a held pass that is no longer the hold leaves the terms
-function changedOffer(condition: string, terms: Pick<AcceptedStopOffer, "fixes" | "withdrawals" | "heldPass">):
-ReviewStopOfferError {
+function changedOffer(condition: string, terms: AcceptedStopTerms): ReviewStopOfferError {
   return new ReviewStopOfferError(condition, offerStopAgain(condition, terms));
 }
 
@@ -73,10 +74,10 @@ async function readStopCheckout(options: ReviewInvocationInput) {
 
 type StopCheckout = Awaited<ReturnType<typeof readStopCheckout>>;
 
-async function observeOffer(input: StopCheckout, terms: Pick<AcceptedStopOffer, "fixes" | "withdrawals" | "heldPass">,
-  readBaseTip: () => Promise<string>):
+async function observeOffer(input: StopCheckout, terms: AcceptedStopTerms, readBaseTip: () => Promise<string>):
 Promise<AcceptedStopOffer> {
   const { repositoryId, owner, branch, headSha, baseRef, lineage } = input;
+  if (terms.unaskedFixes !== undefined) await requireUnaskedFixes(input, terms);
   const baseTipSha = await readBaseTip();
   const offer = await deriveAcceptedStopStartingPoint({ ...input, baseTipSha });
   if (offer.kind !== "offered") throw stopRefusal(offer.detail, offer.kind === "reconcile-first" ? offer.remedy : offer.recovery.remedy);
@@ -91,8 +92,40 @@ Promise<AcceptedStopOffer> {
     branch, baseRef, baseTipSha, pair: offer.startingPoint, passCount: progress?.completedPasses ?? 0 });
 }
 
-async function requireOfferedHeldPass(input: StopCheckout, terms: Pick<AcceptedStopOffer, "fixes" | "withdrawals" | "heldPass">):
-Promise<void> {
+/** only a published design unit can owe a criteria read for a fix no finding asked for, and a finding's fix has its own term */
+async function requireUnaskedFixes(input: StopCheckout, terms: AcceptedStopTerms): Promise<void> {
+  const { unaskedFixes = [], ...rest } = terms;
+  if (input.lineage.vehicleKind !== "singleton" || !await isDesignUnitPublished(input, input.owner)) {
+    throw changedOffer(`The stop names ${unaskedFixes.join(", ")} as made after publication, and ${input.owner.name} is not a `
+      + "published design unit. Before publication the change's own criteria read stays owed.", rest);
+  }
+  const [code, passes] = await Promise.all([approvedCodeFixes(input, "singleton"),
+    listAdversarialPasses(input.store, input.owner, "criteria")]);
+  const approved = new Set([...[...code.values()].flatMap(({ findingIds }) => findingIds),
+    ...passes.flatMap(({ pass }) => pass.dispositions.filter(({ action }) => action === "fix").map(({ findingId }) => findingId))]);
+  const asked = unaskedFixes.filter(id => approved.has(id));
+  if (asked.length === 0) return;
+  const unasked = unaskedFixes.filter(id => !approved.has(id));
+  throw changedOffer(`The stop names ${asked.join(", ")} as a fix no finding asked for, and a finding's approved fix has that name. `
+    + "Name a finding's fix in fixes, with the response or criteria pass that approved it.",
+  { ...rest, ...(unasked.length === 0 ? {} : { unaskedFixes: unasked }) });
+}
+
+/** the two answers decide whether the landing owes Completion Notes, and no approval record holds them for such a fix */
+async function requireUnaskedAnswers(input: StopCheckout, offer: AcceptedStopOffer,
+  given: readonly { fixId: string }[] = []): Promise<void> {
+  if (offer.unaskedFixes === undefined) return;
+  const launches = (await listLiveReviewLaunches(input.store, input.owner)).map(record => record.value)
+    .filter(launch => launch.repositoryId === input.repositoryId);
+  const answered = new Set([...given, ...launches.flatMap(launch => "artifacts" in launch ? launch.postPublicationFixes ?? [] : [])]
+    .map(({ fixId }) => fixId));
+  const missing = offer.unaskedFixes.filter(id => !answered.has(id));
+  if (missing.length > 0) throw stopRefusal(`The stop names ${missing.join(", ")} without its two answers.`,
+    "Ask the Owner whether each fix changed a shipped outcome and whether it adds a deferral. Accept the same offer again with the "
+    + "answers in judgment.postPublicationFixes, as { fixId, shippedOutcomeChanged, addsDeferral }.");
+}
+
+async function requireOfferedHeldPass(input: StopCheckout, terms: AcceptedStopTerms): Promise<void> {
   const decisions = createReviewDecisionPort(input.store, input.owner);
   const { heldPass, ...rest } = terms;
   if ((await readHeldAdditionalPass(input, decisions))?.reference.key !== heldPass) {
@@ -117,10 +150,10 @@ async function recordedStop(input: StopCheckout, written: StoredReviewFact<Revie
     payload: { reference, version, decision: decision.data, startingPoint, acceptedRisk: projectAcceptedReviewRisk(decision.data) } };
 }
 
-async function approvedCodeFixes(input: StopCheckout, offer: AcceptedStopOffer) {
+async function approvedCodeFixes(input: StopCheckout, vehicle: AcceptedStopOffer["vehicle"]) {
   const { store, owner, repositoryId } = input;
   const launches = (await listLiveReviewLaunches(store, owner)).map(record => record.value)
-    .filter(launch => launch.repositoryId === repositoryId && launch.binding.kind === offer.vehicle);
+    .filter(launch => launch.repositoryId === repositoryId && launch.binding.kind === vehicle);
   const requests = new Map(launches.flatMap(launch => launch.codeRead === undefined ? [] : [[launch.codeRead.requestId, launch] as const]));
   const { outcomes, evidence } = await createReviewResponsePort(store, owner).list();
   const launched = new Map(outcomes.filter(({ value }) => value.lane === "standard" && value.lineage.kind !== "delivery-member")
@@ -131,7 +164,7 @@ async function approvedCodeFixes(input: StopCheckout, offer: AcceptedStopOffer) 
   return new Map(evidence.flatMap(({ value }) => {
     const set = value.dispositionSet;
     const binding = value.binding?.kind;
-    const ownsApproval = binding === offer.vehicle || (offer.vehicle === "singleton" && binding === "candidate");
+    const ownsApproval = binding === vehicle || (vehicle === "singleton" && binding === "candidate");
     const launch = launched.get(set.producerId);
     if (!ownsApproval || value.successorDispositionSetId !== null || launch === undefined) return [];
     const findingIds = set.findings.filter(finding => finding.disposition === "fix").map(finding => finding.findingId);
@@ -161,7 +194,7 @@ function unapprovedFix() {
 
 async function requireApprovedFixes(input: StopCheckout, offer: AcceptedStopOffer) {
   const terms = [...offer.fixes.map(term => ({ term, covered: true })), ...offer.withdrawals.map(term => ({ term, covered: false }))];
-  const code = terms.some(({ term }) => term.kind === "code") ? await approvedCodeFixes(input, offer) : undefined;
+  const code = terms.some(({ term }) => term.kind === "code") ? await approvedCodeFixes(input, offer.vehicle) : undefined;
   if (code !== undefined) requireWholeCodeWithdrawals(offer, code);
   const coveredLaunches: ReviewLaunch[] = [];
   for (const { term, covered } of terms) {
@@ -193,9 +226,17 @@ export function unconfirmedCriteriaForStop(launches: readonly ReviewLaunch[]): R
   return [...criteria.values()];
 }
 
+function unaskedFixTerms(fixes: readonly string[]): string {
+  return `The stop also ends the criteria read of ${fixes.join(", ")}, so no reader confirms the criteria after that. Still owed are the `
+    + "author's marks at the head that lands, and a read that a changed design or criterion owes as well. If the read has already "
+    + "returned, record its result before accepting, since ARC cannot tell it from one that never ran.";
+}
+
 /** bind the observed stop coordinates and exact fix terms for acceptance */
 export function bindReviewStopOffer(offer: AcceptedStopOffer): OfferedReviewStop {
-  return { ...header, diagnostics: [], state: "offered", nextAction: "obtain-owner-acceptance", disclosure: acceptedStopDisclosure,
+  const disclosure = offer.unaskedFixes === undefined ? acceptedStopDisclosure
+    : { ...acceptedStopDisclosure, fixTerms: unaskedFixTerms(offer.unaskedFixes) };
+  return { ...header, diagnostics: [], state: "offered", nextAction: "obtain-owner-acceptance", disclosure,
     payload: { offer, offerReference: bindReviewStopOfferReference(offer) } };
 }
 
@@ -221,6 +262,7 @@ async function acceptStop(input: StopCheckout, request: Extract<ReviewStopReques
   if (prior !== null) return recordedStop(input, prior);
   const live = { ...input, store: input.reads?.live ?? input.store };
   if (request.fixRound !== undefined) await requireUnlaunchedAnswers(live.store, owner, postPublicationFixes, request.fixRound);
+  await requireUnaskedAnswers(live, offer, postPublicationFixes);
   const unconfirmedCriteria = await requireApprovedFixes(live, offer);
   const current = await observeOffer(live, offer, () => Promise.resolve(offer.baseTipSha));
   if (offerIdentity(offer) !== offerIdentity(current)) {
@@ -244,7 +286,7 @@ export async function executeReviewStop(request: ReviewStopRequest, options: Rev
     throw error;
   }));
   if (offer.withdrawals.some(term => term.kind === "code")) {
-    requireWholeCodeWithdrawals(offer, await approvedCodeFixes(input, offer));
+    requireWholeCodeWithdrawals(offer, await approvedCodeFixes(input, offer.vehicle));
   }
   return bindReviewStopOffer(offer);
 }

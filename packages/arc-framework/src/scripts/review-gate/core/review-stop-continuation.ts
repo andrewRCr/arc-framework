@@ -21,19 +21,23 @@ export function stopOfferRemedy(detail: string, { fixes = [], heldPass }: { fixe
 }
 
 /** the Owner's acceptance of an offered stop, answering the offer by its reference */
-export function stopAcceptance(offerReference: string) {
+export function stopAcceptance(offerReference: string, unaskedFixes: readonly string[] = []) {
   return reviewContinuation({ invariant: "The stop is offered for the Owner's acceptance.",
     correction: "Record the Owner's acceptance", argv: ["arc", "review", "stop", "-"],
     stdin: { schemaVersion: 1, action: "accept", offerReference, judgment: { mode: "owner-accepted" } },
     supply: [
       { path: ["judgment", "covers"], detail: "What the Owner accepts the stop as covering, in the Owner's words." },
       { path: ["judgment", "reason"], detail: "Why the Owner accepts it, in the Owner's words." },
+      ...(unaskedFixes.length === 0 ? [] : [{ path: ["judgment", "postPublicationFixes"], detail: "The Owner's two answers for "
+        + `${unaskedFixes.join(", ")}: whether it changed a shipped outcome, and whether it adds a deferral. Repeat the answers a `
+        + "launch already recorded." }]),
     ],
     reference: { value: offerReference, lifetime: STOP_OFFER_LIFETIME }, awaits: "owner-decision" });
 }
 
 function nameAfterStop(_request: unknown, result: StopResult) {
-  return result.state === "offered" ? stopAcceptance(result.payload.offerReference) : undefined;
+  return result.state === "offered" ? stopAcceptance(result.payload.offerReference, result.payload.offer.unaskedFixes)
+    : undefined;
 }
 
 export const ReviewStopCommandEnvelopeSchema = continuedResultSchema(ReviewStopEnvelopeSchema);

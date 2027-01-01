@@ -137,6 +137,26 @@ export function criteriaStandSince(store: Store, owner: OwnerIdentity, artifacts
   };
 }
 
+/**
+ * the launches whose criteria read was asked for only because of the fixes they name. the first read, a read of a criteria
+ * pass's own fixes, and one that a changed design or criterion also owes are never among them.
+ */
+export async function readFixOnlyCriteriaReads(store: Store, owner: OwnerIdentity,
+  launches: readonly ReviewLaunch[]): Promise<SingletonLaunch[]> {
+  const walks = launches.filter(isCriteriaWalkLaunch);
+  const asked = walks.filter(launch => launch.criteriaRead !== undefined && launch.criteriaRead.fixesOf === undefined
+    && launch.postPublicationFixes !== undefined);
+  const unchanged = await Promise.all(asked.map(launch => walkedUnchanged(store, owner, launch.artifacts, walks.slice(0, walks.indexOf(launch)))));
+  return asked.filter((_, index) => unchanged[index]);
+}
+
+/** whether the latest of these walks covered the same design and criteria */
+export async function walkedUnchanged(store: Store, owner: OwnerIdentity, artifacts: ReviewLaunchArtifacts,
+  earlier: readonly SingletonLaunch[]): Promise<boolean> {
+  const previous = earlier.at(-1);
+  return previous !== undefined && criteriaStandSince(store, owner, artifacts)(previous);
+}
+
 function marksMatchCriteria(launch: SingletonLaunch, content: string): boolean {
   const { voided, affected } = changedCriteria(launch.criteria.map(criterionIdentity), identifyCriteria(content), []);
   return voided.length === 0 && affected.length === 0;
