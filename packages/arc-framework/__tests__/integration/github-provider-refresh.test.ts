@@ -913,7 +913,9 @@ describe("GitHub provider refresh preparation", () => {
   });
 
   it("gives Git's reason when it cannot add or remove the resolution workspace, then resumes", async () => {
-    const { port, request, firstDependent, selectedName, refuseWorktree } = await conflictedHistory();
+    const {
+      repository, plan, port, request, firstDependent, selectedName, firstDependentName, refuseWorktree,
+    } = await conflictedHistory();
 
     refuseWorktree("add");
     await expect(port.prepare(request)).resolves.toMatchObject({
@@ -925,7 +927,7 @@ describe("GitHub provider refresh preparation", () => {
     const conflict = await port.prepare(request);
     const workspace = conflict.status === "refused" ? conflict.conflictPreparation?.workspace?.path : undefined;
     if (workspace === undefined) throw new Error("prepared resolution workspace must be returned");
-    await commitResolution(workspace, selectedName);
+    const resolution = await commitResolution(workspace, selectedName);
 
     refuseWorktree("remove");
     await expect(port.prepare(request)).resolves.toMatchObject({
@@ -941,7 +943,17 @@ describe("GitHub provider refresh preparation", () => {
       detail: expect.stringContaining("cannot remove the workspace folder"),
     });
     refuseWorktree(null);
-    await expect(port.prepare(request)).resolves.toMatchObject({ status: "prepared" });
+    await expect(port.prepare(request)).resolves.toMatchObject({
+      status: "prepared",
+      candidates: [
+        { deliverableId: plan.members[1]!.deliverableId, head: resolution },
+        { deliverableId: plan.members[2]!.deliverableId },
+      ],
+      locallyResolvedDeliverableIds: [plan.members[1]!.deliverableId],
+    });
+    expect(await git(repository, ["rev-parse", `refs/heads/${firstDependentName}`])).toBe(resolution);
+    expect(await git(repository, ["ls-remote", "--refs", "origin", `refs/heads/${firstDependentName}`]))
+      .toContain(firstDependent);
   });
 
   it("reuses a workspace-retained predecessor when the provider recreates its identity", async () => {
