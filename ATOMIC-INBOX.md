@@ -1566,26 +1566,32 @@ another owner’s work or hide warnings when the list is empty.
 - _Created:_ `2026-12-15`
 - _Id:_ `0362753b`
 - _Kind:_ `Fix`
-- _Area:_ `Checks and hooks`
-- _Waits on:_ `review-orchestration-right-sizing`, which changes the same files
+- _Area:_ `Review`
 
-A session committing fixes for a large batch of review findings can exceed the commit message limit by following the
-required format for listing each finding.
+ARC writes the commit message for an approved round of review fixes with no limit on its length, so after a large
+review the project's own commit check refuses it and the session has to rewrite it by hand.
 
 - _Decided:_ let the commit group findings that share a cause and point to the recorded disposition set for the rest.
   The line cap stays.
 
-- _Observation:_ code-review § Findings round and review-triage ask a review-fix commit body to list every finding as
-  `<identity>: <severity> / <disposition> — <rationale>`. The commit check caps the body at 100 non-empty lines
-  (`hooks.body_max_lines`) of at most 100 characters each. A 62-finding set first failed `body.too-many-lines` at 131
-  lines. It fit only after every rationale was cut to one terse line, and a set approaching 100 findings cannot fit
-  at all.
+- _Observation:_ `reviewFixCommitMessage` in `review-fix-commit-message.ts` builds `payload.commitMessage` for
+  `arc review respond`. It writes one wrapped bullet for each finding with its whole rationale, and a line for each
+  criteria fix. `code-review` § Findings round says to commit with that message. The commit check caps the body at
+  `hooks.body_max_lines` non-empty lines (100 by default). In `test-suite-contention-hardening`, 44 findings and 11
+  criteria fixes came to 134 lines and were refused as `body.too-many-lines`. In `cutover-tracked-state-removal`,
+  written by hand before ARC composed it, 62 findings came to 131.
 
-- _Approach:_ Either let the template group findings that share a cause, or point to the disposition set for
-  rationales past a threshold; or have the commit check exempt the disposition block. Decide which surface owns the
-  limit.
+- _Approach:_ read the configured cap where the message is composed, and keep today's full form while it fits. Past
+  that, keep the disposition set's line and give each finding one line without its rationale, which the set records.
+  If that doesn't fit either, group them by cause where the set holds one and otherwise by fate, with a count each.
+  Name the disposition set as the place for the rest. Count the criteria fixes in the same total. Nothing reads the
+  message back, so no stored record changes.
 
-- _Captured during:_ cutover-tracked-state-removal integration, the review fix commit `fa29bda4f1`.
+- _Tests:_ a round that fits keeps its full form; one over the cap by rationale alone, one with more findings than the
+  cap, and a project with a lower cap all pass the project's commit check as written.
+
+- _Captured during:_ cutover-tracked-state-removal integration, the review fix commit `fa29bda4f1`; seen again in
+  `test-suite-contention-hardening`'s first review round, `d013816c44`.
 
 ### `[ ]` **Let a verb re-export the spec review copy from the stored spec**
 
