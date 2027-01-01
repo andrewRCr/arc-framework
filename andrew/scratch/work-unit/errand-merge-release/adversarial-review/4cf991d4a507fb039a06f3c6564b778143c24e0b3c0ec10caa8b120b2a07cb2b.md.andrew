@@ -1,0 +1,102 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+All paths are relative to this clone's root. It is a disposable copy. The code, its Git config and every other
+repository are read-only for you; write only under `review-probes/`.
+
+Rubric:
+- `.arc/system/methods/task-audit.md` at `full` depth: the grounding floor and all eight categories, with its severity
+  interpretation, over the complete task list.
+- `.arc/system/methods/source-grounding.md` at `artifact` scope over the task list and its upstream chain, which
+  task-audit's grounding floor runs.
+- Gate question: can a competent builder who has only these files and the code execute this task list as written, in its
+  order, and end with what the specification requires, its eleven Success Criteria included?
+- The form the task list follows is `.arc/reference/strategies/arc/strategy-task-list-formatting.md`. The check-in for a
+  task's tests is `.arc/system/methods/test-sequencing.md`.
+
+Artifacts (paths — read them directly before forming any finding):
+- `.arc/active/current/tasks-errand-merge-release.md` — the artifact under audit
+- `.arc/active/current/spec-errand-merge-release.md` — the specification it was written from
+- `.arc/active/current/notes-errand-merge-release.md` — the design unit's notes, which the tasks cite
+
+The code to ground against is this clone's commit. It is the branch of the design unit `host-policy-evidence`, which
+lands before this one, merged with the current `main`. Only the generated `.arc/system/.internal/manifest.json`
+conflicted, and `main`'s copy was taken. To see which side a file came from, compare `HEAD^1` (that branch) with
+`HEAD^2` (`main`).
+
+Key files, not necessarily complete (under `packages/arc-framework/`):
+- `src/scripts/integration/errand-merge.ts`, `errand-merge-host.ts`, `merge-approval-measure.ts`
+- `src/scripts/review-gate/runtime/errand-merge-act.ts`, `errand-act-closure.ts`, `review-closure.ts`
+- `src/scripts/review-gate/review-resolve-envelope.ts`, `host-merge-reading.ts`, `host-review.ts`, `merge-method.ts`,
+  `checks-await.ts`, `hosts/github/checks-await.ts`
+- `src/handlers/errand-merge.ts`, `errand-merge-act.ts`, `errand-merge-close.ts`, `errand.ts`
+- `src/lib/errand/close-runtime.ts`, `store-runtime.ts`, `store-overlap.ts`, `change-request-lifecycle.ts`
+- `src/lib/git/foreign-artifact-detection.ts`, `in-flight-store.ts`, `checkout-work.ts`, `base-overlap.ts`, `exec.ts`
+- `src/lib/change-facts.ts`, `change-stats.ts`, `reach-check.ts`
+- `src/lib/config/schema.ts`, `src/lib/config/index.ts`, `src/commands/config/validate.ts`
+- `src/lib/store/registry.ts`, `kinds/entry-list.ts`, `record-observations.ts`, `ref/write-merge.ts`,
+  `ref/write-current.ts`, `ref/write-archive.ts`, `ref/designation.ts`, `pull-consumption.ts`, `operational-sync.ts`,
+  `machine-id.ts`
+- `__tests__/helpers/errand-review-closure-e2e.ts`, `review-closure-e2e.ts`, `store/measure-cli.ts`,
+  `store/ref-projection-timing.ts`; `__tests__/e2e/store-cli-counts.e2e.test.ts`; `__tests__/reach/`
+- `arc/system/workflows/arc/supplemental/run-errand.md`, `arc/system/methods/code-review.md`,
+  `arc/system/rules/DEV-RULES.ARC.md`, `read-budget.json`
+
+Reference, where a rubric item or a finding needs it:
+- `.arc/system/rules/DEV-RULES.ARC.md` and `.arc/system/rules/DEV-RULES.PROJECT.md`
+- `.arc/reference/adr/`
+- `review-context/autonomy-levels/` — copies of the sibling design unit's specification and task list, which this task
+  list and specification refer to. They are not under review.
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/agent-briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifact and its governing rubric before using prior
+findings. On later passes, re-attack repairs after that read while checking the
+entire artifact for new failures.
+
+Prior findings and fixes:
+None. This is pass one.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape:
+
+findings:
+  - title:      # one line, at most 160 characters
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question, naming the scope, the runner (author | separation-failure |
+                # independent, by source-grounding's rule) and any session files it loaded
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
