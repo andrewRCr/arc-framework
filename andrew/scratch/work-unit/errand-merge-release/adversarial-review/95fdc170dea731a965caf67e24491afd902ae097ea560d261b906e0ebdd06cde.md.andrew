@@ -1,0 +1,134 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+All paths are relative to this clone's root. It is a disposable copy. The code, its Git config and every other
+repository are read-only for you; write only under `review-probes/`. Do the work yourself; don't delegate it.
+
+Rubric:
+This is a fix check of a task list: it checks the changes made after the first review pass. Gate question: do the
+changes hold? The design unit's Class is Heavy. Check the changes on four axes:
+
+- closure: does each fix resolve its finding?
+- behavioral grounding: `.arc/system/methods/source-grounding.md` at `fold` scope, probe-backed. Read that method whole
+  first.
+- propagation and completeness: that method's sweep, over everything a changed rule governs in the task list, the
+  specification, the notes and source.
+- new failure: did a fix introduce a defect?
+
+Artifacts (paths — read them directly before forming any finding):
+- The two kept versions of each planning artifact. None is tracked; each was copied into this clone.
+  - `review-context/reviewed/tasks-errand-merge-release.md`, `review-context/reviewed/spec-errand-merge-release.md` and
+    `review-context/reviewed/notes-errand-merge-release.md`: as the first pass read them
+  - `.arc/active/current/tasks-errand-merge-release.md`, `.arc/active/current/spec-errand-merge-release.md` and
+    `.arc/active/current/notes-errand-merge-release.md`: as they stand now, the settled artifacts. The notes' section on
+    the review's own history was left out of this copy, since it holds the author's conclusions.
+- Each file's first line, `arc-base`, is a storage marker and no part of the change.
+
+The code to ground against is this clone's commit: the branch of the design unit `host-policy-evidence`, which lands
+before this one and contains a recent `main`. Since the first pass that branch gained two wording fixes and a merge of
+`main`.
+
+Key files, not necessarily complete (under `packages/arc-framework/`):
+- `src/scripts/integration/errand-merge.ts`, `errand-merge-host.ts`, `errand-merge-composition.ts`
+- `src/scripts/review-gate/host-merge-reading.ts`, `merge-method.ts`, `merge-lock-refusal.ts`,
+  `hosts/github/published-head-runs.ts`, `hosts/github/checks-await.ts`
+- `src/handlers/errand-merge-close.ts`, `src/lib/errand/close-runtime.ts`, `close-locus.ts`, `store-runtime.ts`
+- `src/lib/store/ref/archive-read.ts`, `write-views.ts`, `view-state.ts`, `sync-checks.ts`,
+  `src/lib/store/kinds/meta/reference-rules.ts`, `src/lib/store/diagnostics.ts`
+- `__tests__/helpers/store/measure-cli.ts`, `store/ref-projection-timing.ts`; `__tests__/e2e/store-cli-counts.e2e.test.ts`
+- `arc/system/workflows/arc/supplemental/run-errand.md`
+
+Reference, where an axis or a finding needs it:
+- `.arc/reference/strategies/arc/strategy-task-list-formatting.md`, `.arc/system/rules/DEV-RULES.ARC.md`,
+  `.arc/system/rules/DEV-RULES.PROJECT.md`, `.arc/reference/adr/`
+- `review-context/autonomy-levels/` — copies of the sibling design unit's specification and task list, which these files
+  refer to. They are not under review.
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/agent-briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+The first pass's findings as reported are in `review-context/pass-1-findings.md`, numbered here in their order. The
+approved action on each:
+
+- Finding 1 (tasks Task 3.5): **fix**. Say that the rows are taken from the replay's own scripts and recorded asks, kept with this unit's evidence, and are written before the test runs. They are never rebuilt from the totals.
+- Finding 2 (tasks Task 3.6): **fix**. Give both readers the replay's assumptions: the step on with this repository's list and 400 lines, and a word at each ask that could give one, read from the stored findings answers and the branch's commits. Also look for later faults among the merges that pass in Task 3.5, as the spec's criterion 6 asks.
+- Finding 3 (tasks Task 1.4.a): **fix**. Also count the list entries that scan examines, and put both fixture sizes in one quarter.
+- Finding 4 (tasks Task 1.4; spec § Cross-cutting, Cost): **fix**. Add both saves, and a sync that carries one, to the test. Correct the spec to name two known reads.
+- Finding 5 (tasks Task 1.4.a): **fix**. Task 1.4 measures the stored entries and the append from Task 1.1. Task 2.5 then adds `give` to the same test, and Task 4.6 adds the merge and the close.
+- Finding 6 (tasks Tasks 4.1 to 4.3): **fix**. Move the two result states and the rule on what a repeated step prints into Task 4.1. Until Task 4.2 is in, the request answers `conditions-unread` and sends nothing. Have the rule also cover the close's own retry and the command line in the step that puts the lock back.
+- Finding 7 (tasks Tasks 3.4 and 4.2): **fix**. Say that the plan gains the fetched branch's name, and that the policy fingerprint and check result are passed on. Test both through the real code: two branch names at one commit, and a changed policy with the method unchanged.
+- Finding 8 (spec D7, Results): **fix**. Narrow that sentence: a method forbidden after the first read is found by the next run, which asks. Nothing extra is built.
+- Finding 9 (spec D7, Results; tasks 4.3): **fix**. Add a clause: the early stop applies where today's sequence stops. Where the host allows the merge anyway, the conditions are read together and a failure asks. Test it in Task 4.3.
+- Finding 10 (tasks Task 3.3): **fix**. Take the success only from the rows that count toward the check. Test a current skip beside an old success and beside a hand-started one.
+- Finding 11 (tasks Task 4.1): **fix**. Say that no pull is made to look for a word and that the close keeps its own. Test that a failed close pull reports the landing and sends no second merge.
+- Finding 12 (spec D7; tasks Task 4.2): **fix**. Say so in D7 and Task 4.2, and test a moved base that has to be merged in first.
+- Finding 13 (tasks Task 4.5): **fix**. Prepare the entry inside the retiring write only, after its own pull. Test a close that fails between the two writes and is run again.
+- Finding 14 (tasks Task 5.3.a): **fix**. Name both stops as exceptions in Task 5.3.a.
+- Finding 15 (tasks Tasks 2.2, 4.4, 5.3.a): **reject**. Nothing changes.
+- Finding 16 (spec D4; tasks Tasks 2.2 and 2.3): **fix**. Add the ask's kind to the printed input in D4 and Task 2.2, and test that a word too long to store is not offered.
+- Finding 17 (tasks Task 3.6): **fix**. Give such a fix its own revision task in the phase, and run the comparison again.
+- Finding 18 (tasks Task 5.1): **fix**. Have Task 5.1 state the differences as the spec does: a changed policy, a failed check or a missing review asks again on a word, where an ordinary approval waits.
+- Finding 19 (tasks Task 1.3.b; spec Introduction and D7): **reject**. Nothing changes.
+
+Corrections made after those fixes landed:
+
+- notes, § How the word is recorded, and why, the paragraph on costs that grow with finished Errands: it names two
+  known costs, the second a check before a write that looks a work item up by name.
+- tasks, Task 4.3, the test line on failures first seen after the lock is lifted: it names a failed check, a missing
+  review and one that asks for changes, and a new line covers a method the host stops allowing during the run.
+- tasks, Task 4.1: the temporary stop carries `_Retired in:_ Phase 4`. Task 4.2: the conditions take that stop's place.
+- tasks, Task 5.1: the host policy that differs is one that changed and still allows the method.
+
+No other change was approved since those versions.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape:
+
+findings:
+  - title:      # one line, at most 160 characters
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # the axis it fails, in the rubric's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question, naming the scope, the runner (author | separation-failure |
+                # independent, by source-grounding's rule) and any session files it loaded
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
