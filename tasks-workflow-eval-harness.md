@@ -941,63 +941,63 @@ the plan review (5.2.b, 5.2.c) and the resuming job (5.4.d). Code review (5.3) w
 
 Those marked _(trials)_ need runs the person has approved.
 
-- `[ ]` At least one part of ARC is changed or cut because of a published result, and the change names that result. If
+- `[~]` At least one part of ARC is changed or cut because of a published result, and the change names that result. If
   every result says keep, this is not met, and verification says so. _(trials)_
 
-- `[ ]` Each of the eight scenarios has its folder in `evals/scenarios/`, and Git shows each mark, rule, scorer and key
+- `[x]` Each of the eight scenarios has its folder in `evals/scenarios/`, and Git shows each mark, rule, scorer and key
   committed before the first trial that counts under it.
 
-- `[ ]` Every one of the eight scenarios has a published result, or the published results say why it has none.
+- `[x]` Every one of the eight scenarios has a published result, or the published results say why it has none.
   _(trials)_
 
-- `[ ]` The published results give, for each part tested, what its rule says and the decision taken. The rules on the
+- `[x]` The published results give, for each part tested, what its rule says and the decision taken. The rules on the
   design conversation and the plan reviewer's brief are each decided or say what they still wait for. _(trials)_
 
-- `[ ]` The four first-batch keys and the two new ones were each audited by the whole key rule and committed before the
+- `[x]` The four first-batch keys and the two new ones were each audited by the whole key rule and committed before the
   next batch that used them.
 
-- `[ ]` `python3 -m unittest discover evals/tests` passes with every row of the spec's test table covered, and makes no
+- `[x]` `python3 -m unittest discover evals/tests` passes with every row of the spec's test table covered, and makes no
   model call.
 
-- `[ ]` One ARC trial has completed under the boundary. Its log shows no host but the model's, the machine's sign-in and
+- `[x]` One ARC trial has completed under the boundary. Its log shows no host but the model's, the machine's sign-in and
   configuration folder are unchanged by it, and no file it wrote holds the token. _(trials)_
 
-- `[ ]` Each counted trial of this change has a row that names the ARC commit it was built from, and the harness has
+- `[x]` Each counted trial of this change has a row that names the ARC commit it was built from, and the harness has
   built from a commit other than its own checkout's. _(trials)_
 
-- `[ ]` Every row of the coverage map in `evals/texts/` has one of the four states, and the map lists each loaded file
+- `[x]` Every row of the coverage map in `evals/texts/` has one of the four states, and the map lists each loaded file
   that has no row.
 
-- `[ ]` Each of the five measures has a file committed before its count, and its count is published with what was left
+- `[x]` Each of the five measures has a file committed before its count, and its count is published with what was left
   out.
 
-- `[ ]` `evals/publish.py` computes every figure in the published results from the tables beside them.
+- `[x]` `evals/publish.py` computes every figure in the published results from the tables beside them.
 
-- `[ ]` The published results say in their own words that nothing here tests verification, preparation or integration,
+- `[x]` The published results say in their own words that nothing here tests verification, preparation or integration,
   says what a second review pass is worth, or says what a handoff can leave out, and that nothing yet checks ARC's
   behavior from release to release.
 
-- `[ ]` ADR-056, ADR-057, the three passages of `strategy-procedure-evolution.md`, the `TECHNICAL-OVERVIEW.md` entry and
+- `[x]` ADR-056, ADR-057, the three passages of `strategy-procedure-evolution.md`, the `TECHNICAL-OVERVIEW.md` entry and
   `evals/README.md` are in place.
 
-- `[ ]` The README states the steps to add a scenario, and the task-list scenario was added by those steps alone.
+- `[x]` The README states the steps to add a scenario, and the task-list scenario was added by those steps alone.
 
-- `[ ]` No `arc` command and no file the package publishes depends on `evals/`.
+- `[x]` No `arc` command and no file the package publishes depends on `evals/`.
 
-- `[ ]` An attempt is always valid, void with its reason, or cut short: a void trial runs once more and no further, and
+- `[x]` An attempt is always valid, void with its reason, or cut short: a void trial runs once more and no further, and
   one cut short keeps its second attempt. The two-task job shows it through the batch script.
 
-- `[ ]` A stopped batch starts nothing until a person starts it again by its name, and then runs only what is owed, with
+- `[x]` A stopped batch starts nothing until a person starts it again by its name, and then runs only what is owed, with
   its count of voids at zero. The two-task job shows it through the batch script.
 
-- `[ ]` Every run of this change but a rehearsal is published, and a dropped one as counts only with the reason it was
+- `[x]` Every run of this change but a rehearsal is published, and a dropped one as counts only with the reason it was
   dropped. _(trials)_
 
-- `[ ]` All quality gates pass (tests, linting, type checking)
+- `[x]` All quality gates pass (tests, linting, type checking)
 
-- `[ ]` Ready for integration
+- `[x]` Ready for integration
 
-- `[ ]` No part of ARC is cut, shortened or skipped because of a practice-project result, and the published account
+- `[x]` No part of ARC is cut, shortened or skipped because of a practice-project result, and the published account
   claims from none that a part works on real work. It lists two rules changed after a result against ARC was known, each
   with its reason: the design conversation's, set aside, and the reviewer brief's, which can no longer replace the
   brief. Supersedes the first criterion (A1). _(trials)_
