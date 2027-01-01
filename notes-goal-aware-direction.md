@@ -157,9 +157,6 @@ Each needs an unlikely sequence, or is already true of every entry list.
 - Two copies near the size limit can merge past it at a sync, which checks no size. Personal inbox entry `42e354e6`
   holds that for every list.
 
-- A unit whose slug is `project-direction` or `personal-direction` is not told apart everywhere: some commands make that
-  switch only for `project` and `personal`.
-
 - A first personal order that was never saved is not written again after a checkout goes to an older build and back.
   Saving a copy at the same path creates it.
 
