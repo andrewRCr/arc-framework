@@ -26,6 +26,7 @@ export const referenceDeclarations: FixtureDeclarations = {
     8: "Memory state versions cover every record in the namespace.",
   } }])),
   refusalExclusions: {
+    "multiple-push-addresses": "The single-address check belongs to ref-store publication.",
     "command-line-capacity": "Memory publication launches no native Git process.",
     "checkout-not-writable": "A memory namespace has no checkout write authority.",
     "store-imported": "A memory namespace has no repository whose store an import could seal.",
@@ -36,6 +37,9 @@ export const referenceDeclarations: FixtureDeclarations = {
     "unsupported:work-item-kind-required": "Memory enumerates every kind in a work-item family.",
     "unsupported:unhomed-kind": "Memory serves every registered kind.",
     "unsupported:projection-admission": "Memory replays prepared projection decisions atomically with their content put.",
+    "unsupported:open-work": "Memory returns all open work in one read.",
+    "unsupported:past-removals": "Memory keeps every write's provenance and searches it.",
+    "unsupported:past-version": "Memory keeps the time of every write and searches it.",
     "unsupported:batch-observations": "Memory admits strict read observations atomically with its batch.",
     "unsupported:personal-history": "Memory records history for personal records.",
     "unsupported:links-write": "Memory stores work-item links.",

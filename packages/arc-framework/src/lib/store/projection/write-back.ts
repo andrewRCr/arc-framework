@@ -17,7 +17,7 @@ import type { ProjectionLocation } from "./location.js";
 import { gateRead, type ReadGateVerdict } from "./read-gate.js";
 import { parseStampedFile } from "./stamp.js";
 import type { TakeInPort, TakeInRead, TakeInRequest, TakeInResult, TakeInResolution } from "./take-in-port.js";
-import type { WriteInput } from "../write.js";
+import type { WriteInput, WriteResult } from "../write.js";
 import type { WritePlacement } from "../placement.js";
 import type { StoreRefusal, StoreResult } from "../refusal.js";
 import { recordWriteBackSent } from "./aside-copies.js";
@@ -27,6 +27,7 @@ import { readStamplessFile } from "./stampless.js";
 import type { StoreRecord } from "../read.js";
 import { createKindRegistry, type KindDefinition } from "../registry.js";
 import type { KindId } from "../catalog.js";
+import { checkRecordKind } from "../ref/path-admission.js";
 import { recordPendingWriteBack, recordWriteBack } from "./taken-in.js";
 import { restoreWriteBackIds } from "./write-back-ids.js";
 import { selectWriteBackBase, type WriteBackBaseDecision } from "./base-selection.js";
@@ -51,7 +52,7 @@ const kinds = createKindRegistry(PRODUCTION_REGISTRATIONS);
 /** The store and checkout state used by a caller that already owns the projection lock. */
 export interface WriteBackContext {
   readonly checkpoint?: () => Promise<void>;
-  readonly onWrite?: () => void;
+  readonly onWrite?: (written: WriteResult) => void;
   readonly onSend?: () => void;
   readonly store: Store;
   readonly location: ProjectionLocation;
@@ -115,6 +116,8 @@ export async function prepareCapturedWriteBack(context: WriteBackContext, reques
   const held = refuseOwnershipHandoff(request.entry);
   if (held !== null) return { kind: "held", result: held, diagnostic: held.mark };
   request = observeProjectionEdit(request);
+  const unknown = checkRecordKind(request.entry.reference, context.registry ?? kinds);
+  if (unknown) return refusedPreparation(request.entry, unknown);
   if (request.resolution?.kind === "stored") {
     const checked = await checkStoredResolution(context.store, request.entry.reference, request.resolution.reference);
     if (checked.status === "refused") return refusedPreparation(request.entry, checked.refusal);

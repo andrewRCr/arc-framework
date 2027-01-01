@@ -1,0 +1,4 @@
+/** printed review and landing steps for a design unit with an open pull request: an early stop and the complete review limit, with two reviewers */
+import { reviewLandingMatrix } from "../helpers/landing-review-matrix.js";
+
+reviewLandingMatrix("a design unit", "with an open pull request", "limits", "two reviewers");

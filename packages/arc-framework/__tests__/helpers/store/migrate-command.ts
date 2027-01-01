@@ -23,7 +23,9 @@ export async function invokeStoreMigrate(argv: string[], ports: RefStorePorts, r
   async (context, options: StoreMigrateOptions) => {
     result = await handleStoreMigrate(options, context, { ports, write: () => {}, setExitCode: () => {}, ...(renderer ? { promptRenderer: renderer } : {}) });
   }));
-  await command.parseAsync(renderer ? argv : [...argv, "--json"], { from: "user" });
+  const copied = argv.includes("--to") || argv.includes("--leave-source");
+  const supplied = copied && !argv.includes("--personal") ? [...argv, "--personal", "publish"] : argv;
+  await command.parseAsync(renderer ? supplied : [...supplied, "--json"], { from: "user" });
   if (!result) throw new Error("The migration handler produced no result");
   return result;
 }

@@ -10,6 +10,7 @@ import { requestedExtraPasses, refuseExtraPass, refuseAdditionalPassBinding,
   type ExtraPassChoice, type RequestedExtraPass } from "./native-extra-pass-input.js";
 import type { ReviewPolicyRequest, ReviewCeilingOverride, ReviewAdditionalPassAuthorization } from "../policy/review-policy-driver.js";
 import type { NativeReviewFactPorts } from "../core/ports.js";
+import type { ReviewResult } from "../core/review-result.js";
 import { canonicalize } from "../../../lib/kernel/index.js";
 import type { LaunchedReviewPassProgress } from "../core/review-pass-allocation.js";
 import { readHeldPassState } from "../../../lib/store/kinds/review/decision/held-additional-pass.js";
@@ -323,16 +324,30 @@ async function createHeldPass(change: HoldCheckout, facts: NativeExtraPassInput[
 export async function answeredPassHold(invocation: ReviewInvocationInput, input: NativeExtraPassInput & { actor: string }, producerId: string):
 Promise<(() => Promise<void>) | undefined> {
   const basis = { kind: "producer" as const, producerId };
-  const { policyTarget, completedPasses, nextLogicalPass, subject: { headSha }, facts, actor } = input;
+  const { completedPasses, subject: { headSha }, facts, actor } = input;
   if (headSha === null) return undefined;
-  const change = await heldPassCheckout(invocation, { ...input, additionalPassAuthorization: { target: policyTarget, lane: "standard", basis,
-    completedPasses, nextPass: nextLogicalPass ?? completedPasses + 1 } });
+  const change = await answeredPassCheckout(invocation, input, basis);
   return change === undefined ? undefined : () => withHoldLock(change, async () => {
     const taken = (await readExtraPassDecisions(input)).some(({ choice }) => choice.kind === "held-additional-pass"
       && sameAdditionalPassBasis(choice.basis, basis));
     const { outstanding, latest } = await readHeldPassState(change, facts.decisions);
     if (!taken && outstanding === undefined) await createHeldPass(change, facts, { basis, latest, headSha, completedPasses, actor });
   });
+}
+
+/** the checkout that holds a pass taken after this look, where its change can hold one */
+function answeredPassCheckout(invocation: ReviewInvocationInput, input: Omit<NativeExtraPassInput, "facts">, basis: HeldAdditionalPassBasis) {
+  const { policyTarget, completedPasses, nextLogicalPass } = input;
+  return heldPassCheckout(invocation, { ...input, additionalPassAuthorization: { target: policyTarget, lane: "standard", basis,
+    completedPasses, nextPass: nextLogicalPass ?? completedPasses + 1 } });
+}
+
+/** whether the look's change can hold a pass its answer takes, which a stack member cannot */
+export async function holdsAnsweredPass(invocation: ReviewInvocationInput, { repositoryId, producerId, target, admission }: ReviewResult,
+  policyTarget: NativeExtraPassInput["policyTarget"], pass: { exhaustedPassCount: number; nextPass: number }): Promise<boolean> {
+  return await answeredPassCheckout(invocation, { repositoryId, lane: "standard", policyTarget,
+    subject: { lineage: admission.lineage, headSha: target.headSha, subjectDigest: target.targetId },
+    completedPasses: pass.exhaustedPassCount, nextLogicalPass: pass.nextPass }, { kind: "producer", producerId }) !== undefined;
 }
 
 function withHoldLock<T>(change: HoldCheckout, record: () => Promise<T>): Promise<T> {

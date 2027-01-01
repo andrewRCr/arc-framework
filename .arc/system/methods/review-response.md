@@ -56,9 +56,10 @@ verification. A design unit without one and an Errand carry no verification scop
 what the fix's content needs. Past-tense finding actions are settlement evidence, not approval state. The planner does
 not choose a provider, compose a provider command, or infer authority from host state.
 
-Another complete pass that the approval takes past the ceiling is held for the change on a design unit without a delivery
-plan and on an Errand. Later steps and sessions read it from the store, so nothing is carried, and only its conclusion or
-a stop that names it ends it. The next two paragraphs are for a delivery plan.
+Another complete pass that the approval takes, within the ceiling or past it, is held for the change on a design unit
+without a delivery plan and on an Errand. The step printed after the fixes is then that pass, in place of a read of the
+fixes. Later steps and sessions read it from the store, so nothing is carried, and only its conclusion or a stop that
+names it ends it. The next two paragraphs are for a delivery plan.
 
 When the response captures a conditional next pass, its envelope returns `conditionalPassAuthorizationId` and the same
 identity inside `payload.policyRequest.ceilingOverride`. Retain that policy request unchanged through response
@@ -79,8 +80,8 @@ stops. Withdrawal preserves the invalidated capture as audit evidence and can ne
 The proposal's separate `report` inputs render the agent's rubric anchors and trend reading without entering the
 approved set. The first approved call repeats the fix `tags`; it stores only those advisory tags beside the set, outside
 its identity. Later advances preserve them unchanged. Approved, verified-fix, and settlement reports read them and use
-the reduced shape: approved-set header with any verification scope, tagged table and sections, without rubric anchors,
-Trend, or Decisions. A record without stored tags renders in canonical order.
+the reduced shape: approved-set header with any verification scope, tagged table and, in a look of 25 findings or fewer,
+sections, without rubric anchors, Trend, or Decisions. A record without stored tags renders in canonical order.
 
 With a delivery plan, a fix-check round and a successor complete pass are separate decisions under
 [review-model][review-model]. Never decline a repair check because a complete pass follows. Human review follows closed

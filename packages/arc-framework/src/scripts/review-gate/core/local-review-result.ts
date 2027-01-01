@@ -72,7 +72,8 @@ export class LocalReviewResultBindingError extends Error {
   readonly code = "invalid-input" as const;
 
   constructor(binding: keyof LocalReviewResultBindings) {
-    super(`local review result ${binding} does not match the runtime-owned binding`);
+    super(`local review result ${binding} does not match the runtime-owned binding`
+      + (binding === "targetId" ? ". Attest the result this review's own reviewer returned, with the targetId its instructions name." : ""));
     this.name = "LocalReviewResultBindingError";
   }
 }

@@ -38,7 +38,7 @@ import {
 } from "../core/local-operation.js";
 import {
   createLocalReviewSourcePayload,
-  describeOrderedLocalReview,
+  describeLocalReview,
   publishLocalReviewPreparation,
   type LocalReviewPreparation,
 } from "../core/local-prepare.js";
@@ -404,7 +404,7 @@ async function replayReadyLocalAdmission(
           : { correctionScope: replayState.coverageAdmission.correctionScope }),
         guidance: replayState.guidance,
         guidanceDigest: replayState.guidanceDigest,
-        reviewerInstructions: describeOrderedLocalReview(readInput, replayState.reviewerInstructions),
+        reviewerInstructions: describeLocalReview(readInput, replayState),
         ...(readInput === undefined ? {} : { readInput }), ...await readLocalReviewerDesign(input.dependencies.launches, replayState),
       },
       sourceRef: replayState.sourceRef,
@@ -854,7 +854,7 @@ async function presentLocalPreparationResult(input: {
         ...sourcePayload,
         guidance: input.guidance.projection,
         guidanceDigest: input.guidance.guidanceDigest,
-        reviewerInstructions: describeOrderedLocalReview(readInput, preparation.state.reviewerInstructions),
+        reviewerInstructions: describeLocalReview(readInput, preparation.state),
         ...(readInput === undefined ? {} : { readInput }), ...await readLocalReviewerDesign(input.launches, preparation.state),
       },
       sourceRef: preparation.sourceRef,

@@ -37,6 +37,7 @@ import {
   type PlannedRemoval,
   type RenderContext,
 } from "../lib/manifest/index.js";
+import { previousTextKey } from "../lib/manifest/recorded-text.js";
 import { readRaisedCopies } from "../lib/manifest/raised-copies.js";
 import { formatReclassificationReport } from "../lib/manifest/reclassification-report.js";
 import { gitMergeFile, type GitExec } from "../lib/git/index.js";
@@ -65,7 +66,7 @@ import {
   skillGitignoreEntries,
   detectExistingSkillDirs,
 } from "../lib/skills/index.js";
-import { removeRetiredSkillCopies } from "../lib/skills/generation.js";
+import { removeRetiredSkillCopies, skillSourceName } from "../lib/skills/generation.js";
 
 // --- Types ---
 
@@ -331,7 +332,7 @@ function retiredSkillHashes(
   const hashes = new Map<string, string>();
   for (const { outputPath, classification } of removals) {
     if (classification !== "Framework") continue;
-    const name = /^system\/\.internal\/skills\/(arc-[a-z0-9-]+)\/SKILL\.md$/u.exec(outputPath)?.[1];
+    const name = skillSourceName(outputPath);
     const hash = previousFiles[outputPath]?.pristine_hash;
     if (name !== undefined && !claimed.has(name) && hash !== undefined) {
       hashes.set(name, hash);
@@ -435,7 +436,10 @@ async function planUpdate(options: {
   if (templateHasReviewChunkingThresholds) {
     const pristineConfig = pristineStore[ARC_CONFIG_TEMPLATE_PATH];
     if (pristineConfig !== undefined) {
-      pristineStore[ARC_CONFIG_TEMPLATE_PATH] = ensureChangesetAdvisoryThresholds(pristineConfig);
+      const extended = ensureChangesetAdvisoryThresholds(pristineConfig);
+      // the manifest records the text without the added settings, so that one is the base again once this update is undone
+      if (extended !== pristineConfig) pristineStore[previousTextKey(ARC_CONFIG_TEMPLATE_PATH)] = pristineConfig;
+      pristineStore[ARC_CONFIG_TEMPLATE_PATH] = extended;
     }
   }
 
@@ -498,7 +502,7 @@ export function buildUpdateSummary(result: UpdateResult): string {
   }
 
   details("Skill warnings:", result.skillWarnings);
-  details("Hook configurations upgraded (YAML comments are not preserved):", result.hookUpgrade.files);
+  details("Hook configurations upgraded:", result.hookUpgrade.files);
   details("Hook upgrade warnings:", result.hookUpgrade.warnings);
   lines.push(...result.hookUpgrade.instructions);
   const classificationLines = formatReclassificationReport(result);

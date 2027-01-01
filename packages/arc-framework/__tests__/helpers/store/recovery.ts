@@ -48,6 +48,9 @@ export const refusalRecoveryTable: Record<RefusalCode, readonly RecoveryCase[]> 
     id: `unsupported:${value}`, class: UNSUPPORTED_CASES[value],
     produce: {
       "projection-admission": "Submit a prepared projection request to an interim backend.",
+      "open-work": "Read all open work from an interim backend.",
+      "past-removals": "Search an interim backend for past removals.",
+      "past-version": "Ask an interim backend for the version of a record saved by a given time.",
       "batch-observations": "Submit a nonempty atomic observation basis to an interim backend.",
       "cross-substrate-batch": "Batch records across the interim backend's physical substrates.",
       "uncovered-state-version": "Request saved state for records outside that version's coverage.",
@@ -62,6 +65,9 @@ export const refusalRecoveryTable: Record<RefusalCode, readonly RecoveryCase[]> 
     }[value],
     repair: {
       "projection-admission": "Use a backend supporting atomic prepared projection admission.",
+      "open-work": "Use a backend that keeps every open item's names beside its record.",
+      "past-removals": "Use a backend that records why an entry was removed.",
+      "past-version": "Use a backend that finds a record's version by its time.",
       "batch-observations": "Use a backend that supports atomic read observations.",
       "cross-substrate-batch": "Sequence the writes in their separate substrates.",
       "uncovered-state-version": "Bind reads and changes by each record's own version.",
@@ -78,6 +84,8 @@ export const refusalRecoveryTable: Record<RefusalCode, readonly RecoveryCase[]> 
   "retries-exhausted": [{ id: "retries-exhausted", class: "recoverable", produce: "Move the remote at every compare-and-swap retry.", repair: "Retry sync once the remote stops contending." }, transient("retries-exhausted")],
   "command-line-capacity": [{ id: "command-line-capacity", class: "recoverable", produce: "Refuse the ref publisher before starting its native process.",
     repair: "Resolve the local execution constraint and retry the same pending publication." }],
+  "multiple-push-addresses": [{ id: "multiple-push-addresses", class: "recoverable", produce: "Set two distinct push addresses for the state publisher.",
+    repair: "Keep one push address and publish the pending state." }],
   unreachable: [{ id: "unreachable", class: "recoverable", produce: "Take the configured remote transport down.", repair: "Restore the remote and retry sync." }, transient("unreachable")],
   refused: [{ id: "refused", class: "terminal", produce: "Make the remote refuse with its policy message.", repair: "Change the server policy named by that message." }, transient("refused")],
 };

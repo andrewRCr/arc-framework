@@ -68,6 +68,10 @@ export const OverlapEvidenceSchema = z.discriminatedUnion("status", [
     status: z.literal("available"),
     substantivePaths: z.array(z.string()),
     regenerablePaths: z.array(z.string()),
+    /** files both sides changed that no longer count, with the check that passed on the result Git makes of them */
+    settledPaths: z.array(z.strictObject({ path: z.string(), check: z.string() })).min(1).optional(),
+    /** why files a check vouches for still count */
+    unsettledDetail: z.string().min(1).optional(),
   }),
   z.strictObject({ status: z.literal("ambiguous") }),
   z.strictObject({ status: z.literal("unrelated") }),
@@ -165,6 +169,15 @@ export interface IntegrationEvidenceResolver {
     inputs: BaseDriftCommitInput[],
   ): Promise<ResolverRead<ResolverEvent[]>>;
 }
+
+/** what became of the files a branch and its base both changed */
+export type OverlapSettlement =
+  | { status: "settled"; settled: { path: string; check: string }[] }
+  | { status: "unsettled"; detail: string }
+  | { status: "not-covered" };
+
+/** checks the result Git makes of the files two exact commits both changed */
+export type OverlapSettler = (overlap: { baseOid: string; headOid: string; paths: readonly string[] }) => Promise<OverlapSettlement>;
 
 export type IntegrationEvidenceResolverFactory = (
   baseOid: string,

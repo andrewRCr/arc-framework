@@ -23,7 +23,7 @@ export async function preparedCohortParents(context: RefBackendContext, tips: Re
   groups: ReadonlyMap<string, RefWriteGroup>): Promise<StoreResult<Set<string>>> {
   const parents = new Set<string>();
   if (!context.registry["cohort/document"].parser) return { status: "ok", result: parents };
-  const state = await overlayRefViewState(context, await captureRefViewState(context, tips), groups);
+  const state = await overlayRefViewState(context, await captureRefViewState(context, tips, { archivedRecords: true }), groups);
   for (const [ref, group] of state.refs) {
     if (!matchesFamilyRef(ref, "cohort")) continue;
     if (!group.entries) return unavailableCohort(ref);

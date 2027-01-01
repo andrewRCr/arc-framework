@@ -40,7 +40,7 @@ export function createRefWriteViews(context: RefBackendContext, tips: ReadonlyMa
   const nextPoints = new Map<string, Promise<RefViewState>>();
   const before = (reference?: RecordReference) => {
     const key = pointViewKey(context, reference);
-    if (key === undefined || !reference) return prior ??= captureRefViewState(context, tips);
+    if (key === undefined || !reference) return prior ??= captureRefViewState(context, tips, { archivedRecords: true });
     let point = priorPoints.get(key);
     if (!point) { point = captureRefPointViewState(context, tips, reference); priorPoints.set(key, point); }
     return point;
@@ -115,7 +115,7 @@ async function listView(context: RefBackendContext, state: RefViewState, input: 
   input = resolved.result;
   const refs = [...state.refs].filter(([ref]) => matchesFamilyRef(ref, input.family) && !otherIdentityRef(ref, identity, input.owner)
     && listingRefMatches(ref, input, state.refs));
-  const archived = archivedViewRecords(context, state, input);
+  const archived = await archivedViewRecords(context, state, input);
   const archivedPresent = archived.records.length > 0 || archived.hasExcluded;
   if (refs.length === 0 && !archivedPresent && !archived.diagnostics.length) return { status: "ok", result: { status: "absent" } };
   const project = input.family === "project-registry" || input.family === "project-inbox" ? projectListingBinding(viewRegistry(state), state.objects, state.saved) : undefined;

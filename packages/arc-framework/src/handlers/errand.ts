@@ -16,11 +16,13 @@
 import { buildErrandNextResult, resolveErrandNext, type ErrandNextResult } from "../commands/errand-next.js";
 import { caughtErrorMessage } from "../lib/errors.js";
 import { runStoreErrandOverlap } from "../lib/errand/store-overlap.js";
-import { resolveQueueExecutionOffer, type QueueExecutionOffer } from "../lib/inbox/offer.js";
-import { formatErrandQueueReport } from "./errand-queue-report.js";
-import { prepareHandlerErrandAdoption, completePartialQueueDrop, prepareHandlerErrandReturn, settleStorePartialCapture, reportPriorErrand } from "./errand-entry-storage.js";
-import { prepareErrandReturn } from "../lib/inbox/errand-return.js";
-import { restoreErrandInboxOrigin, type ErrandInboxOrigin } from "../lib/errand/inbox-origin.js";
+import { resolveQueueExecutionOffer } from "../lib/inbox/offer.js";
+import { resolveCloseQueueOffer, type CloseQueueOffer } from "../lib/inbox/close-offer.js";
+import { formatErrandQueueReport, withCloseQueueReport } from "./errand-queue-report.js";
+import { ErrandOpenInputSchema, errandOfferInputRefusal, type ErrandOpenOptions } from "../lib/errand/open-input.js";
+import { prepareErrandEntryOperation, completePartialQueueDrop, planHandlerErrandReturn, settleStorePartialCapture, reportPriorErrand } from "./errand-entry-storage.js";
+import { ErrandLinkInputSchema, type ErrandLinkOptions } from "../lib/errand/link-input.js";
+import { restoreErrandInboxOrigin } from "../lib/errand/inbox-origin.js";
 
 
 import { openDefaultStore } from "./lifecycle-shared.js";
@@ -29,6 +31,7 @@ import { preCutoverBuildSealed } from "./pre-cutover-seal.js";
 import { createProjectionRemovalSlots } from "../lib/store/projection/removal-slots.js";
 import { StoreImportedError } from "../lib/store/store-imported.js";
 import { readRuntimeErrand } from "../lib/store/errand-runtime-transactions.js";
+import type { StoreSyncPort } from "../lib/store/operational-sync.js";
 import { readFile, readdir } from "node:fs/promises";
 import { basename } from "node:path";
 
@@ -67,7 +70,6 @@ import {
   openOrdinaryErrandAtRuntimeWithDisposition,
 } from "../lib/errand/open-runtime.js";
 import { ERRAND_SLUG_INPUT_REMEDY } from "../lib/errand/open.js";
-import { ERRAND_BRANCH_TYPES } from "../lib/errand/branch-type.js";
 import { linkOrdinaryErrandAtRuntime } from "../lib/errand/link-runtime.js";
 import { leaveOrdinaryErrandAtRuntime } from "../lib/errand/leave-runtime.js";
 import { prepareMaterializedBranch } from "../lib/errand/materialize-branch.js";
@@ -83,7 +85,6 @@ import type { ConfirmedCloseLanding } from "../lib/errand/close-runtime.js";
 import { abandonOrdinaryErrandAtRuntime } from "../lib/errand/abandon-runtime.js";
 import {
   completeErrandTerminalResult,
-  ErrandTerminalResultSchema,
   createErrandTerminalResult,
   createTerminalOperationOutcome,
   ErrandTerminalGenerationSchema,
@@ -100,6 +101,7 @@ import {
   type ErrandPromotionResult,
 } from "../lib/errand/promotion-result.js";
 import {
+  createErrandEntryRefusalResult,
   createErrandOperationResult,
   type ErrandOperationResult,
 } from "../lib/errand/operation-result.js";
@@ -113,7 +115,6 @@ import {
   type ErrandErrorCode,
   type ErrandErrorStage,
 } from "../lib/errand/result-common.js";
-import { resolveOriginatingMetaPath } from "../lib/release/wu-resolution.js";
 import { resolveArcRoot } from "../lib/paths.js";
 import { PrioritySchema, SlugSchema, WorkClassSchema } from "../lib/kernel/index.js";
 import type { CommandInputRegistration } from "../lib/command-input/registry.js";
@@ -149,7 +150,7 @@ export interface ErrandNextOptions {
 /** Validated input for resolving the next queued Errand. */
 export const ErrandNextInputSchema = z.object({ json: z.boolean().optional() }).strict();
 
-/** Resolve the stable first execute-bound capture without opening or mutating it. */
+/** resolve the first queued Errand that is ready, without opening or changing it */
 export async function handleErrandNext(
   opts: ErrandNextOptions,
   context?: InteractionContext,
@@ -285,9 +286,10 @@ function formatTerminalResult(
   json: boolean,
 ): { stream: "stdout" | "stderr"; text: string; exitCode: 0 | 1 } {
   const success = result.outcome === "applied" || result.outcome === "idempotent";
+  const prefix = result.outcome === "refused" && "condition" in result ? `Refused [${result.reason}]: ` : "";
   return {
     stream: json || success ? "stdout" : "stderr",
-    text: json ? `${JSON.stringify(result)}\n` : formatErrandQueueReport(result),
+    text: json ? `${JSON.stringify(result)}\n` : prefix + formatErrandQueueReport(result),
     exitCode: success ? 0 : 1,
   };
 }
@@ -350,9 +352,10 @@ export async function handleErrandCheck(
   opts: ErrandCheckOptions,
   interaction?: InteractionContext,
 ): Promise<void> {
-  const exec = createGitExec(interaction?.subprocess);
   const cwd = requireArcProjectRoot();
   if (!cwd) return;
+  const git = createGitExec(interaction?.subprocess);
+  const exec: GitExec = (command, args, options) => git(command, args, { ...options, cwd: options?.cwd ?? cwd });
 
   const targetPaths = (opts.target ?? []).map((t) => t.trim()).filter((t) => t !== "");
   if (targetPaths.length === 0) {
@@ -372,10 +375,15 @@ export async function handleErrandCheck(
   const store = openDefaultStore(cwd, exec);
   if (store.capabilities.stateOffBranch) {
     if (identity === null) {
-      emitErrandCheckResult({ overlaps: [], notes: ["No identity resolved; configure arc.identity, then rerun the overlap check."] }, [], true, opts.json === true);
+      const detail = "No ARC identity resolved. Set it with git config arc.identity <slug>, then rerun the overlap check.";
+      if (opts.json) {
+        process.stdout.write(`${JSON.stringify({ state: "unavailable", reason: "identity-unavailable", detail })}\n`);
+      } else {
+        p.log.warn(detail);
+      }
       return;
     }
-    const checked = await runStoreErrandOverlap({ store, cwd, exec, identity, teamMode: settings["team.mode"] === "true", baseBranch, targetPaths });
+    const checked = await runStoreErrandOverlap({ store, cwd, exec, identity, baseBranch, targetPaths });
     emitErrandCheckResult(checked.result, checked.warnings, checked.reachable, opts.json === true);
     return;
   }
@@ -393,7 +401,7 @@ export async function handleErrandCheck(
     exec,
     cwd,
     identity,
-    teamMode: settings["team.mode"] === "true",
+    teamMode: false,
     localOnly: false,
     expandLiveOnly: true,
     baseBranch,
@@ -407,7 +415,7 @@ export async function handleErrandCheck(
     targetPaths,
     baseBranch: baseRef,
     originatingWorktreePath: await currentWorktreePath(cwd, exec),
-    originatingMetaPath: await resolveOriginatingMetaPath(cwd),
+    originatingErrandOnly: true,
     snapshot,
   });
 
@@ -415,22 +423,26 @@ export async function handleErrandCheck(
 }
 
 function emitErrandCheckResult(result: ForeignArtifactDetectionResult, warnings: readonly InFlightWarning[], reachable: boolean, json: boolean): void {
+  const overlaps: ForeignArtifactDetectionResult["overlaps"] = result.overlaps.map(({ owner, ...overlap }) =>
+    owner !== undefined && SlugSchema.safeParse(owner).success ? { ...overlap, owner } : overlap);
   if (json) {
-    process.stdout.write(`${JSON.stringify(buildErrandCheckJsonEnvelope(result, warnings, reachable))}\n`);
+    process.stdout.write(`${JSON.stringify(buildErrandCheckJsonEnvelope({ ...result, overlaps }, warnings, reachable))}\n`);
     return;
   }
 
   p.intro("arc errand check");
   const caveats = formatErrandCheckCaveats(result);
-  if (result.overlaps.length === 0 && caveats.length === 0) {
+  if (overlaps.length === 0 && caveats.length === 0) {
     p.note("No in-flight work item touches the target — proceed without a caveat.", "Advisory");
   } else {
-    const lines = result.overlaps.map(
-      (o) => `${o.branch ?? o.workItem ?? "unknown work item"}  touches  ${o.matchedPaths.join(", ")}  (${formatOverlapLocation(o)})`,
-    );
+    const lines = overlaps.map((overlap) => {
+      const work = overlap.branch ?? overlap.workItem ?? "unknown work item";
+      const owner = overlap.owner === undefined ? "" : ` (owner ${overlap.owner})`;
+      return `${work}${owner}  touches  ${overlap.matchedPaths.join(", ")}  (${formatOverlapLocation(overlap)})`;
+    });
     p.note(
       [...lines, ...caveats].join("\n"),
-      result.overlaps.length > 0
+      overlaps.length > 0
         ? "Foreign overlap — coordinate or sequence after it integrates"
         : "Advisory caveat — review before proceeding",
     );
@@ -447,37 +459,6 @@ function emitErrandCheckResult(result: ForeignArtifactDetectionResult, warnings:
 function formatOverlapLocation(entry: { worktreePath?: string; remoteOnly?: boolean }): string {
   return entry.worktreePath ?? (entry.remoteOnly === false ? "no worktree" : "remote-only");
 }
-
-/** Options for the `arc errand open` subcommand. */
-export interface ErrandOpenOptions {
-  /** Nature-type for a new ordinary Errand branch; defaults to chore. */
-  type?: string;
-  /** Free-text statement of the errand's concern; defaults to the slug. */
-  intent?: string;
-  /** Emit the producer-validated mutation result without human decoration. */
-  json?: boolean;
-  /**
-   * Qualified ID of the inbox capture to adopt. With full protection, opening moves it into the Errand's
-   * description. With partial protection, opening records its origin for a version- or digest-bound removal
-   * attempt at close. Omit for a free-description launch.
-   */
-  fromInbox?: string;
-  /**
-   * Always provision a transient worktree rather than occupying a free primary,
-   * so the primary stays free for another session. Requires full protection.
-   */
-  isolate?: boolean;
-}
-
-/** Validated input for opening an errand. */
-export const ErrandOpenInputSchema = z.object({
-  slug: SlugSchema,
-  fromInbox: z.string().min(1).optional(),
-  type: z.enum(ERRAND_BRANCH_TYPES).optional(),
-  intent: z.string().min(1).optional(),
-  json: z.boolean().optional(),
-  isolate: z.boolean().optional(),
-}).strict();
 
 /**
  * Open an Errand through the shared identity, allocation, role, and lease
@@ -504,6 +485,11 @@ export async function handleErrandOpen(
     return;
   }
   const input = parsed.data;
+  const refusal = errandOfferInputRefusal(input);
+  if (refusal !== null) {
+    emitErrandOpenResult(createErrandEntryRefusalResult("errand-open", refusal), opts.json === true);
+    return;
+  }
 
   await runErrandEntryHandlerBoundary(
     "errand-open",
@@ -585,12 +571,15 @@ async function runErrandOpenHandler(
   }
 
   const store = openDefaultStore(cwd, io.exec);
-  const inboxContext = { store, identity, now: () => new Date() };
-  let adoption: import("./errand-entry-storage.js").HandlerErrandAdoption;
-  try {
-    adoption = await prepareHandlerErrandAdoption({ slug, literal: input.fromInbox, intent: opts.intent, partial: protection === "partial" }, inboxContext,
-      () => resolveLiveInboxAdoption({ cwd, io, identity, literal: input.fromInbox }));
-  } catch (error) { emitErrandOpenFailure("locus.errand-open.inbox", error instanceof Error ? error.message : String(error), opts.json === true); return; }
+  const inboxContext = { store, identity, now: () => new Date(), checkout: { root: cwd, exec: io.exec } };
+  const prepared = await prepareErrandEntryOperation("errand-open", { slug, literal: input.fromInbox, intent: opts.intent, protection,
+    expectedVersion: input.expectedVersion, fromOffer: input.fromOffer }, inboxContext,
+  () => resolveLiveInboxAdoption({ cwd, io, identity, literal: input.fromInbox }));
+  if (prepared.kind === "finished") {
+    emitErrandOpenResult(prepared.result, opts.json === true);
+    return;
+  }
+  const { adoption } = prepared;
   const { origin: inbox, writes: entryWrites, resumes: plannedResume } = adoption;
 
   const primaryPath = await resolvePrimaryWorktreePath(io.exec);
@@ -609,13 +598,12 @@ async function runErrandOpenHandler(
     const execution = await openOrdinaryErrandAtRuntimeWithDisposition({
       store,
       companionWrites: entryWrites,
+      ownerUid: adoption.ownerUid,
+      planCompanions: adoption.planCompanions,
+      refuseRecorded: adoption.refuseRecorded,
       ...(plannedResume === undefined ? {} : { plannedResume }),
       provenanceVerb: "errand-open",
-      rollbackCompanionWrites: async () => {
-        const returned = await prepareErrandReturn(slug, inboxContext);
-        if (returned.status === "refused") throw new Error(`${returned.refusal.condition} ${returned.refusal.remedy.text}`);
-        return returned.result.writes;
-      },
+      planRollbackCompanions: planHandlerErrandReturn(slug, inboxContext),
       cwd,
       slug,
       type: input.type,
@@ -645,7 +633,7 @@ async function runErrandOpenHandler(
       recommendedPromptText: "Inspect the retained identity or session locus evidence before retrying.",
     });
   }
-  result = await completePartialQueueDrop(result, protection === "partial", entryWrites, inboxContext);
+  result = await completePartialQueueDrop(result, protection === "partial", inboxContext);
   emitErrandOpenResult(reportPriorErrand(result, adoption.closed), opts.json === true);
 }
 
@@ -661,7 +649,8 @@ export function formatErrandOpenResult(
     };
   }
   if (result.outcome === "error") {
-    return { stream: "stderr", text: `Error [${result.error.code}]: ${result.error.message}`, exitCode: 1 };
+    return { stream: "stderr", text: `Error [${result.error.code}]: ${result.error.message}`
+      + (!("entryRecovery" in result) || result.entryRecovery === undefined ? "" : `\n${result.recommendedPromptText}`), exitCode: 1 };
   }
   if (result.outcome === "refused") {
     return {
@@ -697,21 +686,6 @@ function emitErrandOpenFailure(
     recommendedPromptText,
   }), json);
 }
-
-/** Options for the `arc errand link` subcommand. */
-export interface ErrandLinkOptions {
-  /** Qualified ID of the inbox entry to associate with this errand. */
-  fromInbox?: string;
-  /** Emit the producer-validated mutation result without human decoration. */
-  json?: boolean;
-}
-
-/** Validated input for linking an errand to an inbox entry. */
-export const ErrandLinkInputSchema = z.object({
-  slug: SlugSchema,
-  fromInbox: z.string({ error: "Provide --from-inbox <entry>." }).min(1),
-  json: z.boolean().optional(),
-}).strict();
 
 /**
  * Adopt an inbox capture for an already-open Errand with full protection. Linking moves the capture into the
@@ -770,25 +744,16 @@ export async function handleErrandLink(
   }
 
   const store = openDefaultStore(cwd, io.exec);
-  const inboxContext = { store, identity, now: () => new Date() };
-  let entryWrites: import("../lib/store/write.js").Mutation[];
-  let inbox: ErrandInboxOrigin;
-  let closedHome: string | undefined;
-  let plannedGeneration: string | undefined;
-  try {
-    const adoption = await prepareHandlerErrandAdoption({ slug, literal: input.fromInbox }, inboxContext,
-      () => resolveLiveInboxAdoption({ cwd, io, identity, literal: input.fromInbox }));
-    if (adoption.origin === null) throw new Error("An inbox origin is required.");
-    inbox = adoption.origin;
-    entryWrites = adoption.writes;
-    closedHome = adoption.closed;
-    plannedGeneration = adoption.resumes;
-  } catch (err) {
-    emitErrandLinkFailure(
-      "locus.errand-link.inbox",
-      err instanceof Error ? err.message : String(err),
-      opts.json === true,
-    );
+  const inboxContext = { store, identity, now: () => new Date(), checkout: { root: cwd, exec: io.exec } };
+  const prepared = await prepareErrandEntryOperation("errand-link", { slug, literal: input.fromInbox, expectedVersion: input.expectedVersion }, inboxContext,
+    () => resolveLiveInboxAdoption({ cwd, io, identity, literal: input.fromInbox }));
+  if (prepared.kind === "finished") {
+    emitErrandLinkResult(prepared.result, opts.json === true);
+    return;
+  }
+  const { writes: entryWrites, origin: inbox, closed: closedHome, resumes: plannedGeneration, planCompanions, refuseRecorded } = prepared.adoption;
+  if (inbox === null) {
+    emitErrandLinkFailure("locus.errand-link.inbox", "An inbox origin is required.", opts.json === true);
     return;
   }
 
@@ -796,7 +761,7 @@ export async function handleErrandLink(
   try {
     result = await linkOrdinaryErrandAtRuntime({
       store,
-      companionWrites: entryWrites,
+      companionWrites: entryWrites, planCompanions, refuseRecorded,
       ...(plannedGeneration === undefined ? {} : { plannedGeneration }),
       provenanceVerb: "errand-link",
       slug,
@@ -1283,7 +1248,7 @@ async function runErrandCloseHandler(
   }
   const inboxContext = { store, identity, now: () => new Date() };
   let captureDisposition: "removed" | "retained" | "absent" = "absent";
-  const queueReport: { value: QueueExecutionOffer | null } = { value: null };
+  const queueReport: { value: CloseQueueOffer | null } = { value: null };
   let result: TerminalOperationOutcome;
   let observedAuthority: ErrandTerminalAuthority | null = null;
   try {
@@ -1302,7 +1267,8 @@ async function runErrandCloseHandler(
         settleInbox: async (binding) => {
           if (store.capabilities.stateOffBranch) {
             const origin = observedAuthority?.kind === "authorized" ? observedAuthority.row?.origin : null;
-            const settled = await settleStorePartialCapture({ ...binding, ...(origin !== null && origin !== undefined && "sourceDigest" in origin ? { originEntrySourceDigest: origin.sourceDigest } : {}) }, inboxContext);
+            const settled = await settleStorePartialCapture({ errand: selected.slug, ...binding, ...(origin !== null && origin !== undefined && "sourceDigest" in origin ? { originEntrySourceDigest: origin.sourceDigest } : {}) },
+              { ...inboxContext, checkout: { root: binding.checkoutPath, exec: io.exec, primary: true } });
             captureDisposition = settled.disposition;
             queueReport.value = settled.offer;
             return settled.outcome;
@@ -1346,7 +1312,7 @@ async function runErrandCloseHandler(
     settlement: partialCaptureSettlement(observedAuthority, store.capabilities.stateOffBranch ? captureDisposition : "removed"),
   });
   const completed = completeErrandTerminalResult({ result, ...projection });
-  emitErrandCloseResult(queueReport.value === null ? completed : ErrandTerminalResultSchema.parse({ ...completed, leftOut: queueReport.value.leftOut, skipped: queueReport.value.skipped }), opts.json === true);
+  emitErrandCloseResult(withCloseQueueReport(completed, queueReport.value), opts.json === true);
 }
 
 /**
@@ -1356,12 +1322,12 @@ async function runErrandCloseHandler(
 export async function closeFullProtectionErrand(input: {
   cwd: string; base: string; identity: string; io: ReturnType<typeof createUserIOContext>; store: Store; execInput: GitExecInput;
   operand: string; selected: { slug: string; selectedRecord?: StoreRecord }; confirmForeignGeneration?: string;
-  landed?: ConfirmedCloseLanding; onNotice?: (notice: string) => void;
+  landed?: ConfirmedCloseLanding; onNotice?: (notice: string) => void; sync?: StoreSyncPort;
 }): Promise<ErrandTerminalResult> {
   const { cwd, base, identity, io, store, execInput, selected } = input;
   const projectionRemovalSlots = createProjectionRemovalSlots({ store, identity });
   const inboxContext = { store, identity, now: () => new Date() };
-  const queueReport: { value: QueueExecutionOffer | null } = { value: null };
+  const queueReport: { value: CloseQueueOffer | null } = { value: null };
   let result: TerminalOperationOutcome;
   let observedAuthority: ErrandTerminalAuthority | null = null;
   try {
@@ -1381,11 +1347,13 @@ export async function closeFullProtectionErrand(input: {
       readFrame: () => runDerivedLocusStateProbe({ cwd, identity, baseBranch: base, exec: io.exec, store }),
       confirmForeignGeneration: input.confirmForeignGeneration,
       ...(input.landed === undefined ? {} : { landed: input.landed }),
+      ...(input.sync === undefined ? {} : { sync: input.sync }),
       ...(input.onNotice === undefined ? {} : { onNotice: input.onNotice }),
       onAuthority: (authority) => { observedAuthority = authority; },
-      ...(store.capabilities.stateOffBranch ? { prepareInbox: async (parentCheckoutPath: string | null) => {
-        const offer = await resolveQueueExecutionOffer(inboxContext, parentCheckoutPath);
-        if (offer.status === "refused") return { kind: "refused" as const, reason: `${offer.refusal.condition} ${offer.refusal.remedy.text}` };
+      ...(store.capabilities.stateOffBranch ? { prepareInbox: async (parentCheckoutPath: string | null, primary: StoreRecord | null, primaryCheckoutPath: string) => {
+        const offer = await resolveCloseQueueOffer({ ...inboxContext, checkout: { root: primaryCheckoutPath, exec: io.exec, primary: true } },
+          parentCheckoutPath, primary);
+        if (offer.status === "refused") return { kind: "refused" as const, entryRefusal: offer.refusal };
         queueReport.value = offer.result;
         return { kind: "ready" as const };
       } } : {}),
@@ -1447,8 +1415,7 @@ export async function closeFullProtectionErrand(input: {
     },
   });
   const completed = completeErrandTerminalResult({ result, ...projection });
-  return queueReport.value === null ? completed : ErrandTerminalResultSchema.parse({ ...completed,
-    leftOut: queueReport.value.leftOut, skipped: queueReport.value.skipped });
+  return withCloseQueueReport(completed, queueReport.value);
 }
 
 async function resolveCurrentExecutionNextOffer(options: {
@@ -1589,11 +1556,10 @@ async function runErrandAbandonHandler(
   const projectionRemovalSlots = createProjectionRemovalSlots({ store, identity });
   const selected = await selectErrandTerminalSubject(store, input.slug, "errand-abandon");
   if (selected.kind === "stop") { emitErrandAbandonResult(selected.result, opts.json === true); return; }
-  let returnPlan: import("../lib/inbox/errand-return.js").ErrandReturn | null = null;
+  const returned: { planned: import("../lib/inbox/errand-return.js").ErrandReturn | null } = { planned: null };
   let result: TerminalOperationOutcome;
   let observedAuthority: ErrandTerminalAuthority | null = null;
   try {
-    returnPlan = await prepareHandlerErrandReturn(input.slug, protection, { store, identity, now: () => new Date() });
     if (protection === "partial") {
       result = await settlePartialErrandAtRuntime({
         store,
@@ -1628,7 +1594,8 @@ async function runErrandAbandonHandler(
         projectionRemovalSlots,
         selectedRecord: selected.selectedRecord,
         operand: input.slug,
-        companionWrites: returnPlan?.writes,
+        planCompanions: planHandlerErrandReturn(selected.slug, { store, identity, now: () => new Date() },
+          plan => { returned.planned = plan; }),
         provenanceVerb: "errand-abandon",
         slug: selected.slug,
         protection: "full",
@@ -1660,6 +1627,7 @@ async function runErrandAbandonHandler(
       recommendedPromptText: "Inspect the retained Errand identity, residue, refs, and inbox binding before retrying.",
     });
   }
+  const returnPlan = result.outcome === "applied" || result.outcome === "idempotent" ? returned.planned : null;
   if (returnPlan !== null && returnPlan.held.length > 0) result = { ...result, recommendedPromptText: `${result.recommendedPromptText} Entries retained by ${returnPlan.held.map(held => `${held.errand} (${held.id})`).join(", ")}.` };
   const terminalIdentity = ordinaryOutcomeIdentity(result);
   const projection = prepareTerminalProjection({
@@ -1765,6 +1733,8 @@ export const errandCommandInputRegistrations = [
       "option.type": "type",
       "option.intent": "intent",
       "option.from-inbox": "fromInbox",
+      "option.expected-version": "expectedVersion",
+      "option.from-offer": "fromOffer",
       "option.isolate": "isolate",
       "option.json": "json",
     },
@@ -1775,6 +1745,7 @@ export const errandCommandInputRegistrations = [
     schemaFields: {
       "operand.slug": "slug",
       "option.from-inbox": "fromInbox",
+      "option.expected-version": "expectedVersion",
       "option.json": "json",
     },
   },
@@ -2183,7 +2154,8 @@ export function formatErrandPromoteResult(
     };
   }
   if (result.outcome === "error") {
-    return { stream: "stderr", text: `Error [${result.error.code}]: ${result.error.message}`, exitCode: 1 };
+    return { stream: "stderr", text: `Error [${result.error.code}]: ${result.error.message}`
+      + (!("entryRecovery" in result) || result.entryRecovery === undefined ? "" : `\n${result.recommendedPromptText}`), exitCode: 1 };
   }
   if (result.outcome === "refused") {
     return { stream: "stderr", text: `Refused [${result.reason}]: ${result.recommendedPromptText}`, exitCode: 1 };

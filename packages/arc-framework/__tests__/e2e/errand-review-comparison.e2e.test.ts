@@ -128,7 +128,7 @@ else { console.error("Unexpected host invocation:", ...args); process.exitCode =
 }
 
 async function reviewedErrand(awaitingMerge = false, outcome: "clean" | "terminal-failure" = "clean",
-  sources = outcome === "clean" ? "codex-pr" : "delegated-agent", seedReview = true) {
+  sources = outcome === "clean" ? "codex-pr" : "delegated-agent", seedReview = true, settlesShared?: boolean) {
   const { sibling: cwd, origin, cleanup } = await setupWorktreeSiblings({ siblingBranch: branch });
   onTestFinished(cleanup);
   const bin = await mkdtemp(join(tmpdir(), "arc-carried-errand-"));
@@ -145,12 +145,23 @@ async function reviewedErrand(awaitingMerge = false, outcome: "clean" | "termina
   await mkdir(join(cwd, ".arc", "user"), { recursive: true });
   await writeFile(join(cwd, ".arc", "user", ".npmignore"), "*\n");
   await writeFile(join(cwd, ".gitignore"), ".arc/system/.internal/\n.arc/user/*\n!.arc/user/.npmignore\n");
+  if (settlesShared !== undefined) {
+    // the check needs both sides' lines, so it passes only on the combined result
+    await writeFile(join(cwd, ".arc", "system", "arc-checks.yml"), `checks:
+  sums:
+    command: [git, grep, --cached, -q, --all-match, -e, one, -e, three, --, sums.txt]
+    gate: commit
+    reads_index: true
+${settlesShared ? "    settles_overlap: [sums.txt]\n" : ""}`);
+    await writeFile(join(cwd, "sums.txt"), "alpha\n\nbeta\n\ngamma\n");
+  }
   await git("add", ".");
   await git("commit", "-m", "Configure review");
   await git("push", "origin", "HEAD:main");
   const base = await git("rev-parse", "refs/remotes/origin/main");
   await writeFile(join(cwd, "change.ts"), "export const value = true;\n");
-  await git("add", "change.ts");
+  if (settlesShared !== undefined) await writeFile(join(cwd, "sums.txt"), "one\n\nbeta\n\ngamma\n");
+  await git("add", ".");
   await git("commit", "-m", "Prepare the change");
   const adopted = await git("rev-parse", "HEAD");
   await writeFile(join(cwd, "other.ts"), "export const other = true;\n");
@@ -503,6 +514,20 @@ it.each(["json", "text"] as const)("discloses the accepted risk in an Errand mer
   }
 }, testTimeout);
 
+it.each([
+  ["lands", true, { state: "merged", nextAction: "complete" }],
+  ["reconciles the base", false, { state: "reconcile-base" }],
+] as const)("%s when both sides changed one file (a check vouches for it: %s)", async (_outcome, settles, expected) => {
+  const fixture = await reviewedErrand(true, "clean", undefined, true, settles);
+  await fixture.git("switch", "--detach", fixture.base);
+  await writeFile(join(fixture.cwd, "sums.txt"), "alpha\n\nbeta\n\nthree\n");
+  await fixture.git("commit", "-am", "Change the shared file on the base");
+  await fixture.git("push", "origin", "HEAD:main");
+  await fixture.git("switch", branch);
+  const result = await fixture.invoke(["errand", "merge", slug, "--json"], await approvedMerge(fixture), { ARC_TEST_HOST_MERGE: "1" });
+  expect(JSON.parse(result.stdout), result.stdout + result.stderr).toMatchObject(expected);
+}, testTimeout);
+
 it("orders a read when the base drops adopted content after the Errand merge was planned", async () => {
   const fixture = await reviewedErrand(true);
   const request = await approvedMerge(fixture);
@@ -586,7 +611,7 @@ async function attestOrderedRead(fixture: Awaited<ReturnType<typeof deletionAtFi
     schemaVersion: 1, ...continuation(prepared),
     result: {
       status: "complete", result: "clean", findings: [], applicabilityId: null,
-      disclosure: evaluatorDisclosure(), reviewRunId: "deletion-read",
+      disclosure: evaluatorDisclosure(), reviewRunId: `read-${prepared.operationId}`,
       targetId: target.targetId, headSha: target.headSha, headTree: target.headTree,
       rubricVersion: reviewerPayload.guidance.rubricVersion, rubricDigest: reviewerPayload.guidance.rubricDigest,
       sourceDigest: reviewerPayload.sourceDigest, guidanceDigest: reviewerPayload.guidanceDigest,
@@ -712,6 +737,35 @@ it("defers a hosted fix read at a push with an open pull request and requires it
       blockers: [{ kind: "code-read-owed", headSha,
         laterRead: { kind: "hosted", sources: ["codex-pr"], scope: "whole-target", coverage: "complete" } }] },
   });
+}, testTimeout);
+
+it.each(["a first review", "the replacement for a cancelled one"])("records %s whose result named no target, once it is prepared again as the refusal says", async which => {
+  const fixture = await reviewedErrand(false, "clean", "delegated-agent", false);
+  const headSha = fixture.prior.target.headSha;
+  const sizing = JSON.parse((await fixture.invoke(["review", "changeset", "resolve"], { schemaVersion: 1, forLaunch: true,
+    target: { kind: "change-set", baseRef: "main", diffBaseSha: fixture.base, headSha } })).stdout);
+  const run = async (command: string, input: object) => JSON.parse((await fixture.invoke(["review", "local", command, "--json"], input)).stdout);
+  const { launch, ...request } = { ...localPrepareRequest(), launch: { schemaVersion: 1, ...launchSizing(sizing), purpose: "follow-up", marks: [] } };
+  let started = await run("prepare", { ...request, launch });
+  expect(started, JSON.stringify(started)).toMatchObject({ state: "ready" });
+  if (which !== "a first review") {
+    const cancelled = await run("cancel", { schemaVersion: 1, ...continuation(started.payload) });
+    expect(cancelled, JSON.stringify(cancelled)).toMatchObject({ state: "cancelled" });
+    const [failed] = await listReviewLaunches(fixture.store, fixture.workItem);
+    started = await run("prepare", { ...request, launch, retryOfLaunchId: failed?.value.id });
+    expect(started, JSON.stringify(started)).toMatchObject({ state: "ready" });
+  }
+  const result = { status: "complete", result: "clean", findings: [], applicabilityId: null, disclosure: evaluatorDisclosure(),
+    reviewRunId: "started-run", evaluatorIdentity: started.payload.request.evaluatorIdentity };
+  const attest = (extra: object) => run("attest", { schemaVersion: 1, ...continuation(started.payload), result: { ...result, ...extra } });
+  expect(await attest({})).toMatchObject({ error: { code: "invalid-input",
+    message: expect.stringMatching(/arc review local prepare again with the same request, leaving out launch and retryOfLaunchId/u) } });
+  const again = await run("prepare", request);
+  expect(again, JSON.stringify(again)).toMatchObject({ state: "ready", payload: { operationId: started.payload.operationId } });
+  const [first, targetId] = [started, again].map(prepared =>
+    /`targetId`[^`]*`(sha256:[0-9a-f]{64})`/u.exec(prepared.payload.reviewerPayload.reviewerInstructions)?.[1]);
+  expect(first).toBe(targetId);
+  expect(await attest({ targetId })).toMatchObject({ state: "attested-current", payload: { receiptRecorded: true } });
 }, testTimeout);
 
 it("keeps a launched local failure blocking the push gate after an accepted stop", async () => {

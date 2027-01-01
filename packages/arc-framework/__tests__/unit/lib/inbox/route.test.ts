@@ -60,15 +60,15 @@ describe("atomic versioned entry routes", () => {
     expect(await routeEntry({ entryId: row.id, from: "personal", expectedVersion: row.version, to: "project" }, h.context)).toMatchObject({ state: "refused", code: "changed-entry", foundVersion: fresh.version });
     expect(await routeEntry({ entryId: row.id, from: "personal", expectedVersion: fresh.version, to: "project" }, h.context)).toMatchObject({ state: "routed" });
   });
-  it("requires the personal destination's section and stamps an inserted identity before its receipt", async () => {
+  it("requires the personal destination's section and adds an entry there without a receipt", async () => {
     const h = createInboxHarness();
     const input = { to: "personal", content: "### **Inserted**\n\nNew work" };
     expect(await routeEntry(input, h.context)).toMatchObject({ state: "refused", remedy: { text: expect.stringContaining("Work Unit") } });
     const routed = await routeEntry({ ...input, section: "Errand" }, h.context);
     expect(routed.state).toBe("routed");
     if (routed.state !== "routed") return;
-    const receipts = success(await h.context.store.list({ family: "personal", kind: "personal/routing-receipt" }));
-    expect(receipts).toMatchObject({ status: "complete", records: [{ fields: { entryId: routed.entryId, source: null } }] });
+    expect(await listInbox({ list: "personal" }, h.context)).toMatchObject({ entries: [{ id: routed.entryId, section: "Errand" }] });
+    expect(await readRoutingReceipts(h.context)).toEqual({ status: "ok", result: [] });
   });
 });
 

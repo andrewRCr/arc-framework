@@ -1,4 +1,5 @@
 /** Native Git ref locks preserve refused operations and expose a usable repair route. */
+import { seedPersonalAnswer } from "../helpers/store/personal-answer.js";
 import { chmod, mkdir, readFile, rm, utimes, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -124,6 +125,7 @@ it("preserves an unrelated completed failure with and without a stale packed loc
 it("names a packed-ref deletion lock in the keeper path and retries after repair", async () => {
   const h = await createRefReadFixture("files"), clock = createRefClock(new Date("2026-01-01T00:00:00Z"), 0);
   success(await h.store.write({ action: "put", reference, expected: null, content: "Kept.\n", provenance: testProvenance }));
+  await seedPersonalAnswer(h.root, join(h.root, ".git"), "andrew", h.remote);
   success(await h.store.push());
   const tip = (await h.exec("git", ["rev-parse", state])).stdout.trim();
   const keeper = "refs/arc/tmp/seen/origin/user/andrew/personal", lock = join(h.root, ".git", "packed-refs.lock");

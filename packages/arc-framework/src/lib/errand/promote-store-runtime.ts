@@ -54,7 +54,8 @@ async function reenterForPromotion(options: StoreRuntimeOptions, paths: { cwd: s
     promotionReentry: evidence,
     plannedResume: uid, expectedResumeGeneration: { claimId: source.claimId, expectedHead: source.changeRequest.headSha },
   });
-  if (result.outcome === "refused") return { kind: "refused", reason: result.reason, message: result.recommendedPromptText };
+  if (result.outcome === "refused") return { kind: "refused", reason: "condition" in result ? "identity-conflict" : result.reason,
+    message: result.recommendedPromptText };
   if (result.outcome === "error") return { kind: "error", message: result.error.message };
   if (result.allocation === null) return { kind: "refused", reason: "checkout-missing", message: result.recommendedPromptText };
   return selectCheckout(options, source, "replaceFrame", uid, result.allocation.checkoutPath);

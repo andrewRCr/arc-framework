@@ -2,14 +2,15 @@
 import { expect, it, vi } from "vitest";
 import { OwnerIdentitySchema, recordReferences, sameReference } from "../../../../src/lib/store/identity.js";
 import { createInboxHarness, entry } from "../../../helpers/inbox-harness.js";
+import { setQueue } from "../../../helpers/inbox-queue.js";
 import { prepareErrandAdoption } from "../../../../src/lib/inbox/errand-adoption.js";
-import { setErrandQueue, listErrandQueue } from "../../../../src/lib/inbox/queue.js";
+import { listErrandQueue } from "../../../../src/lib/inbox/queue.js";
 import { listInbox } from "../../../../src/lib/inbox/listing.js";
 import { ArchiveQuarterSchema } from "../../../../src/lib/kernel/index.js";
 
 it("prepares project adoption with description, removal, queue drop and receipt, and writes nothing before batch", async () => {
  const h=createInboxHarness(); await h.inbox("project"); const target=await h.errand();
- await setErrandQueue({schemaVersion:1,members:[{inbox:"project",id:"12345678"}],expectedVersion:null},h.context);
+ await setQueue(h.context,[{inbox:"project",id:"12345678"}]);
  const plan=await prepareErrandAdoption({slug:target.reference.owner.name,from:"project:12345678"},h.context);
  expect(plan).toMatchObject({status:"ok",result:{origin:{title:"project:12345678",sourceDigest:null},writes:expect.any(Array)}});
  if(plan.status!=="ok")throw new Error(plan.refusal.condition);
@@ -24,7 +25,7 @@ it("mints text descriptions and leaves partial source bytes in place while dropp
  const h=createInboxHarness();await h.inbox("personal");
  const text=await prepareErrandAdoption({slug:"fresh-text",intent:"Fresh intent"},h.context);
  expect(text).toMatchObject({status:"ok",result:{origin:null,writes:[{content:expect.stringContaining("Fresh intent")}]}});
- await setErrandQueue({schemaVersion:1,members:[{inbox:"personal",id:"12345678"}],expectedVersion:null},h.context);
+ await setQueue(h.context,[{inbox:"personal",id:"12345678"}]);
  const partial=await prepareErrandAdoption({slug:"partial",from:"personal:12345678",partial:true},h.context);
  expect(partial).toMatchObject({status:"ok",result:{origin:{title:"personal:12345678",version:expect.stringMatching(/^v1:/)},writes:[{reference:{kind:"personal/errand-queue"}}]}});
  if(partial.status!=="ok")throw new Error(partial.refusal.condition);

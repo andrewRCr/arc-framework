@@ -99,6 +99,8 @@ export const PinnedMergeResultSchema = z.discriminatedUnion("state", [
   z.strictObject({
     state: z.literal("merge-outcome-unknown"),
     target: IntegrationMergeTargetSchema,
+    /** the host answered that it merged, and only where that landed is unconfirmed */
+    hostMerged: z.literal(true).optional(),
     mutationDetail: DetailSchema,
     confirmationDetail: DetailSchema,
   }),

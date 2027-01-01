@@ -1,6 +1,9 @@
 /** Explicit state-only fetches into an isolated tracking namespace. */
 
 import { refSyncCleanupContext } from "./sync-deadline.js";
+import { personalComparisonAddress } from "./personal-pull.js";
+import { personalFamilyRefs } from "../personal-answer.js";
+import type { Slug } from "../../kernel/schema/slug.js";
 import type { PullNotice } from "../sync.js";
 import { refFetchArgs, refFetchNegotiation, refFetchTarget } from "./fetch-target.js";
 import { checkRefFetchUpdates } from "./fetch-check.js";
@@ -18,8 +21,9 @@ import { refTransportTargetFailure } from "./object-fault.js";
 
 type RefFetchResult = FetchOutcome & { notices: PullNotice[] };
 /** Maps captured with one acquisition while its keeper lease is held. */
-interface RefFetchObservation {
+export interface RefFetchObservation {
   previous: ReadonlyMap<string, string>; tracking: ReadonlyMap<string, string>; keepers: ReadonlyMap<string, string>;
+  personalAddress?: string;
 }
 /** Successful acquisition requires captured evidence; a completed failed acquisition may lack it. */
 export type RefFetchOutcome =
@@ -31,12 +35,12 @@ export type RefFetchOutcome =
 
 /** Fetch registered state and explicitly requested history without configured refmaps or code negotiation. */
 export async function fetchRefRemote(context: RefBackendContext, remote: RefRemoteDesignation,
-  designation: RefDesignation, history: readonly HistoryRef[] = [], signal?: AbortSignal): Promise<RefFetchOutcome> {
+  designation: RefDesignation, history: readonly HistoryRef[] = [], signal?: AbortSignal, personalQuestion = false): Promise<RefFetchOutcome> {
   const identity = remote.role === "read" ? null : await context.identity();
   const patterns = ["refs/arc/work/*", "refs/arc/cohort/*", "refs/arc/archive/*", "refs/arc/project/*",
     ...identity ? [`refs/arc/user/${identity}/personal*`, `refs/arc/user/${identity}/claims*`] : [],
     ...new Set(history.map((ref) => `${ref}*`))];
-  return fetchRefPatterns(context, remote, designation, patterns, identity, signal);
+  return fetchRefPatterns(context, remote, designation, patterns, identity, signal, personalQuestion && remote.role === "push");
 }
 
 /** Fetch a discovered set of histories without changing the namespace snapshot being reconciled. */
@@ -50,12 +54,20 @@ export async function fetchRefHistories(context: RefBackendContext, remote: RefR
  * A sibling outwaiting its remaining deadline receives RefSyncDeadlineError with refSyncDeadlineRemedy's retry remedy.
  */
 async function fetchRefPatterns(context: RefBackendContext, remote: RefRemoteDesignation, designation: RefDesignation,
-  patterns: readonly string[], identity: string | null, signal?: AbortSignal): Promise<RefFetchOutcome> {
+  patterns: readonly string[], identity: Slug | null, signal?: AbortSignal, personalQuestion = false): Promise<RefFetchOutcome> {
   const negotiation = await refFetchNegotiation(context, identity);
   return withRefFetchKeepers(context, remote.name, async () => {
     const tracking = `refs/arc-remotes/${remote.name}/`, seen = `refs/arc/tmp/seen/${remote.name}/`;
-    const previous = await readSyncRefs(context, tracking);
+    // the identity's own tips join this listing by name, so asking adds two rows however much work the store holds
+    const own = personalQuestion && identity ? personalFamilyRefs(identity) : [];
+    const previous = await readSyncRefs(context, [tracking, ...own]);
+    const local = new Map<string, string>();
+    for (const ref of own) {
+      const tip = previous.get(ref);
+      if (tip !== undefined && previous.delete(ref)) local.set(ref, tip);
+    }
     const basis = await readRefFetchBasis(context, remote.name, patterns);
+    const personalAddress = await personalComparisonAddress(context, remote, identity, local, basis);
     const fetched = await fetchKeptRefPatterns(context, remote, designation, patterns, negotiation, basis, signal);
     let tips: Map<string, string>;
     try { tips = await readSyncRefs(refSyncCleanupContext(context), [tracking, seen]); }
@@ -65,6 +77,7 @@ async function fetchRefPatterns(context: RefBackendContext, remote: RefRemoteDes
       return { ...fetched, observation: null };
     }
     return { ...fetched, observation: {
+      ...(personalAddress ? { personalAddress } : {}),
       previous: new Map([...previous].map(([ref, tip]) => [`refs/arc/${ref.slice(tracking.length)}`, tip])),
       tracking: new Map([...tips].filter(([ref]) => ref.startsWith(tracking))),
       keepers: new Map([...tips].filter(([ref]) => ref.startsWith(seen))),

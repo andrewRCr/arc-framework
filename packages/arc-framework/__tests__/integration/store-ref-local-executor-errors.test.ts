@@ -1,4 +1,6 @@
 /** Local executor defects survive standalone and nested state transport boundaries. */
+import { seedPersonalAnswer } from "../helpers/store/personal-answer.js";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createRefStore, RecordReferenceSchema } from "../../src/lib/store/index.js";
 import type { RefStorePorts } from "../../src/lib/store/ports.js";
@@ -84,6 +86,7 @@ it.each((["code", "backing"] as const).flatMap(source => (["fetch", "push"] as c
   injected.repair();
   const active = (await h.a.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/move"])).stdout.trim();
   expect((await invokeStoreMigrate(active ? [] : ["--to", h.to], injected.ports)).status).toBe("ok");
+  await seedPersonalAnswer(h.a.root, join(h.a.root, ".git"), "andrew", h.destinationDirectory);
   success(await createRefStore(injected.ports).push());
   expect((await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "grep", "-F", "Pending local state.", "refs/arc/user/andrew/personal"])).stdout)
     .toContain("Pending local state.");

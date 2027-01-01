@@ -68,7 +68,10 @@ backing pointer requires consent to publish what the clone already holds, includ
 pulled into it.
 
 Use `arc store migrate` when moving state to a different destination. `arc store remote` can refuse a second
-publisher and direct you to migration so the state and its publication destination move together.
+publisher and direct you to migration so the state and its publication destination move together. A move that copies
+state asks once before it starts, since the copy holds everything this clone last saw at the old home, everyone's
+personal records included. So does `arc store remote backing push` when it copies state to a changed backing
+repository. Where no one can be asked, pass `--personal publish`.
 
 ## What a Checkout Projects
 
@@ -105,6 +108,11 @@ its edit or verified that it is unchanged. If ARC cannot accept an opened file's
 and the file can stay open. A full projection rebuild can clear the opening, so check the file's status if a rebuild
 interrupted a correction. For archive corrections, see [Archive Design Unit][archive-design-unit].
 
+Personal files kept for a design unit, such as its review reports, are under `scratch/work-unit/<slug>/` in the
+identity's folder. Only the primary checkout shows every unit's, finished ones included. A worktree opened for a design
+unit shows that unit's, and any other worktree shows none. Files a worktree already has, or that are written there,
+stay.
+
 Use `arc view --path` to find the selected artifact's file in this checkout. A record with no projected file can
 still be rendered by `arc view` when the artifact is available in the local store. `arc status` reports projection
 health, paths with outstanding conditions, and available remedies. Use those paths and reports when working across
@@ -128,6 +136,18 @@ current identity's personal records and claims. The publisher's incoming changes
 sources refresh their own views. ARC checks the publication basis again before pushing. The state exchange precedes
 the branch synchronization leg, whose policy and result are independent. A branch push can run even when state
 publication is blocked. [Session Handoff][session-handoff] governs when the workflow invokes sync.
+
+ARC publishes a person's own records, claims among them, once that person has answered for this clone. An interactive
+`arc sync` that has such changes to publish shows the address and asks:
+
+- `publish` covers that address. A changed push address needs a new answer.
+- `keep` holds the changes in this clone, whatever the address.
+- "Not now" saves nothing, and a later sync asks again.
+
+Each identity has one answer per clone, which the clone's worktrees share. `arc store personal` shows it, and
+`arc store personal publish` or `arc store personal keep` sets it, which also answers where no one can be asked. Until
+there is an answer, project state still publishes, and `arc sync` and `arc archive` name what they left out and how to
+answer.
 
 ARC also pulls state during `arc init` and `arc join` as part of state remote setup, at session initialization when
 remote sync is enabled, before `arc handoff write` writes, and when a status view explicitly requests a fetch. A handoff

@@ -1,4 +1,7 @@
 /** Resolve recorded effective endpoints without applying Git's URL rewrites a second time. */
+import { displayRemoteAddress } from "../remote-address.js";
+import type { StoreRefusal } from "../refusal.js";
+import { quoteShellArgument } from "../../release/commit-message-retry.js";
 import { rememberRefLookup } from "./operation-scope.js";
 import { isCompletedGitFailure, isGitProcessError } from "../../git/process-error.js";
 import type { RefBackendContext } from "./context.js";
@@ -27,6 +30,21 @@ export async function readRemoteTransports(context: RefBackendContext, name: str
   const fetchUrl = lines(await readRemoteUrlOutput(context, name, "fetch"))[0] ?? "";
   const pushUrls = lines(await readRemoteUrlOutput(context, name, "push"));
   return { fetchUrl, pushUrls };
+}
+
+/** report the distinct configured publication addresses with a command that lists them, hiding any user information in a literal target */
+export function multiplePushAddresses(remote: string, addresses: string[], gitDir?: string | null):
+  Extract<StoreRefusal, { code: "multiple-push-addresses" }> {
+  const shown = displayRemoteAddress(remote);
+  const git = gitDir ? `git ${quoteShellArgument(`--git-dir=${gitDir}`)}` : "git";
+  const operand = /^[\w][\w./-]*$/u.test(remote) ? remote : quoteShellArgument(remote);
+  const argv = ["git", ...gitDir ? [`--git-dir=${gitDir}`] : [], "remote", "get-url", "--push", "--all", remote];
+  // Git knows no remote by a shortened address, so a hidden one gets no command
+  const check = shown === remote ? ` and confirm it with ${git} remote get-url --push --all ${operand}` : " in Git's configuration";
+  return { code: "multiple-push-addresses", class: "recoverable",
+    condition: `Remote ${shown} has multiple push addresses: ${addresses.map(displayRemoteAddress).join(", ")}.`,
+    remedy: { text: `Leave one push address for ${shown}${check}. Then retry publication, or run arc store migrate --to <remote> with a destination that has one push address.`,
+      ...shown === remote ? { argv } : {} } };
 }
 
 /** Read the selected named transport without trimming URL bytes or validating an unrelated read-only push setting. */
@@ -119,7 +137,8 @@ async function configOutput(context: RefBackendContext, args: string[]): Promise
 
 function lines(value: string): string[] { return value.split(/\r?\n/u).filter(Boolean); }
 
-async function readRemoteNames(context: RefBackendContext): Promise<string[]> {
+/** list the remotes of the repository a context selects */
+export async function readRemoteNames(context: RefBackendContext): Promise<string[]> {
   return rememberRefLookup(context, readRemoteNames, [], async () =>
     lines((await context.exec("git", ["remote"], { cwd: context.checkoutRoot, objectAccess: "local-only" })).stdout));
 }

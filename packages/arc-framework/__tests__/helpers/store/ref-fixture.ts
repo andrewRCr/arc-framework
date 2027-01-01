@@ -11,6 +11,7 @@ import { createDefaultStorePorts, createRefLockFactory } from "../../../src/lib/
 import { createExecaRawGitExec } from "../../../src/lib/git/process-executor.js";
 import { readGitDirectories } from "../../../src/lib/git/directories.js";
 import { expandStoredPath } from "../../../src/lib/store/stored-path.js";
+import { seedPersonalAnswer } from "./personal-answer.js";
 import { createRefRemote, REF_PEER_PATH } from "./ref-remote.js";
 import { createRefRecovery } from "./ref-recovery.js";
 import { SlugSchema } from "../../../src/lib/kernel/schema/slug.js";
@@ -90,6 +91,8 @@ export async function createRefFixture(registryOverrides: Partial<Record<KindId,
   const defaults = createDefaultStorePorts({ checkoutRoot: root });
   const native = createRefLockFactory(defaults);
   const { commonDir } = await readGitDirectories(root, defaults.fs);
+  const peer = join(root, REF_PEER_PATH), origin = join(root, PREPARED_REMOTE_PATH);
+  await Promise.all([seedPersonalAnswer(root, commonDir, "test-user", origin), seedPersonalAnswer(peer, join(peer, ".git"), "test-user", origin)]);
   const gitDir = layout === "separate" ? join(commonDir, "arc", "store") : undefined;
   let identity: string | undefined = "test-user";
   const clock = createRefClock(new Date("2026-01-01T00:00:00Z"), 0);

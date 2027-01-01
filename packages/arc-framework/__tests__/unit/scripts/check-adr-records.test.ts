@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adrNumber, parseStatusSection, resolveBaseVersion, runAdrCheck, localCalendarDate, type AdrReader, checkNumbers, checkStatuses, selectExaminedAdrs, type AdrRecord, type AdrEntry } from "../../../src/scripts/check-adr-records.js";
+import { adrNumber, findBranchClashes, parseStatusSection, resolveBaseVersion, runAdrCheck, localCalendarDate, type AdrReader, checkNumbers, checkStatuses, selectExaminedAdrs, type AdrRecord, type AdrEntry, type BranchAdr } from "../../../src/scripts/check-adr-records.js";
 
 const path = (name: string): string => `.arc/reference/adr/adr-${name}.md`;
 const entry = (name: string, objectId = name): AdrEntry => ({ path: path(name), number: Number(/^(\d+)/u.exec(name)?.[1]) || null, objectId });
@@ -210,8 +210,37 @@ describe("ADR number collisions", () => {
   });
 });
 
+describe("ADR numbers another branch keeps", () => {
+  const onBranch = (name: string, ...refs: string[]): BranchAdr => ({ ...entry(name), refs });
+  const history = (held: Record<string, string[]> = {}) => ({ hasHeld: (ref: string, name: string) => held[ref]?.includes(name) ?? false });
+  const ours = entry("041-ours");
+  const theirs = onBranch("041-another", "refs/remotes/origin/topic");
+
+  it("has the path that sorts later give the number up, seen from either branch", () => {
+    expect(findBranchClashes([ours], [], [theirs], history())).toEqual([{ ours, theirs }]);
+    expect(findBranchClashes([theirs], [], [{ ...ours, refs: ["refs/heads/topic"] }], history())).toEqual([]);
+  });
+  it("takes a path either side's history has held as the same ADR", () => {
+    expect(findBranchClashes([ours], [], [theirs], history({ HEAD: [theirs.path] }))).toEqual([]);
+    expect(findBranchClashes([ours], [], [theirs], history({ "refs/remotes/origin/topic": [ours.path] }))).toEqual([]);
+  });
+  it("still sees a clash when only some branches with the other ADR have held this one", () => {
+    const shared = onBranch("041-another", "refs/heads/both", "refs/heads/topic");
+    expect(findBranchClashes([ours], [], [shared], history({ "refs/heads/both": [ours.path] }))).toHaveLength(1);
+  });
+  it("names renumbering targets above every branch's numbers, giving each only once", () => {
+    const tree = [entry("001-original"), entry("001-added"), ours];
+    const result = checkNumbers(tree, [entry("001-original")], [theirs, onBranch("060-far", "refs/heads/far")], [{ ours, theirs }]);
+    expect(result).toHaveLength(2);
+    expect(result[0]).toContain(`Renumber ${path("001-added")} to ADR-061.`);
+    expect(result[1]).toContain(`Renumber ${ours.path} to ADR-062.`);
+  });
+});
+
 const environment = { ARC_CHECK_TREE: "tree", ARC_CHECK_BASE: "abcdef1234" };
+const noBranches: Pick<AdrReader, "branches" | "files" | "hasHeld"> = { branches: () => [], files: () => [], hasHeld: () => false };
 const fakeReader = (base: AdrRecord[], tree: AdrRecord[]): AdrReader => ({
+  ...noBranches,
   list: revision => revision === environment.ARC_CHECK_TREE ? tree : base,
   read: (revision, path) => {
     const found = (revision === environment.ARC_CHECK_TREE ? tree : base).find(record => record.path === path);
@@ -230,11 +259,11 @@ describe("ADR check entry", () => {
     });
   });
   it("fails with a reader's Git error", () => {
-    const reader: AdrReader = { list: () => { throw new Error("fatal: bad tree object"); }, read: () => "" };
+    const reader: AdrReader = { ...noBranches, list: () => { throw new Error("fatal: bad tree object"); }, read: () => "" };
     expect(runAdrCheck(["numbers"], environment, reader, today)).toEqual({ exitCode: 1, diagnostics: ["fatal: bad tree object"] });
   });
   it("fails with a blob read error instead of judging missing content", () => {
-    const reader: AdrReader = { list: () => [entry("040-new")], read: () => { throw new Error("fatal: missing blob"); } };
+    const reader: AdrReader = { ...noBranches, list: () => [entry("040-new")], read: () => { throw new Error("fatal: missing blob"); } };
     expect(runAdrCheck(["status", path("040-new")], { ARC_CHECK_TREE: "tree", ARC_CHECK_BASE: "base" }, {
       ...reader, list: revision => revision === "base" ? [] : reader.list(revision),
     }, today)).toEqual({ exitCode: 1, diagnostics: ["fatal: missing blob"] });
@@ -266,7 +295,7 @@ describe("ADR check entry", () => {
     expect(runAdrCheck(["numbers"], environment, fakeReader([], []), today)).toEqual({ exitCode: 0, diagnostics: [] });
   });
   it("refuses status without a base without attempting a Git read", () => {
-    const reader: AdrReader = { list: () => { throw new Error("No read expected"); }, read: () => "" };
+    const reader: AdrReader = { ...noBranches, list: () => { throw new Error("No read expected"); }, read: () => "" };
     expect(runAdrCheck(["status"], { ARC_CHECK_TREE: "tree" }, reader, today)).toEqual({
       exitCode: 1, diagnostics: checkStatuses({ tree: [], base: undefined, paths: [], today, baseLabel: "" }),
     });

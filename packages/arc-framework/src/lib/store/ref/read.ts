@@ -4,7 +4,9 @@ import { RefGitLockError, refGitLockRefusal } from "./git-lock.js";
 import { projectRefTreeEntry } from "./entry-path.js";
 import { restartOnVanishedStore } from "./repository.js";
 import type { ReadPlacement } from "../placement.js";
-import { archiveOwnerTrees, isArchiveRef, type ArchivedFolder } from "./archive-read.js";
+import { archiveMetadataObjects, archiveOwnerTrees, isArchiveRef, type ArchivedFolder } from "./archive-read.js";
+import { listedFolderEntries } from "./archive-listing.js";
+import { listsKind, listsPlacement } from "../read.js";
 import { archiveStateFromCapture, captureArchivedFolders, selectEndedOwners } from "./ended-owners.js";
 import type { ListInput, ListingOutcome, ReadInput, StoreRecord } from "../read.js";
 import { RecordReferenceSchema, OwnerIdentitySchema, sameOwner, sameReference, type RecordReference, type OwnerIdentity, type StateVersion } from "../identity.js";
@@ -217,10 +219,11 @@ async function listCapturedRecords(context: RefBackendContext, input: ListInput)
   if (tips.size === 0) return { status: "ok", result: { status: "absent", asOf } };
   const trees = await readRefTrees(context, tips);
   const projectFamily = input.family === "project-inbox" || input.family === "project-registry";
-  // an owner's listing decodes only its own archive folders, so the rest of each quarter stays unread
-  const owner = input.owner, wanted = [...trees].flatMap(([ref, entries]) => owner && isArchiveRef(ref)
-    ? archiveOwnerTrees(new Map([[ref, entries]]), [owner]).get(ref) ?? [] : entries);
-  const objects = await readBatchObjects(context, [...new Set(wanted.map(({ oid }) => oid)),
+  const live = [...trees].flatMap(([ref, entries]) => isArchiveRef(ref) ? [] : entries.map(({ oid }) => oid));
+  // folder metadata says which finished items this listing decodes, so the rest of each quarter stays unread
+  const quarters = new Map([...trees].filter(([ref]) => isArchiveRef(ref)));
+  const folders = input.owner ? archiveOwnerTrees(quarters, [input.owner]) : quarters;
+  const objects = await readBatchObjects(context, [...new Set([...live, ...archiveMetadataObjects(folders.values())]),
     ...(projectFamily ? projectIdentityQueries(captured) : [])]);
   const project = projectFamily ? projectListingBinding(capturedRegistry(captured, objects), objects) : undefined;
   if (project && !project.diagnostic) {
@@ -232,7 +235,7 @@ async function listCapturedRecords(context: RefBackendContext, input: ListInput)
     const entries = trees.get(ref);
     return decodeCapturedRef(context, input, ref, entries, objects, undefined, project?.owner);
   });
-  if ([...tips.keys()].some(isArchiveRef)) groups.push(decodeArchivedListing(context, input, archiveStateFromCapture(captured, trees, objects)));
+  if ([...tips.keys()].some(isArchiveRef)) groups.push(await readArchivedListing(context, input, archiveStateFromCapture(captured, trees, objects)));
   const records = groups.flatMap((group) => group.records);
   const diagnostics = groups.flatMap((group) => group.diagnostics);
   if (project?.diagnostic && !diagnostics.some(({ key }) => key === project.diagnostic?.key)) diagnostics.push(project.diagnostic);
@@ -255,31 +258,41 @@ function selectLiveListingTips(captured: ReadonlyMap<string, string>, input: Lis
     || archives && isArchiveRef(ref)) && listingRefMatches(ref, input, captured)));
 }
 
-function decodeArchivedListing(context: RefBackendContext, input: ListInput, state: RefViewState): DecodedRecords {
+/** the entries a listing takes from a finished item's folder, chosen by name before any of them is loaded */
+export function takenFolderEntries(context: RefBackendContext, input: ListInput, folder: ArchivedFolder): RefTreeEntry[] {
+  const home = expandStoredPath(refPrototype(context, folder.liveRef, input.family), { registry: context.registry });
+  return listedFolderEntries(context, input, folder, home);
+}
+
+/**
+ * select finished items by their metadata, then load and decode only what the listing takes from each folder. an item the
+ * filter leaves out stays unread, so only a listing that includes it reports damage in its records.
+ */
+export async function readArchivedListing(context: RefBackendContext, input: ListInput, state: RefViewState):
+Promise<DecodedRecords & { leftOut: ArchivedFolder[] }> {
   const ended = selectEndedOwners(state, captureArchivedFolders(state, input.family, input.owner ? [input.owner] : undefined));
-  const decoded = ended.folders.map(folder => {
-    const group = decodeCapturedRef(context, input, folder.liveRef, folder.entries, state.objects, folder, undefined, folder.placement);
+  const included = new Set(ended.folders.filter(folder => listsPlacement(input, recordPlacement(folder.metadata, folder.placement))));
+  const listed = [...included].map(folder => ({ ...folder, entries: takenFolderEntries(context, input, folder) }));
+  const unread = new Set(listed.flatMap(({ entries }) => entries.map(({ oid }) => oid)).filter(oid => !state.objects.has(oid)));
+  const objects = new Map([...state.objects, ...await readBatchObjects(context, [...unread])]);
+  const decoded = listed.map(folder => {
+    const group = decodeCapturedRef(context, input, folder.liveRef, folder.entries, objects, folder, undefined, folder.placement, { saved: state.saved });
     return { ...group, diagnostics: group.diagnostics.map(diagnostic => archivedRecordDiagnostic(folder.ref, folder.root, diagnostic)) };
   });
   return { records: decoded.flatMap(group => group.records), diagnostics: [...ended.diagnostics, ...decoded.flatMap(group => group.diagnostics)],
-    hasExcluded: decoded.some(group => group.hasExcluded),
+    hasExcluded: decoded.some(group => group.hasExcluded), leftOut: ended.folders.filter(folder => !included.has(folder)),
     ...[...state.refs].filter(([ref]) => isArchiveRef(ref)).every(([, group]) => !group.entries) ? { unreadable: true as const } : {} };
 }
 
 /** assemble kind-scoped absence and diagnostics for captured listings */
 export function readableRefListing(input: ListInput, { records, diagnostics, hasExcluded }: DecodedRecords, asOf?: StateVersion): ListingOutcome {
   const anchor = asOf === undefined ? {} : { asOf };
-  if (input.kind !== undefined && records.length === 0 && !hasExcluded && diagnostics.length === 0) return { status: "absent", ...anchor };
+  if ((input.kind ?? input.kinds) !== undefined && records.length === 0 && !hasExcluded && diagnostics.length === 0) return { status: "absent", ...anchor };
   return { status: "complete", records, diagnostics: diagnostics.map(publicRefDiagnostic), missed: diagnostics.length > 0, ...anchor };
 }
 
-function includesListingPlacement(input: ListInput, placement: ReadPlacement | undefined): boolean {
-  const locations = input.filter?.locations;
-  return locations === undefined || placement !== undefined
-    && locations.includes(placement.kind === "backlog" ? placement.commitment : placement.kind);
-}
-
-interface DecodedRecords {
+/** the records and defects a listing decodes, before it becomes an outcome */
+export interface DecodedRecords {
   records: StoreRecord[];
   diagnostics: CapturedRefDiagnostic[];
   hasExcluded?: boolean;
@@ -298,7 +311,7 @@ export function decodeCapturedRef(context: RefBackendContext, input: ListInput, 
   const stored = metadataOverride ?? capturedMetadata(home, entries, objects, options.saved ?? false);
   if (!("metadata" in stored)) return stored;
   const owner = projectOwner ?? refOwner(ref, input.family, stored.metadata);
-  const excluded = !includesListingPlacement(input, recordPlacement(stored.metadata, placement));
+  const excluded = !listsPlacement(input, recordPlacement(stored.metadata, placement));
   const scope = { input, owner, stored, placement, options, excluded };
   const records: CapturedListingRecord[] = [];
   const diagnostics: CapturedRefDiagnostic[] = [];
@@ -329,14 +342,14 @@ function decodeCapturedEntry(context: RefBackendContext, scope: CapturedEntrySco
   if (entry.invalidName) return recordDiagnostic(entry.path, { kind: "malformed", condition: "The stored path is not valid UTF-8" }, options.saved);
   const reference = decodeReference(context, owner, family, entry.path, stored.metadata, object);
   if (!reference) return recordDiagnostic(entry.path, object?.type === "blob"
-    ? { kind: "malformed", condition: "The stored path does not name an admitted record" }
+    ? { kind: "malformed", condition: "The stored path does not name an admitted record", unknownPath: true }
     : { kind: "unreadable", condition: "The stored blob is not available locally" }, options.saved);
   if (!("owner" in reference)) {
     const { recordKinds, ...mismatch } = reference;
-    if (input.kind !== undefined && !recordKinds.includes(input.kind)) return null;
+    if (!recordKinds.some(kind => listsKind(input, kind))) return null;
     return options.saved ? { ...mismatch, remedy: recordDiagnostic(mismatch.key, mismatch, true).remedy } : mismatch;
   }
-  if (context.registry[reference.kind].family !== family || input.kind !== undefined && input.kind !== reference.kind) return null;
+  if (context.registry[reference.kind].family !== family || !listsKind(input, reference.kind)) return null;
   if (object?.type !== "blob") return recordDiagnostic(entry.path, {
     kind: "unreadable", condition: "The stored blob is not available locally",
   }, options.saved);

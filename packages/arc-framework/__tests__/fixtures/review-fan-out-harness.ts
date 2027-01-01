@@ -723,6 +723,7 @@ export async function completeLocalReviewThroughHandlers(
         result: result === "failed" ? null : result,
         evaluatorIdentity: "fresh-reviewer",
         reviewRunId: `run-${prepared.payload.operationId}`,
+        targetId: prepared.payload.target.targetId,
         applicabilityId: null,
         findings: result === "findings"
           ? findings ?? [{
@@ -746,12 +747,14 @@ export async function completeLocalReviewThroughHandlers(
   return { prepared, attested };
 }
 
+type RoutedStatus = Exclude<Awaited<ReturnType<typeof statusThroughHandler>>, { nextAction: "resolve-review-applicability" }>;
+
 export async function selectReviewRequiredUntilRouted(
   harness: FanOutHarness,
   target: { repository: string; headRef: string; headSha: string },
   choice: "covered" | "review-required" = "review-required",
   host = deliveryHost(harness),
-) {
+): Promise<RoutedStatus> {
   for (let index = 0; index < 4; index += 1) {
     const status = await statusThroughHandler(harness, target, undefined, undefined, undefined, undefined, host);
     if (status.nextAction !== "resolve-review-applicability") return status;

@@ -28,7 +28,8 @@ import { markStoreRefusal } from "./refusal-mark.js";
 import { swapBatch, type SwapFile } from "./swap.js";
 import { findProjectionArrivals, projectionArrivalsInstalled } from "./ownership-handoff.js";
 import { readProjectionLinkBoundary } from "./discovery-links.js";
-import { planProjectionRebuild } from "./refresh-rebuild.js";
+import { holdsCurrentRecord, planProjectionRebuild } from "./refresh-rebuild.js";
+import { leaveUnopenedArchiveEdit } from "./archive-inspection.js";
 import { laidProjectionPaths } from "./discovery-exclusions.js";
 import { markArrivingRecord } from "./changed-mark.js";
 import type { StoreRefusal } from "../refusal.js";
@@ -98,9 +99,13 @@ export async function applyProjectionRefresh(input: ProjectionRefreshInput, plan
   options: { advanceState?: boolean } = {}): Promise<{
   index: ProjectionIndex; complete: boolean;
 }> {
-  const { root, source, version } = input;
+  const { root, version } = input;
+  // a rebuild has just listed every record it lays, so reading each again would start Git for every file
+  const source = planned.source ?? input.source;
   let index = input.index;
-  const evidence = input.evidence ?? createProjectionProtectionEvidence({ source, checkout: root.checkout, exec: root.ports.exec });
+  const shared = input.evidence ?? createProjectionProtectionEvidence({ source: input.source, checkout: root.checkout, exec: root.ports.exec });
+  // a holder's listing comes from the shared source, which keeps one listing for each kind and judges that kind alone
+  const evidence = { ...shared, source: { read: source.read, list: shared.source.list } };
   const renderContext: ConflictedRefreshContext = { store: source, memo: root.context.memo ?? createHistoryMemo(root.store),
     format: root.context.format, actor: root.context.actor,
     protection: createProjectionProtection({ store: root.store, checkout: root.checkout, identity: root.identity, exec: root.ports.exec, evidence }) };
@@ -264,6 +269,9 @@ async function settleEvidenceHeldFile(input: IndexedFileInput): Promise<IndexedF
 
 async function prepareCurrentFile(input: IndexedFileInput, entry: RecordEntry, record: StoreRecord): Promise<{ index: ProjectionIndex; file?: SwapFile; unresolved: boolean }> {
   const { root, path } = input;
+  // with no stored change to merge, an edit made without `arc edit` is not this command's to save
+  if (input.opened !== true && input.index.entries[path] !== undefined && holdsCurrentRecord(entry, record)
+    && await leaveUnopenedArchiveEdit(root, path, entry, input.reference)) return { index: input.index, unresolved: false };
   let rendered: RenderedRecord | undefined;
   if (entry.markers !== null && !entry.withheld && root.blockedByLink(path) === null) {
     const gate = await gateRead({ path: join(root.checkout, path), markdown: false });

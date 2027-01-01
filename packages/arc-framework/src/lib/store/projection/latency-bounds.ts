@@ -69,14 +69,14 @@ export function storeLatencySmallLinuxBar(location: StoreLatencyLocation, platfo
  * a Linux small-store bound never exceeds the command's bar: 2 s for session start and handoff, 1 s for the other
  * reads. at that bar, both the raw and adjusted medians must exceed it for the timing check to fail.
  * the ten-file fan-out's bounds are set the same way. they are separate from the fan-out budget
- * a checkout's notice uses (`projectionPerformanceBounds`), which hosted Linux's median exceeds.
+ * a checkout's status reports against (`projectionPerformanceBounds`), which hosted Linux's median exceeds.
  */
 export const storeLatencyBounds: StoreLatencyBounds = {
   rows: {
     "arc status --json": {
       "long-idle": {
         small: { counts: { gitStarts: 98, decodes: 500, metadataParses: 689, contentParses: 184 } },
-        large: { counts: { gitStarts: 98, decodes: 12500, metadataParses: 8189, contentParses: 1684 } },
+        large: { counts: { gitStarts: 98, decodes: 11000, metadataParses: 8189, contentParses: 184 } },
       },
       "caught-up": {
         small: {
@@ -84,7 +84,7 @@ export const storeLatencyBounds: StoreLatencyBounds = {
           medianMs: { linux: 948, darwin: 956, win32: 1785 },
         },
         large: {
-          counts: { gitStarts: 14, decodes: 6151, metadataParses: 1652, contentParses: 1650 },
+          counts: { gitStarts: 14, decodes: 4651, metadataParses: 1652, contentParses: 150 },
           medianMs: { linux: 3525, darwin: 2893, win32: 4461 },
         },
       },

@@ -80,7 +80,7 @@ export function criteriaFindingsRemedy(blocker: { launchId: string }, readsLocal
     stdin: { schemaVersion: 1, source: { kind: "criteria", launchId: blocker.launchId } },
     supply: [
       { path: ["source", "record"], detail: CRITERIA_RECORD_DETAIL },
-      { path: ["source", "dispositions"], detail: "The author's proposed disposition for each finding the read reports." },
+      { path: ["source", "findings"], detail: "Each finding the read reports, judged in the fields `arc review report` takes for one." },
       { path: ["groups"], detail: "The groups the Owner answers by, each naming its findings; leave it out to offer one group." },
       ...(readsLocally ? [LOCAL_READER_JUDGMENT] : []),
     ] });

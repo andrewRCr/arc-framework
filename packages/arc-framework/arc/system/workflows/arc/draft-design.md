@@ -146,11 +146,12 @@ usual.
 
 1. **Start.** If a `draft-*` already exists (a prior idea or session), read it as the continuity artifact — do
    not rediscover from scratch. Otherwise start from the problem framing.
-2. **Gather context** as the design needs it; note relevance and skip what doesn't apply: project direction
-   (where this fits in the live project status view and backlog source artifacts); related prior work (active
-   and archived design units touching this area — decisions made, what was deferred); captured ideas (backlog or
-   inbox entries, other drafts); design context (ADRs and project strategies that constrain the approach);
-   codebase state (modules and patterns the work would touch).
+2. **Gather context** as the design needs it; note relevance and skip what doesn't apply: project direction (where this
+   fits in the live project status view and backlog source artifacts); related prior work (active and archived design
+   units touching this area — decisions made, what was deferred); captured ideas (backlog or inbox entries, other
+   drafts), where an entry the draft takes in moves to the design unit's list first, by
+   [route-discovered-work][route-discovered-work]'s folding order; design context (ADRs and project strategies that
+   constrain the approach); codebase state (modules and patterns the work would touch).
 3. **Facilitate.** Surface ambiguity, assumptions, alternatives, risks, and scope boundaries — and follow the
    ambiguity rather than force a sequence: when something is underspecified or contradictory, work it through
    before moving on. Prompt material, not a questionnaire: problem and motivation; success and boundaries;
@@ -189,10 +190,11 @@ At the Owner's pass, show each outcome and its `_Shapes:_`, any Owner-decided pa
 advisory. On confirmation, execute through the binding and leave the dispositions table. Its removals come last: before
 removing any entry, run `arc check increment`, then save the pass's edits and confirm they are stored, by the `arc save`
 and `arc status --json` steps under [Capture the draft](#capture-the-draft). That save approves nothing; the approval
-there still governs the finished draft. Then remove each entry the pass settled here while its listed ID and version
-still match what it reviewed, settle a changed one again, and re-assess readiness. This is the pass that makes the draft
-ready; it leaves the pending count at zero. These readiness states describe a draft's maturity for cross-session
-continuity; a draft is `formalization-ready` when the method returns `ready`.
+there still governs the finished draft. Then remove each entry the pass settled here with
+`arc entry remove <id> --from <list> --expected-version <version> --as <kind> --reason <text>` at the version it
+reviewed, settle a changed one again, and re-assess readiness. This is the pass that makes the draft ready; it leaves
+the pending count at zero. These readiness states describe a draft's maturity for cross-session continuity; a draft is
+`formalization-ready` when the method returns `ready`.
 
 **Coherence-consolidation (`high`-only, suggest-not-enforce).** A draft that iterates across many sessions
 accretes superseded sketch beside current design — the design can be settled while the document is not yet a

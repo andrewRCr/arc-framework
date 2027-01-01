@@ -283,7 +283,10 @@ describe("review response command", () => {
 ---
 
 **Decisions**
-- After the fix: fix check, round 1, where its chain is proven. Recommended: Check approved repairs before considering a successor complete pass.
+
+**Recommended: Check approved repairs before considering a successor complete pass.**
+
+- After the fix: fix check, round 1, where its chain is proven.
 
 Approve: 2 fixes → focused verification → commit → push?`,
         dispositionEvidenceText: [
@@ -414,8 +417,7 @@ Approve: 2 fixes → focused verification → commit → push?`,
       severity: "minor" as const, consequence: { kind: "next-pass", coverage: "complete-or-incremental" },
       text: "Standard code review — complete passes 1 of 2, Codex (hosted). 1 confirmed finding, highest 🟡 minor. Approving a FIX moves the head, which "
         + "needs another standard complete pass, or a fix check, round 1, where its chain is proven.",
-      decision: "- After the fix: another standard complete pass, or a fix check, round 1, where its chain is "
-        + "proven. Recommended: " },
+      decision: "- After the fix: another standard complete pass, or a fix check, round 1, where its chain is proven.\n" },
     { name: "a codex-pr Errand review's incremental minor fix at the ceiling",
       build: () => hostedErrandCase("codex-pr", "incremental"), maxPasses: 1,
       severity: "minor" as const, consequence: { kind: "next-pass", coverage: "complete-or-incremental" },
@@ -2423,6 +2425,45 @@ Approve: 2 fixes → focused verification → commit → push?`,
     await expect(respondToReviewCommand(approval({ exhaustedPassCount: 1, nextPass: 2 }), deps)).resolves
       .toMatchObject({ state: "ready-to-fix", nextAction: "apply-fix" });
     expect(capture).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    { label: "past the limit, naming the grant it needs", maxPasses: 1, holds: true, message: /past the limit of 1.*policyRequest\.ceilingOverride/su,
+      grants: true },
+    { label: "where the change can hold none, naming the approval without it", maxPasses: 2, holds: false,
+      message: /cannot store another complete review.*without conditionalNextPassAuthorization/su, grants: false },
+  ])("refuses a pass chosen without a grant $label, before appending, then settles the corrected approval", async ({ maxPasses, holds, message, grants }) => {
+    const records = fixture();
+    const deps = dependencies(records);
+    const save = vi.fn(async () => undefined);
+    deps.readConfiguredLanePolicy = async () => ({ maxPasses, sources: ["delegated-agent"] });
+    deps.readAnsweredPassHold = async () => holds ? save : undefined;
+    const passes = { exhaustedPassCount: 1, nextPass: 2 };
+    const chosen = { ...localRequest(records), conditionalNextPassAuthorization: { authorizedBy: records.authority.authorIdentity, ...passes } };
+    await expect(respondToReviewCommand(withReviewReport(chosen), deps)).rejects.toMatchObject({ code: "invalid-input",
+      message: expect.stringMatching(message) });
+    await expect(deps.dispositionStore.readDispositionRecord(records.operation.operationId)).resolves.toBeNull();
+    expect(save).not.toHaveBeenCalled();
+
+    const base = policyRequest(records);
+    const corrected = grants
+      ? { ...chosen, policyRequest: { ...base, ceilingOverride: { target: base.target, lane: base.lane, ...passes } } } : localRequest(records);
+    await expect(respondToReviewCommand(withReviewReport(corrected), deps)).resolves.toMatchObject({ state: "ready-to-fix", nextAction: "apply-fix" });
+    expect(save).toHaveBeenCalledTimes(grants ? 1 : 0);
+  });
+
+  it("holds a pass chosen within the limit, storing no grant with the approval", async () => {
+    const records = fixture();
+    const deps = dependencies(records);
+    const save = vi.fn(async () => undefined);
+    const capture = vi.spyOn(deps, "captureConditionalNextPass");
+    deps.readConfiguredLanePolicy = async () => ({ maxPasses: 2, sources: ["delegated-agent"] });
+    deps.readAnsweredPassHold = async () => save;
+    await expect(respondToReviewCommand(withReviewReport({ ...localRequest(records),
+      conditionalNextPassAuthorization: { authorizedBy: records.authority.authorIdentity, exhaustedPassCount: 1, nextPass: 2 } }), deps))
+      .resolves.toMatchObject({ state: "ready-to-fix", nextAction: "apply-fix" });
+    expect(save).toHaveBeenCalledOnce();
+    expect(capture).not.toHaveBeenCalled();
   });
 
   it("refuses a native decision reference on a repository approval before appending it, and settles without one", async () => {

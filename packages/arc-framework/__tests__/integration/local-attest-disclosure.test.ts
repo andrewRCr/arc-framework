@@ -1,4 +1,7 @@
-/** Attest records a complete local result only with a disclosure it can label, and an acceptance where one is owed. */
+/**
+ * Attest records a complete local result only with the target its reviewer was given, a run of its own, a disclosure it
+ * can label, and an acceptance where one is owed.
+ */
 import { mkdtemp, mkdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -7,15 +10,18 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { RepositoryGitCommonStatePublisher } from "../../src/lib/git-common-state.js";
 import { OwnerIdentitySchema } from "../../src/lib/store/identity.js";
+import { ReviewOutcomeSchema } from "../../src/lib/store/kinds/review/outcome/schema.js";
 import { createReviewTarget } from "../../src/scripts/review-gate/core/gate-contract-v2.js";
 import type { EvaluatorDisclosure } from "../../src/scripts/review-gate/core/evaluator-disclosure.js";
 import type { LocalReviewState } from "../../src/scripts/review-gate/core/operation-state-schema.js";
 import { LocalForwardReviewReceiptStore } from "../../src/scripts/review-gate/hosts/local/receipt-store.js";
 import { attestLocalReviewCommand, type LocalAttestDependencies } from "../../src/scripts/review-gate/runtime/local-attest-command.js";
+import { prepareLocalReview } from "../../src/scripts/review-gate/runtime/local-prepare.js";
 import { readLocalReviewReceipts } from "../../src/scripts/review-gate/runtime/local-outcome-receipts.js";
 import { answeredStatements, evaluatorDisclosure, evaluatorDisclosureFor } from "../fixtures/evaluator-disclosure.js";
 import { createLocalContinuationFixture } from "../fixtures/local-review-continuation.js";
 import { nativeLocalReview } from "../fixtures/native-local-review.js";
+import { localOutcome } from "../fixtures/review-outcome.js";
 
 const NOTE = "Keep the retry loop.";
 const ACCEPTED_AT = "2026-12-10T20:00:00Z";
@@ -25,6 +31,8 @@ interface Route {
   dependencies: LocalAttestDependencies;
   /** Everything a stop must leave as prepare left it. */
   recorded(): Promise<unknown>;
+  /** record run-1 for a review of another target, and give the pending review it did not make */
+  besideRecordedRun(): Promise<LocalReviewState>;
 }
 
 async function ledgerRoute(fixture?: Awaited<ReturnType<typeof createLocalContinuationFixture>>,
@@ -49,7 +57,10 @@ async function ledgerRoute(fixture?: Awaited<ReturnType<typeof createLocalContin
     releaseMaterialization: vi.fn(async () => {}),
     now: () => "2026-12-10T19:00:00Z",
   };
-  return { fixture: local, state, dependencies, recorded: async () => ({
+  return { fixture: local, state, dependencies, besideRecordedRun: async () => {
+    await attestLocalReviewCommand(request(state, evaluatorDisclosure()), dependencies);
+    return local.moveHead();
+  }, recorded: async () => ({
     receipts: await dependencies.receiptStore.readReceipts(state.targetId),
     operations: structuredClone([...local.operations.entries()]),
   }) };
@@ -69,7 +80,13 @@ async function storedRoute(scopeMode: "whole-target" | "chunked" = "whole-target
     inspectMaterialization: async () => "materialized", releaseMaterialization: vi.fn(async () => {}),
     now: () => h.prepared.dependencies.now(),
   };
-  return { state: h.state, dependencies, recorded: async () => ({
+  return { state: h.state, dependencies, besideRecordedRun: async () => {
+    const { targetId: _reviewed, ...coordinates } = h.state.target;
+    void _reviewed;
+    await h.outcomes.create(ReviewOutcomeSchema.parse(localOutcome({
+      target: createReviewTarget({ ...coordinates, headSha: "e".repeat(40), headTree: "e".repeat(40) }) })));
+    return h.state;
+  }, recorded: async () => ({
     outcome: await h.outcomes.read(h.state.operationId),
     operations: await h.operations.readOperationSnapshot(),
   }) };
@@ -80,7 +97,7 @@ const routes = [["the stored route", storedRoute], ["the in-repository route", l
 function request(state: LocalReviewState, disclosure?: EvaluatorDisclosure, acceptance?: Record<string, string>) {
   return { schemaVersion: 1, operationId: state.operationId,
     result: { status: "complete", result: "clean", evaluatorIdentity: state.request.evaluatorIdentity,
-      reviewRunId: "run-1", applicabilityId: null, findings: [], ...(disclosure === undefined ? {} : { disclosure }) },
+      reviewRunId: "run-1", targetId: state.targetId, applicabilityId: null, findings: [], ...(disclosure === undefined ? {} : { disclosure }) },
     ...(acceptance === undefined ? {} : { acceptance }) };
 }
 
@@ -342,4 +359,53 @@ describe("refusals attest made before disclosures still come first", () => {
     change(route.dependencies);
     await expect(attestLocalReviewCommand(request(route.state), route.dependencies)).rejects.toThrow(message);
   });
+});
+
+describe.each(routes)("the target a result names, on %s", (_route, open) => {
+  it("is required to record a complete result, and not to repeat a recorded one", async () => {
+    const route = await open();
+    const { targetId: _named, ...unnamed } = request(route.state, evaluatorDisclosure()).result;
+    void _named;
+    const before = await route.recorded();
+    const sent = { ...request(route.state, evaluatorDisclosure()), result: unnamed };
+    await expect(attestLocalReviewCommand(sent, route.dependencies)).rejects.toMatchObject({ code: "invalid-input",
+      message: expect.stringMatching(/does not name the target.*arc review local prepare/u) });
+    expect(await route.recorded()).toEqual(before);
+    const attested = await attestLocalReviewCommand(request(route.state, evaluatorDisclosure()), route.dependencies);
+    expect(attested).toMatchObject({ state: "attested-current" });
+    expect(await attestLocalReviewCommand(sent, route.dependencies)).toMatchObject({ state: "attested-current" });
+  });
+
+  it("is that review's own, never another's", async () => {
+    const route = await open();
+    const before = await route.recorded();
+    const sent = request(route.state, evaluatorDisclosure());
+    await expect(attestLocalReviewCommand({ ...sent, result: { ...sent.result, targetId: `sha256:${"a".repeat(64)}` } },
+      route.dependencies)).rejects.toMatchObject({ code: "invalid-input", message: expect.stringMatching(/targetId.*its instructions name/u) });
+    expect(await route.recorded()).toEqual(before);
+  });
+
+  it("comes from a run no other review recorded", async () => {
+    const route = await open();
+    const pending = await route.besideRecordedRun();
+    const sent = request(pending, evaluatorDisclosure());
+    await expect(attestLocalReviewCommand(sent, route.dependencies)).rejects.toMatchObject({ code: "invalid-input",
+      message: expect.stringMatching(/run-1 is already recorded for another review/u) });
+    expect(await attestLocalReviewCommand({ ...sent, result: { ...sent.result, reviewRunId: "run-2" } }, route.dependencies))
+      .toMatchObject({ state: "attested-current", payload: { target: { targetId: pending.targetId } } });
+  });
+});
+
+it("gives the reviewer the target to return each time a review is prepared, and saves instructions without it", async () => {
+  const fixture = await createLocalContinuationFixture();
+  const saved = fixture.original.reviewerInstructions;
+  const prepared = await prepareLocalReview(fixture.input, fixture.dependencies);
+  expect(saved).not.toContain(fixture.original.targetId);
+  expect(prepared).toMatchObject({ state: "ready", payload: { operationId: fixture.original.operationId } });
+  if (prepared.state !== "ready") throw new Error("Expected the pending review");
+  expect(prepared.payload.reviewerPayload.reviewerInstructions).toMatch(new RegExp(`\`targetId\`.*\`${fixture.original.targetId}\``, "u"));
+  const moved = await fixture.moveHead();
+  const first = await prepareLocalReview(fixture.input, fixture.dependencies);
+  expect(first).toMatchObject({ state: "ready", payload: { operationId: moved.operationId,
+    reviewerPayload: { reviewerInstructions: expect.stringContaining(moved.targetId) } } });
 });

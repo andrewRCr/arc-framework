@@ -38,6 +38,10 @@ applicable rejection's reason still holds against current source. Keep the retur
 verdicts in the primary agent's triage context; withhold them from the evaluator. Author self-review outside any lane
 does not run this read.
 
+Where an earlier rejection's reason still holds, and the finding's code, trigger, and grade are unchanged since, that
+check is its verification: don't reproduce it again. Reject it for the same reason, and cite the earlier finding in
+`report.earlierFindings` with `declineHolds: true`. Where any of those changed, triage it afresh and leave the mark out.
+
 Verify every finding against source using the primary agent's own judgment. Record whether the finding is valid and
 the evidence that supports that decision. An invalid or misunderstood finding still receives an explicit `reject`
 disposition with rationale.
@@ -176,10 +180,11 @@ and references remain beside the report-local labels.
 The report's header names the review kind, the lane's position, the source that ran it, and the verified counts, as
 `Standard code review — complete passes N of M, Codex (hosted)` or `Standard code review — fix check, round R, complete
 passes N of M, delegated agent (local)`. That one counter is complete passes against the limit, with `(limit reached)`
-or `(over limit)` once it binds. Its Decisions block carries the step the fixed head needs, naming each look it admits,
-then your `successorRecommendation` under `Recommended:`, then open questions. The command states the step and the
-label, so write the recommendation as the choice you recommend and why, in a sentence or two, without a label or
-restating the fix, the step, or its authorization. Recommend the step or stopping, never a look the step does not name.
+or `(over limit)` once it binds. Its Decisions block leads with your `successorRecommendation` under `Recommended:`,
+then carries the step the fixed head needs, naming each look it admits, then open questions. The approver looks for the
+recommendation first, and the report shows its first sentence in bold, so make that sentence the action you recommend
+and give the reasons after it. The command states the step and the label: write a sentence or two, without a label or
+restating the step or its authorization. Recommend the step or stopping, never a look the step does not name.
 Where the step leaves the next look to review status at the fixed head, recommend provisionally, say that the fixed head
 decides, and recheck the recommendation against that head's lane read `nextLooks` before any look is dispatched. Supply
 a clear recommendation from expected signal and cost, including at the ceiling. When a fix requires a fix check or
@@ -229,11 +234,12 @@ On a design unit without a delivery plan, and on an Errand, a look ends in one a
 fixes.
 
 - **Both reads share it.** Where the launch gave the same head a criteria read, wait for both, verify both sets of
-  findings, and submit them together: the printed step asks for `criteria.record`, and for `criteria.dispositions` with
-  each finding's `findingId`, `action` and `account`, empty where that read found nothing. The report shows the two
-  counts apart. Never ask about the criteria read a second time. A criteria read with no code findings beside it has its
-  own request, as the printed step gives it: `source.record`, `source.dispositions`, and any `groups` at the top level,
-  with no `proposal`, `report` or `policyRequest`.
+  findings, and submit them together: the printed step asks for `criteria.record`, and for `criteria.findings`, empty
+  where that read found nothing. Judge each criteria finding as you judge a code one, in the fields `arc review report`
+  takes for a finding, with the success criterion it fails as its `fails`. The report shows the two counts apart. Never
+  ask about the criteria read a second time. A criteria read with no code findings beside it has its own request, as the
+  printed step gives it: `source.record`, `source.findings`, and any `groups` at the top level, with no `proposal`,
+  `report` or `policyRequest`.
 - **Group a large set** with `report.groups`, by chunk for a chunked change and otherwise by fix area. Cite a finding an
   earlier look already reported with `report.earlierFindings`, naming that look.
 - **The reply is by reference.** `reply` carries the ask's `reference` and `revision`. `approve` names every group, and
@@ -244,10 +250,11 @@ fixes.
 - **A recurring cause** the report lists stops for its own decision. Recommend by [review-model's recurrence
   stop][recurrence]. Use the cause keys from `payload.provisionalPassAssessment.recurrenceStops` to list the Owner's
   choices in `reply.approval.restartCauses`.
-- **An accepted stop or a ceiling choice** in the report is the Owner's to take in the same reply: record the stop by
-  [code-review's stop line][stop-line], and carry another complete pass as [review-response][review-response] says.
-  Where the reply grants no complete pass, the choice's `completePass.authorizationCommand` names the follow-up
-  command under `payload.provisionalPassAssessment.laneOffer` or `payload.laneOffer`.
+- **An accepted stop or another complete pass** in the report is the Owner's to take in the same reply: record the stop
+  by [code-review's stop line][stop-line], and give the pass, within the ceiling or past it, in the members the printed
+  step's `supply` names for it. [Review-response][review-response] says how it is held. Where the reply takes no
+  complete pass, the choice's `completePass.authorizationCommand` names the follow-up command under
+  `payload.provisionalPassAssessment.laneOffer` or `payload.laneOffer`.
 
 After the ask, return to the Owner only for what `code-review` § Findings round names, or where a fix's read finds its
 finding unresolved, loses the reader the ask named, needs a complete pass past the ceiling, or came back a separation

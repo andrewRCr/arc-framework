@@ -60,15 +60,16 @@ Authorized CI qualification and retries on [standard GitHub-hosted runners][stan
 repository need no additional spending approval. Verify repository visibility and runner class before asserting a
 monetary cost; paid runner usage retains its spending approval.
 
-Plan broader regression feedback as the affected surface grows, independently of push timing. Use coherent segment or
-phase boundaries, elapsed work, suite cost, and known selection gaps to decide when a wider run is useful. Continue
-frequent automated feedback during deferred human review.
+Plan wider regression runs by segment or phase, elapsed work, suite cost and known selection gaps, not by push timing.
+Continue frequent automated feedback during deferred human review.
 
 Report which checks passed for the current change and which broader tiers have not run.
 
 At each increment boundary, run `arc check increment`, which also runs the related unit tests and local E2E tests as
-feedback. Source-only changes select no E2E test; when changing code an E2E test drives, run that test with
-`npm run test:file -- <repository-relative-e2e-test>`.
+feedback. Source-only changes select no E2E test. Before a push, run the E2E files the change edits and the few that
+drive the changed command, once, at the version to push: `npm run test:file -- <repository-relative-e2e-tests>`. Leave
+out any the increment check already ran at that version. Don't run every file a search finds, since the pull request
+runs the whole tier. Reproducing a failure may take more runs.
 
 `test:changed` never reaches integration tests, and CI runs that whole tier on every pull request that changes code or
 ARC Markdown. Request it locally only when a failure after the push would cost more than the run:
@@ -162,6 +163,13 @@ integration tier and the Linux pull-request portability job leave the store suit
 run whose change reaches none of them. `ARC_STORE_CHECK=full` asks for a full run, and `ARC_STORE_CHECK=every` for every
 suite in its per-change form.
 
+CI's `test:e2e:landing` check runs the landing review tests, every `landing-review-*` E2E file, on the same terms: a pull
+request runs them all when it changes review or landing code, their own helpers, or build and test settings, and none
+otherwise. A push to `main` or a dispatch by hand always runs them all. The folders and file names that count are listed
+in `__tests__/reach/landing-review-suites.json`, and a source file only they use counts too. Code that other commands
+also use does not, so a break in storage or Git handling can fail first on `main`, after merge. The E2E tier leaves them
+out. `ARC_LANDING_CHECK=full` asks for them all.
+
 ## Testing Requirements
 
 **Coverage expectations:** Business logic and core libraries should have unit test coverage.
@@ -203,9 +211,10 @@ start, `arc status`, `agenda`, `locus`, `inbox`, `save`, `sync` or any projectio
 nothing once it has run. Growth already there ([ADR-049][adr-049]) is no license to add more. A design or completion
 report that adds work there names what makes it grow (finished units, live units, checkouts, inbox entries) and what
 bounds it. Test that a one-time step does nothing on a later run, including after more work finishes.
-`store-cli-counts.e2e.test.ts` covers only finished units, on nine read commands; raising one of its rows needs the
-Owner's approval, given both counts and the reason. A review finding about cost names the command, what grows and the
-code path.
+`store-cli-counts.e2e.test.ts` measures how work grows with the number of finished units, in two projects. In one it holds
+nine read commands to recorded counts; raising one of those rows needs the Owner's approval, given both counts and the
+reason. In the other, which has a queue, waits and old receipts, the project inbox, the queue's offer, a move and the
+triage read must cost the same at both sizes. A review finding about cost names the command, what grows and the code path.
 
 **Execution relaxation** (project-wide): the implementation work of a work unit's or Errand's
 task list — code, tests, and the documentation that lands with them — may be built by a delegated agent of another
@@ -395,6 +404,8 @@ never loses the thought.
 
 Document significant architectural decisions as ADRs in `.arc/reference/adr/`. See [ADR Methodology
 Strategy][adr-methodology] for decision criteria, the three-tier stability model, and amendment vs. supersession.
+Number a new ADR when you write its file: after a `git fetch`, `npm run -s lint:adr -- next` prints the next number free
+on every branch this clone holds.
 
 ---
 

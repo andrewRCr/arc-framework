@@ -40,9 +40,10 @@ describe("locus methodology contracts", () => {
     for (const reference of references) {
       expect(reference).toContain("arc errand next [--json]");
       expect(reference).toContain(
-        "arc errand open <slug> [--intent <text>] [--from-inbox <personal|project>:<id>] [--isolate] [--json]",
+        "arc errand open <slug> [--intent <text>] [--from-inbox <personal|project>:<id>] \\\n"
+          + "  [--expected-version <version>] [--from-offer] [--isolate] [--json]",
       );
-      expect(reference).toContain("arc errand link <slug> --from-inbox <personal|project>:<id> [--json]");
+      expect(reference).toContain("arc errand link <slug> --from-inbox <personal|project>:<id> [--expected-version <version>] [--json]");
       expect(reference).toContain("arc errand queue set <file|->");
       expect(reference).not.toContain("--inbox-title-file");
       expect(reference).toContain(
@@ -185,9 +186,9 @@ describe("locus methodology contracts", () => {
     expect(servedSchema.status).toBe("found");
     if (servedSchema.status !== "found") throw Error("Missing envelope schema");
     const text = JSON.stringify(servedSchema.schema);
-    expect(text).toContain("routable (well-formed, non-held) personal inbox entries");
-    expect(text).toContain("excluding entries already execute-bound or queued");
-    expect(text).toContain("execution-bound personal inbox entries identified by disposition or queue membership");
+    expect(text).toContain("readable personal inbox entries awaiting routing");
+    expect(text).toContain("excluded from routableCount");
+    expect(text).toContain("queued personal inbox entries identified by disposition or queue membership");
   });
 
   it("binds a returned sibling offer to its inbox capture", async () => {
@@ -199,7 +200,7 @@ describe("locus methodology contracts", () => {
 
       expect(runErrand).toContain("derive and confirm a branch-safe `<slug>`");
       expect(runErrand).toContain(
-        "`arc errand open <slug> --from-inbox <nextOffer.key> --json`",
+        "`arc errand open <slug> --from-inbox <nextOffer.key> --expected-version <nextOffer.version> --from-offer --json`",
       );
     }
   });
@@ -214,9 +215,11 @@ describe("locus methodology contracts", () => {
       expect(drainInbox).toContain("`arc errand queue --json`");
       expect(drainInbox).toContain("`arc errand queue set <file | ->`");
       expect(drainInbox).toContain('"members":[{"inbox":"personal","id":"<queued-id>"}');
-      expect(drainInbox).toMatch(softWrappedProse("keeping its members in order and appending each newly approved"));
+      expect(drainInbox).toMatch(softWrappedProse("keep its members in order, and add each chosen entry once at the end"));
       expect(drainInbox).not.toContain("inbox-mark-execute-bound");
-      expect(drainInbox).not.toContain("orderedTitles");
+      expect(drainInbox).toContain('"expectedVersion":"<queue-version>"');
+      expect(drainInbox).toContain('"expectedVersion":"<entry-version>"');
+      expect(drainInbox).toMatch(softWrappedProse("another session changed the queue. Read it again, make the same change to what it lists now, and set again."));
     }
   });
 

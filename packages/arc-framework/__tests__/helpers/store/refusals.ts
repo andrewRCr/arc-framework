@@ -3,6 +3,7 @@
 import { type RecordReference, type StoreRefusal, type StoreResult, type LookupInput } from "../../../src/lib/store/index.js";
 import { IDENTITY_STATUS_FILENAME } from "../../../src/lib/user-surfaces.js";
 import { canonicalReference, ownerNameKey, recordKey, type MemoryState } from "./model.js";
+import { unreadRecordRemedy } from "../../../src/lib/store/unread-record-remedy.js";
 
 /** Wrap a successful operation payload.
  * @param result - Public contract result.
@@ -44,6 +45,15 @@ export function missingRecord(reference: RecordReference, identity: string | und
   };
 }
 
+/** Refuse to read a past version of a personal record for anyone but its owner, as a record that is not there.
+ * @param reference - Requested record.
+ * @param identity - Configured person, if any.
+ * @returns The refusal, or absence when this person may read the record.
+ */
+export function pastReadRefusal(reference: RecordReference, identity: string | undefined): StoreRefusal | undefined {
+  return reference.owner.type === "person" && reference.owner.name !== identity ? missingRecord(reference, identity) : undefined;
+}
+
 /** Report an unsuccessful reverse lookup with its exact input.
  * @param lookup - Unmatched input.
  * @returns A refusal naming how the name can be resolved.
@@ -66,7 +76,7 @@ export function missingLookup(lookup: LookupInput): StoreRefusal {
 export function malformed(reference: RecordReference, rule: string, cause: "content" | "newer-format" = "content"): StoreRefusal {
   return {
     code: "record-malformed", class: "recoverable", reference, rule, condition: rule,
-    remedy: { text: cause === "newer-format" ? "Return to the merge base or rebuild with support for this format version." : "Repair the content to satisfy the named validation rule, then retry the write." },
+    remedy: { text: cause === "newer-format" ? unreadRecordRemedy() : "Repair the content to satisfy the named validation rule, then retry the write." },
   };
 }
 

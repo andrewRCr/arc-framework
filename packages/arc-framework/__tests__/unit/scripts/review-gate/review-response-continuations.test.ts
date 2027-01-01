@@ -14,11 +14,11 @@ describe("the response to a local read's findings", () => {
   const source = { kind: "attested-local", receiptRef: "receipt-1" };
   const findings = { state: "findings", nextAction: "respond", payload: { operationId: "local-1", responseSource: source } } as never;
 
-  it("binds the pending criteria read's launch and asks for its record and dispositions", async () => {
+  it("binds the pending criteria read's launch and asks for its record and findings", async () => {
     const { continuation } = await joinPendingCriteria(findings, operationId =>
       Promise.resolve(operationId === "local-1" ? launchId : undefined)) as { continuation: { stdin: unknown; supply: { path: string[] }[] } };
     expect(continuation.stdin).toEqual({ schemaVersion: 1, source, criteria: { launchId } });
-    expect(paths(continuation)).toEqual(["report", "proposal", "criteria.record", "criteria.dispositions"]);
+    expect(paths(continuation)).toEqual(["report", "proposal", "criteria.record", "criteria.findings"]);
   });
 
   it("leaves a result alone where no criteria read is pending, or where it reports no findings", async () => {
@@ -60,11 +60,18 @@ describe("the lane request an approval submits", () => {
 
   it("asks for the pass past the ceiling only where the ask offers it, spelling out the grant", () => {
     const ceiling = { exhaustedPassCount: 1, nextPass: 2 };
-    const reply = responseApproval({ schemaVersion: 1, source }, ask, false, [], { policyRequest, ceiling });
+    const reply = responseApproval({ schemaVersion: 1, source }, ask, false, [], { policyRequest, pass: { ...ceiling, pastCeiling: true } });
     expect(paths(reply)).toEqual(["reply.groupIds", "reply.approval", "reply.policyRequest.ceilingOverride",
       "reply.conditionalNextPassAuthorization"]);
     expect(reply.supply?.at(2)?.detail).toContain(JSON.stringify({ target: policyRequest.target, lane: "standard", ...ceiling }));
     expect(reply.stdin).not.toHaveProperty("reply.policyRequest.ceilingOverride");
+  });
+
+  it("asks for a pass within the ceiling by its choice alone, with no grant for the lane request", () => {
+    const counts = { exhaustedPassCount: 1, nextPass: 2 };
+    const reply = responseApproval({ schemaVersion: 1, source }, ask, false, [], { policyRequest, pass: { ...counts, pastCeiling: false } });
+    expect(paths(reply)).toEqual(["reply.groupIds", "reply.approval", "reply.conditionalNextPassAuthorization"]);
+    expect(reply.supply?.at(2)?.detail).toContain(JSON.stringify(counts));
   });
 
   it("stays the session's to compose where none is offered, and is absent from a criteria read's own response", () => {

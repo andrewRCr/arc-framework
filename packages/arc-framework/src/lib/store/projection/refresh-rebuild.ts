@@ -7,18 +7,25 @@ import { loadProjectionGroups } from "./index-memory.js";
 import type { ProjectionIndex, RecordEntry } from "./index-schema.js";
 import { readProjectionInventory } from "./inventory.js";
 import { isArchivedPath } from "./paths.js";
+import { markStoreRefusal } from "./refusal-mark.js";
 import type { ProjectionRefreshPlan, ProjectionRefreshPlanInput } from "./refresh-plan.js";
 
 /**
- * Visit every persisted partition and remove an old path only under complete current listing evidence. An archived file
+ * visit every persisted partition and remove an old path only under complete current listing evidence. An archived file
  * `arc edit` has not opened is visited only once its own record or open conflicts changed since it was laid, or an earlier
- * command left it pending: any visit can take in an edit made without `arc edit`, then or at a later retry. `arc sync`
- * restores such a file when it is missing.
+ * command left it pending; the rest have nothing to lay, so an edit made without `arc edit` stays there unread and
+ * unreported. `arc sync` reports one, and restores such a file when it is missing.
  */
 export async function planProjectionRebuild(input: Omit<ProjectionRefreshPlanInput, "changes">): Promise<ProjectionRefreshPlan> {
   const { root, index } = input;
   loadProjectionGroups(index, "all");
-  const inventory = await readProjectionInventory(input.source, root.identity, input.version);
+  // the command may have saved edits since its version was read; a listing of that version would lay the text before them
+  const current = await input.source.version();
+  if (current.status === "refused") {
+    root.context.report?.({ path: root.checkout, copy: null, mark: markStoreRefusal(current.refusal) });
+    return { paths: new Map(), removals: new Set(), unresolved: true, rebuild: true };
+  }
+  const inventory = await readProjectionInventory(input.source, root.identity, current.result);
   for (const mark of inventory.diagnostics) root.context.report?.({ path: root.checkout, copy: null, mark });
   const desired = await desiredProjectionPaths(root, inventory, index.entries);
   const paths = new Map([...desired.files].map(([path, record]) => [path, record.reference]));
@@ -33,12 +40,18 @@ export async function planProjectionRebuild(input: Omit<ProjectionRefreshPlanInp
   for (const [path, record] of desired.files) {
     if (isArchivedPath(path) && isCurrent(index.entries[path], record)) paths.delete(path);
   }
-  return { paths, removals, unresolved: inventory.diagnostics.length > 0 || desired.unresolved, rebuild: true };
+  return { paths, removals, unresolved: inventory.diagnostics.length > 0 || desired.unresolved, rebuild: true,
+    source: inventory.source };
 }
 
 /** Whether an unopened entry holds this version of its record and these open conflicts, with nothing left to retry. */
 function isCurrent(entry: ProjectionIndex["entries"][string] | undefined, record: StoreRecord): boolean {
-  return entry?.kind === "record" && entry.opened !== true && !entry.pending && sameReference(entry.reference, record.reference)
+  return entry?.kind === "record" && !entry.pending && holdsCurrentRecord(entry, record);
+}
+
+/** whether an unopened entry was laid from this version of its record and these open conflicts, pending or not */
+export function holdsCurrentRecord(entry: RecordEntry, record: StoreRecord): boolean {
+  return entry.opened !== true && sameReference(entry.reference, record.reference)
     && entry.base.version === record.version && holdsOpenConflicts(entry, record);
 }
 

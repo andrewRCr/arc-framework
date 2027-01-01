@@ -22,6 +22,8 @@ export interface ProjectionRefreshPlan {
   readonly removals: Set<string>;
   /** A rebuild plan, which settles files an earlier rebuild held by the rebuild rule. */
   readonly rebuild?: true;
+  /** a rebuild's own listing, which answers the reads of the files it lays */
+  readonly source?: ProjectionSource;
 }
 /** Source window and destination evidence already held by the caller. */
 export interface ProjectionRefreshPlanInput {
@@ -114,7 +116,7 @@ async function planChangedRecord(input: ProjectionRefreshPlanInput, plan: Projec
   const visible = primary !== null && Object.values(input.index.entries).some(entry => entry.kind === "record"
     && sameOwner(entry.reference.owner, primary.reference.owner)) && !pausedOutOfView(input.root.view, primary);
   const path = projectionRecordPath(input.root, read.result, primary === null ? [] : [primary], own,
-    { kind: "selected", references: visible ? [primary.reference] : [], missingPins: [] });
+    { kind: "selected", references: visible ? [primary.reference] : [], missingPins: [] }, at => input.index.entries[at] !== undefined);
   if (path !== null) plan.paths.set(path, read.result.reference);
   removeRelocatedEntries(input, plan, reference, path);
   return false;
@@ -135,7 +137,8 @@ function routedToOwnerRefresh(input: ProjectionRefreshPlanInput, owners: OwnerId
 /** whether another owner holds a live primary's path, whatever else of its owner is laid, or no one does in the backlog */
 function mayBeLeftOut(input: ProjectionRefreshPlanInput, primary: StoreRecord, own: OwnerIdentity | null): boolean {
   if (primary.placement?.kind === "completed") return false;
-  const path = projectionRecordPath(input.root, primary, [primary], own, { kind: "selected", references: [primary.reference], missingPins: [] });
+  const path = projectionRecordPath(input.root, primary, [primary], own, { kind: "selected", references: [primary.reference], missingPins: [] },
+    at => input.index.entries[at] !== undefined);
   const entry = path === null ? undefined : input.index.entries[path];
   return entry?.kind === "record" ? !sameOwner(entry.reference.owner, primary.reference.owner) : primary.placement?.kind === "backlog";
 }

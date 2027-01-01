@@ -9,7 +9,8 @@ import {
   type ErrandMergeHandlerDependencies,
 } from "../../../src/handlers/errand-merge.js";
 import { blockedBaseMergeResult } from "../../../src/scripts/base/merge.js";
-import { ErrandMergeRequestSchema } from "../../../src/scripts/integration/errand-merge.js";
+import { closeStopDetail, keepErrandLanding } from "../../../src/handlers/errand-merge-close.js";
+import { errandMergeOperationRefusal, ErrandMergeRequestSchema } from "../../../src/scripts/integration/errand-merge.js";
 
 const oid = (character: string): string => character.repeat(40);
 const digest = (character: string): `sha256:${string}` => `sha256:${character.repeat(64)}`;
@@ -105,6 +106,30 @@ describe("Errand merge handler", () => {
     expect(exitCodes).toEqual([64]);
   });
 
+  it("keeps a confirmed landing when only the command's reads fail to end, and no other result", async () => {
+    const ending = { run: async <T>(action: () => Promise<T>): Promise<T> => {
+      await action();
+      throw new Error("The store location moved while the command was running.");
+    } };
+    await expect(keepErrandLanding(ending, async () => merged)).resolves.toBe(merged);
+    await expect(keepErrandLanding(ending, async () => errandMergeOperationRefusal(request, "The host refused.")))
+      .rejects.toThrow("The store location moved");
+    await expect(keepErrandLanding(ending, () => Promise.reject(new Error("The merge failed first."))))
+      .rejects.toThrow("The merge failed first.");
+  });
+
+  it("keeps what a stopped close left behind beside the error that stopped it, and once", () => {
+    const stop = { operation: "errand-close" as const, subject: null, checkoutPath: null, generation: null };
+    const failed = { ...stop, outcome: "error" as const, recommendedPromptText: "Inspect the ref, then retry. The folder is still there.",
+      error: { code: "locus.errand-close.handler" as const, message: "cannot lock ref" } };
+    expect(closeStopDetail(failed, "The folder is still there.")).toBe("cannot lock ref\nThe folder is still there.");
+    expect(closeStopDetail(failed)).toBe("cannot lock ref");
+    expect(closeStopDetail({ ...failed, error: { ...failed.error, message: "x".repeat(4_096) } }, "The folder is still there."))
+      .toMatch(/^x{2048}\nThe folder is still there\.$/u);
+    expect(closeStopDetail({ ...stop, outcome: "refused", reason: "not-found", recommendedPromptText: "No such Errand. The folder is still there." },
+      "The folder is still there.")).toBe("No such Errand. The folder is still there.");
+  });
+
   it("preserves adapter failure detail in the typed command result", async () => {
     const { value, output, exitCodes } = dependencies();
     const failingDependencies = {
@@ -122,6 +147,16 @@ describe("Errand merge handler", () => {
       detail: "The provider adapter returned malformed coordinates.",
     });
     expect(exitCodes).toEqual([1]);
+  });
+
+  it("names each queued entry that the merge's close finished, as the close does", () => {
+    const close = { state: "closed" as const, outcome: "applied" as const, notice: "The folder remains.",
+      finished: [{ inbox: "project" as const, id: "12345678" }, { inbox: "personal" as const, id: "87654321" }] };
+    const reading = formatErrandMergeResult({ ...merged, close }, false);
+    expect(reading).toMatchObject({ stream: "stdout", exitCode: 0 });
+    expect(reading.text.split("\n")).toEqual(expect.arrayContaining(["The folder remains.",
+      "Queued entry project:12345678 finished with this Errand.", "Queued entry personal:87654321 finished with this Errand."]));
+    expect(JSON.parse(formatErrandMergeResult({ ...merged, close }, true).text)).toMatchObject({ close });
   });
 
   it("renders operation-authored detail, next action, and exact remedy argv", () => {

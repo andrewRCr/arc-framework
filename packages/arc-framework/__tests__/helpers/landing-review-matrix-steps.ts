@@ -2,8 +2,9 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readdir, readFile, rm } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { promisify } from "node:util";
+import { criteriaFinding } from "../fixtures/review-report-input.js";
 import { cleanCriteriaValues, type LandingDriver, type Printed } from "./landing-driver.js";
 import type { Continuation } from "./review-continuation-walk.js";
 import { cleanupTempDir } from "../e2e/helpers.js";
@@ -98,13 +99,14 @@ function actionAt(path: string, fields: Record<string, unknown>): Omit<Step, "pa
 /** save the whole repository, its origin and the simulated host so absolute references survive a restore */
 export async function snapshot(cwd: string) {
   const directory = await mkdtemp(join(dirname(cwd), "arc-landing-snapshot-"));
-  const archive = join(directory, "repository.tar");
-  await exec("tar", ["-cf", archive, "-C", cwd, "."]);
+  // GNU tar reads a Windows drive letter in an archive path as a remote host, so the path stays relative
+  const archive = `../${basename(directory)}/repository.tar`;
+  await exec("tar", ["-cf", archive, "."], { cwd });
   return {
     async restore() {
       await cleanupTempDir(cwd);
       await mkdir(cwd);
-      await exec("tar", ["-xf", archive, "-C", cwd]);
+      await exec("tar", ["-xf", archive], { cwd });
     },
     remove: () => rm(directory, { recursive: true, force: true }),
   };
@@ -151,7 +153,7 @@ export function stepValues(values: (result: Printed) => Promise<Record<string, u
   const paths = command.supply?.map(({ path }) => path.join(".")) ?? [];
   if (paths.includes("source.record")) {
     return Promise.resolve({ "source.record": { ...cleanCriteriaValues(), report: "The empty case is missing." },
-      "source.dispositions": [{ findingId: "missing-empty-path", action: "fix", account: "Cover the empty path." }],
+      "source.findings": [criteriaFinding("missing-empty-path", "Cover the empty path.")],
       groups: undefined, localCodeReaderUnavailable: undefined });
   }
   return values({ ...result, continuation: command });

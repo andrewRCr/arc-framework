@@ -101,6 +101,11 @@ describe("worktree Markdown lint", () => {
   });
 
   it("validates configs and passes shared-selector paths explicitly", async () => {
+    const inbox = ".arc/backlog/INBOX.PROJECT.md";
+    const sibling = ".arc/backlog/notes.md";
+    await write(inbox, "# Project inbox\n");
+    await write(sibling, "# Backlog notes\n");
+    await execFileAsync("git", ["add", "--", inbox, sibling], { cwd: root });
     const executeLinter = vi.fn(async () => 0);
     const result = await runWorktreeMarkdownlint({
       root,
@@ -109,10 +114,11 @@ describe("worktree Markdown lint", () => {
       executeLinter,
     });
 
-    expect(result).toEqual({ exitCode: 0, paths: ["README.md", "docs/guide.md"] });
+    expect(result).toEqual({ exitCode: 0, paths: [sibling, "README.md", "docs/guide.md"] });
     expect(executeLinter).toHaveBeenCalledWith(root, [
       "--no-globs",
       "--",
+      sibling,
       "README.md",
       "docs/guide.md",
     ]);

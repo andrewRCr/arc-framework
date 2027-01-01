@@ -6,6 +6,7 @@ import { describeCheckpointReconciliation } from "./checkpoint-reconciliation-de
 import { SlugSchema } from "../../lib/kernel/schema/slug.js";
 import { CanonicalDigestSchema } from "../../lib/kernel/schema/vocabulary.js";
 import { LocusTokenSchema } from "../../lib/locus/schema/index.js";
+import { FinishedQueueEntriesSchema } from "../../lib/errand/terminal-result.js";
 import { CommitShaSchema } from "../../lib/store/links.js";
 import {
   RequiredCheckSchema,
@@ -80,7 +81,10 @@ const resultCommon = {
   approvalAskedAgain: ErrandApprovalAskedAgainSchema.optional(),
   hostRuns: z.array(HostRunTreeSchema).optional(),
 };
-const DetailSchema = z.string().trim().min(1).max(4_096);
+const DETAIL_LIMIT = 4_096;
+const DetailSchema = z.string().trim().min(1).max(DETAIL_LIMIT);
+/** fit text the close returned to a result's detail, so that its length never costs the landing it is reported with */
+const fitDetail = (text: string): string => text.trim().slice(0, DETAIL_LIMIT) || "The close gave no reason.";
 const coordinates = z.strictObject({
   observedTarget: IntegrationMergeTargetSchema.nullable(),
   observedBaseOid: z.string().regex(/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u).nullable(),
@@ -98,7 +102,8 @@ const nonSuccess = {
 
 /** the merged generation's close, run by the merge for exactly the generation it landed */
 const ErrandCloseStateSchema = z.discriminatedUnion("state", [
-  z.strictObject({ state: z.literal("closed"), outcome: z.enum(["applied", "idempotent"]), notice: DetailSchema.optional() }),
+  z.strictObject({ state: z.literal("closed"), outcome: z.enum(["applied", "idempotent"]), notice: DetailSchema.optional(),
+    finished: FinishedQueueEntriesSchema.optional() }),
   z.strictObject({ state: z.literal("not-run"), detail: DetailSchema, remedy: SpineRemedySchema }),
   z.strictObject({ state: z.literal("blocked"), detail: DetailSchema, remedy: SpineRemedySchema }),
 ]);
@@ -245,7 +250,7 @@ export interface ErrandMergeDependencies {
    * the caller closes apart
    */
   closeGeneration?(identity: ErrandMergeRequest["identity"], landed: ConfirmedErrandLanding): Promise<
-    { outcome: "applied" | "idempotent"; notice?: string } | { outcome: "refused" | "error" | "confirmation-required"; detail: string }>;
+    { outcome: "applied" | "idempotent"; notice?: string; finished?: z.infer<typeof FinishedQueueEntriesSchema> } | { outcome: "refused" | "error" | "confirmation-required"; detail: string }>;
   /** whether the approved generation has no live Errand left to close */
   readGenerationClosed?(identity: ErrandMergeRequest["identity"]): Promise<boolean>;
   mergePinned(
@@ -298,12 +303,17 @@ async function closeMergedGeneration(request: ErrandMergeRequest, providerMergeI
   if (dependencies.closeGeneration === undefined) return undefined;
   const retry = (invariant: string, correction: string) => spineRemedy(invariant, correction,
     ["arc", "errand", "merge", request.identity.slug, "-", "--json"], request);
+  // the close reads the landing from the host itself, so these stops don't need the merge run again. naming the landed
+  // generation lets it finish from another checkout once the Errand's own is gone, and never close a later Errand of this name
+  const closeApart = (invariant: string, correction: string) => spineRemedy(invariant,
+    `The pull request has merged. ${correction}, then close the Errand from its own checkout, or from the primary one if it is gone`,
+    ["arc", "errand", "close", request.identity.slug, "--confirm-foreign-generation", request.identity.generation, "--json"]);
   const landing = CommitShaSchema.safeParse(providerMergeId);
   if (!landing.success) {
     if (await dependencies.readGenerationClosed?.(request.identity).catch(() => false)) return { state: "closed", outcome: "idempotent" };
     return { state: "not-run", detail: confirmationDetail ?? "The host did not report the Errand's landing commit.",
-      remedy: retry("The Errand closes only after the host confirms its landing commit.",
-        "Resolve the reported confirmation condition, then re-run the same merge to confirm the landing and close the Errand") };
+      remedy: closeApart("The Errand closes only after the host confirms its landing commit.",
+        "Resolve the reported confirmation condition") };
   }
   // a finalized Errand reads no current identity, and its close then answers idempotently
   const current = await dependencies.readCurrentIdentity().catch(() => null);
@@ -314,9 +324,9 @@ async function closeMergedGeneration(request: ErrandMergeRequest, providerMergeI
   const closed = await dependencies.closeGeneration(request.identity,
     { target: request.approvedTarget, mergeCommitSha: landing.data })
     .catch((error: unknown) => ({ outcome: "error" as const, detail: failureDetail(error) }));
-  if (!("detail" in closed)) return { state: "closed", ...closed };
-  return { state: "blocked", detail: closed.detail, remedy: retry("The merged Errand closes after its landing.",
-    "Resolve the reported condition, then re-run the merge, which closes the merged generation without merging again") };
+  if (!("detail" in closed)) return { state: "closed", ...closed, ...(closed.notice === undefined ? {} : { notice: fitDetail(closed.notice) }) };
+  return { state: "blocked", detail: fitDetail(closed.detail), remedy: closeApart("The merged Errand closes after its landing.",
+    "Resolve the reported condition") };
 }
 
 async function mergedResult(
@@ -332,7 +342,7 @@ async function mergedResult(
     mode: "errand-merge",
     state: "merged",
     ...(pending === undefined ? { nextAction: "complete" } : { nextAction: "retry",
-      detail: `Errand close: ${pending.detail}`.slice(0, 4_096), continuation: pending.remedy }),
+      detail: `Errand close: ${pending.detail}`.slice(0, DETAIL_LIMIT), continuation: pending.remedy }),
     identity: request.identity,
     approvedTarget: request.approvedTarget,
     lane: request.lane,
@@ -857,6 +867,8 @@ async function runErrandMerge(request: ErrandMergeRequest, dependencies: ErrandM
     }
   }
   if (merged.state === "merge-outcome-unknown") {
+    // the close this prints reads the landing, base included, from the host before it removes anything
+    if (merged.hostMerged) return mergedResult(request, null, dependencies, { acceptedRisk, confirmationDetail: merged.confirmationDetail });
     return ErrandMergeResultSchema.parse({
       schemaVersion: 1,
       mode: "errand-merge",
