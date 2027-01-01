@@ -260,10 +260,10 @@ _Mode:_ `slice` through Phase 4 — closes on one open Errand run under a grant 
         - _Retired in:_ Phase 4
 
     - `[ ]` **2.5.d Compose the stop report and the span's range**
-        - `readAutonomySpan` (`lib/autonomy/span.ts`) gives the span as data, and `stop-report.ts` turns it, the log and the
-          caller's own facts into text: `composeStopReport` for a whole stop, and `composeAboveAsk` for what goes above an
-          ask composed elsewhere. The owed decisions lead and the one question comes last, as in the merge ask and
-          review's findings report.
+        - `readAutonomySpan` (`lib/autonomy/span.ts`) gives the span as data, and `stop-report.ts` turns it, the log and
+          the caller's own facts into text: `composeStopReport` for a whole stop, and `composeAboveAsk` for what goes
+          above an ask composed elsewhere. The owed decisions lead and the one question comes last, as in the merge ask
+          and review's findings report.
         - Where a merge brought other commits in, the report lists the branch's own and prints a `git log` command that
           shows each alone. A start that can't be found is said in the report, so the ask still goes out.
         - A log entry does not say which stop showed it. The report leaves out what came before the last answered stop
@@ -400,6 +400,8 @@ rests on a session's word.
       none (`ConflictRecordSchema`). A review request they print carries the generation then in force (Task 3.2).
     - The push that result asks for (`planConflictPush`) follows Task 2.1's rule too.
     - Its commit is outside the commit setting, and its act entry names the overlap it met.
+    - The stop before the commit of a merge made by hand says that the uncommitted work it lists holds the base's
+      changes as well, since the report can't tell the two apart.
     - Build `test-first` (one behavior at a time):
         - a clean base merge under a grant, with commits held too, and one that leaves a read owed
         - a base merge with an approved fix still unread, and one that the command opening the change request asks for
