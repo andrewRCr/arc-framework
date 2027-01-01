@@ -216,7 +216,7 @@ _Mode:_ `layer` — closes on one function that reads every condition at an exac
 _Exit criterion:_ The function gives `passed`, `failed` or `unread` for each condition with its reason, the recorded
 merges give the replay's verdicts, and the reviewed Errands give the same verdicts as an independent reading.
 
-### `[ ]` **3.1 Read a change's paths and size over one exact range — D8**
+### `[x]` **3.1 Read a change's paths and size over one exact range — D8**
 
 - _Goal:_ The paths and the lines a merge is judged by are those of the change that would land, with nothing a person's
   Git settings can hide.
