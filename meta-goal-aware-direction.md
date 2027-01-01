@@ -73,8 +73,9 @@ shows where each piece of work stands, and each person can keep an order of thei
 
 ### Changed
 
-- When a design unit ships, ARC removes each entry that names it once every design unit on that entry has shipped. A
-  rename or a split updates the names.
+- When a design unit ships, ARC removes each entry that names it once every design unit on that entry has shipped. An
+  entry whose other text names a design unit that has not shipped stays, and ARC says why. A rename or a split updates
+  the names.
 - Housekeeping has a third step. It repairs names and clears shipped work in the order without asking, then asks once
   about the rest.
 - Choosing the next work starts from the project's order, where one is written.
@@ -98,7 +99,7 @@ renamed or is split. Two changed copies merge without losing an item that neithe
 chose is marked. Housekeeping keeps the documents in shape. This repository's own order moved into the project document,
 and ADR-059 records why an order is kept by position.
 
-**Deviations.** Five amendments, none of which cut a capability:
+**Deviations.** Seven amendments, none of which cut a capability:
 
 - A1 changed which entries hold still when a merge works out what moved, since the first rules could lose one of two
   moves.
@@ -107,6 +108,10 @@ and ADR-059 records why an order is kept by position.
 - A3 gave the last list's own text a merge rule.
 - A4 says what an older build does with an entry it does not know, which depends on a check that later builds have.
 - A5 says that only the clone that moves the project's state to another address asks before the copy.
+- A6 lets ARC's own change land only while the records it was decided from still stand, since another session could change
+  a unit between ARC's decision and its write.
+- A7 keeps an entry that ARC would remove while its other text names an open design unit, since a second `Work` line
+  written in a form that ARC does not read was passed over.
 
 **What it does not do.** ARC ranks nothing and suggests no work. That belongs to `next-work-recommender`, which will
 read this document. Work that waits on something nobody recorded still reads as ready, until `work-item-relations`
