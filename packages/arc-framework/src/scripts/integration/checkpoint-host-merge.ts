@@ -33,6 +33,12 @@ export interface CheckpointHostMergePort {
   readMergeLock(): Promise<"draft" | "none">;
 }
 
+/** one reading of the head's checks: whole, for the host's verdict to be weighed with, and as a checkpoint shows it */
+export interface CheckpointChecks {
+  checkReading: RequiredChecksObservationResult;
+  summary: Pick<CheckpointReadyComposition["statusSummary"], "requiredChecks" | "requiredChecksDetail" | "checkEvidence" | "hostRuns">;
+}
+
 /** the host's answer, with the lock it was read under */
 export interface CheckpointHostAnswer {
   outcome: HostMergeOutcome;
@@ -54,15 +60,34 @@ export async function askHost(input: Omit<HostMergeInput, "mergeLock">, port: Ch
   return { outcome, mergeLock };
 }
 
-/** ask the host about the merge a composition would offer, with the check reading that composition took */
-export async function readCheckpointHostMerge({ composition, checks, method, headContainsBase }: {
+/** show a later reading of the checks, and nothing that only the earlier one found */
+function withChecks({ statusSummary, ...composition }: CheckpointReadyComposition, checks: CheckpointChecks["summary"]): CheckpointReadyComposition {
+  const { lifecycle, changeRequest, hostReview } = statusSummary;
+  return { ...composition, statusSummary: { lifecycle, changeRequest, ...(hostReview === undefined ? {} : { hostReview }), ...checks } };
+}
+
+/**
+ * ask the host about the merge a composition would offer
+ *
+ * the composition's own check reading can be minutes old by now, so the checks are read again where they count, and the
+ * returned composition shows that reading.
+ */
+export async function readCheckpointHostMerge({ composition, readChecks, method, headContainsBase }: {
   composition: CheckpointReadyComposition;
-  checks: RequiredChecksObservationResult;
+  readChecks: () => Promise<CheckpointChecks>;
   method: MergeMethod;
   headContainsBase: boolean;
-}, port: CheckpointHostMergePort): Promise<CheckpointHostAnswer> {
+}, port: CheckpointHostMergePort): Promise<CheckpointHostAnswer & { composition: CheckpointReadyComposition }> {
   const { approvedHead: headSha, statusSummary: { changeRequest: { repository, pullRequest, baseRef } } } = composition;
-  return askHost({ target: { repository, pullRequest, headSha, baseRef }, method, headContainsBase, lockLifted: false, checks }, port);
+  const taken: CheckpointChecks[] = [];
+  const answer = await askHost({ target: { repository, pullRequest, headSha, baseRef }, method, headContainsBase, lockLifted: false,
+    checks: async () => {
+      const read = await readChecks();
+      taken.push(read);
+      return read.checkReading;
+    } }, port);
+  const latest = taken.at(-1);
+  return { ...answer, composition: latest === undefined ? composition : withChecks(composition, latest.summary) };
 }
 
 /** the observation of a head the host calls behind its base, as a plan makes it where the branch must contain its base */
@@ -75,22 +100,20 @@ export function observeBehindHead(observed: CheckpointMovementObservation, detai
 export const BEHIND_HEAD_PLAN = { state: "reconcile", nextAction: "reconcile-base", rule: "base-currentness-required" } as const;
 
 /** the stop for the pull request's own runs, which decide where the branch names no check */
-function ownRunsStop({ statusSummary }: CheckpointReadyComposition, workUnit: string): CheckpointHostStop {
+function ownRunsStop({ detail }: HeldOutcome, workUnit: string): CheckpointHostStop {
   return {
     reason: "composition-unavailable",
-    detail: statusSummary.requiredChecksDetail
-      ?? `Checks on this head are ${statusSummary.requiredChecks}. Retry after the pull request's checks pass.`,
-    remedy: spineRemedy("The pull request's required checks must pass on this head.",
-      "Resolve the reported check condition, then retry the checkpoint", checkpointResumeArgv(workUnit)),
+    detail,
+    remedy: spineRemedy(detail, "Run the checkpoint again", checkpointResumeArgv(workUnit)),
   };
 }
 
 /** compose the stop for a merge the host does not allow now, whose remedy names each finding and what clears it */
 export function describeCheckpointHostStop(
-  { outcome, mergeLock }: { outcome: HeldOutcome; mergeLock: "draft" | "none" }, composition: CheckpointReadyComposition, workUnit: string,
+  { outcome, mergeLock }: { outcome: HeldOutcome; mergeLock: "draft" | "none" }, workUnit: string,
 ): CheckpointHostStop {
   const reason = outcome.reason ?? "host-pending";
-  if (reason === "checks-pending" || reason === "checks-failed" || reason === "checks-unavailable") return ownRunsStop(composition, workUnit);
+  if (reason === "checks-pending" || reason === "checks-failed" || reason === "checks-unavailable") return ownRunsStop(outcome, workUnit);
   const { verdict, findings, unread, otherRules, detail } = outcome;
   return {
     reason, detail, payload: { verdict, findings, unread, otherRules, detail },

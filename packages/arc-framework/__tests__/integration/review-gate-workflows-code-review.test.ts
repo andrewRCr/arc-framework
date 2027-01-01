@@ -486,7 +486,8 @@ describe("shared code-review workflow contracts", () => {
     expect(compactLanding).not.toContain("Read `arc review status --target <targetRef> --json` once");
     expect(compactLanding).not.toContain("`hostReview`");
     expect(compactLanding).toContain("Inspect the pull request's unresolved conversations before the ask");
-    expect(compactLanding).toContain("before dismissing a review that requested changes or settling a thread outside ARC's own review");
+    expect(compactLanding).toContain("before dismissing a review that requested changes, requesting another from its author, "
+      + "or settling a thread outside ARC's own review");
     expect(compactLanding).toContain("arc review hosted dismiss - --json");
     expect(compactLanding).toContain("the act's verdict and any note");
     expect(landing).toMatch(softWrappedProse("the risk the Owner accepted, which is never a clean result"));

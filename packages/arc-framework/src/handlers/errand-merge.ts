@@ -207,7 +207,8 @@ const errandMergeFacts: ReadingFacts = (result) => {
   const close = result.close;
   const notice = typeof close === "object" && close !== null && "notice" in close ? close.notice : undefined;
   const finished = FinishedQueueEntriesSchema.safeParse(typeof close === "object" && close !== null && "finished" in close ? close.finished : []);
-  return [...(risk.success ? [describeAcceptedReviewRisk(risk.data)] : []), ...(typeof notice === "string" ? [notice] : []),
+  return [...(risk.success ? [describeAcceptedReviewRisk(risk.data)] : []),
+    ...(typeof result.note === "string" ? [`Note: ${result.note}`] : []), ...(typeof notice === "string" ? [notice] : []),
     ...describeFinishedEntries(finished.data ?? [])];
 };
 

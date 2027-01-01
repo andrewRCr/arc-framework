@@ -72,7 +72,8 @@ change outside a design unit.
 
 - The Errand's merge ask comes later when CI is still running. ARC cannot predict when an optional run will appear.
 - A project that relies on bypassing a required review must merge on GitHub or drop the rule. ARC can close an Errand
-  merged there. If someone merges a design unit there without an ARC checkpoint, closing stops and keeps the checkout.
+  merged there. A design unit merged there without an ARC checkpoint has no recorded landing link, so its integration
+  confirms the merge on GitHub before it archives the unit.
 - A person adds a pull request to a merge queue on the host. Stacked deliveries keep their existing merge path, which
   can still land past an unmet rule on an account with bypass rights. ARC has a host adapter for GitHub only.
 

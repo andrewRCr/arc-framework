@@ -593,17 +593,23 @@ describe("trusted review-gate workflows", () => {
     const terminal = sectionBetween(packaged, "5. **Settle the final head.**", "7. **Leave");
     expect(terminal.match(/arc errand merge <slug> - --json/gu)).toHaveLength(1);
     expect(terminal).toMatch(softWrappedPattern(/"errandAct": "merge"[\s\S]*integration-interlock[\s\S]*arc errand merge/iu));
-    expect(terminal).toMatch(softWrappedPattern(/merge-method resolve --base[\s\S]*blocked \/ stop[\s\S]*merge queue[\s\S]*"errandAct": "merge"/u));
+    expect(terminal).toMatch(softWrappedPattern(/merge-method resolve --base[\s\S]*blocked \/ stop[\s\S]*merge\s+queue[\s\S]*"errandAct": "merge"/u));
+    expect(terminal).toMatch(softWrappedProse("show the approver the printed instructions and stop"));
+    expect(terminal).toMatch(softWrappedProse("Only a person adds a pull request to a merge queue or marks it ready on GitHub"));
+    expect(terminal).toMatch(softWrappedProse("After any wait, retry or cleared stop, resolve the merge method again first"));
     expect(terminal).toMatch(softWrappedProse("Run the printed command without a merge approval"));
     expect(terminal).toMatch(softWrappedProse("run the printed `--for-merge` wait, then send the merge act again"));
     expect(terminal).toMatch(softWrappedProse("Run it only on the approver's direction"));
     expect(terminal).toMatch(softWrappedProse("Approval covers the exact request and its bounded wait"));
     expect(terminal).toMatch(softWrappedProse("On `settled / complete`, pass the approved request unchanged"));
     expect(terminal).toMatch(softWrappedProse("Otherwise keep the approved request"));
+    expect(terminal).toMatch(softWrappedProse("Step 5's merge act can offer to lift the draft lock"));
     expect(terminal).toMatch(softWrappedProse("A merge `retry` keeps the approval"));
     expect(terminal).toMatch(softWrappedProse("after it, even if the lock command refuses"));
     expect(terminal).toMatch(/reconcile-base[\s\S]*reconcile-regenerable[\s\S]*supplied\s+remedy/iu);
-    expect(terminal).toMatch(softWrappedPattern(/invalidated\s+\/\s+request-approval[\s\S]*fresh\s+request\s+and\s+approval/iu));
+    expect(terminal).toMatch(softWrappedPattern(
+      /invalidated\s+\/\s+request-approval[\s\S]*is\s+undone[\s\S]*same\s+request\s+again[\s\S]*fresh\s+request\s+and\s+approval/iu,
+    ));
     expect(terminal).toMatch(softWrappedPattern(/arc merge lock release -[\s\S]*separate\s+operation\s+authorizes\s+no\s+merge/iu));
     expect(terminal).not.toContain("gh pr merge");
     expect(terminal.match(/arc review checks await/gu)).toHaveLength(1);
@@ -916,6 +922,8 @@ describe("trusted review-gate workflows", () => {
     expect(gate).toMatch(softWrappedProse(
       "`invalidated / checkpoint` ends the approval. Follow the remedy back to the checkpoint and ask again",
     ));
+    expect(gate).toMatch(softWrappedProse("is undone, such as a meta edit or a new target branch, run the merge again with the same handle"));
+    expect(gate).toMatch(softWrappedProse("Only a person marks a pull request ready on GitHub"));
     expect(gate).not.toMatch(softWrappedProse("Any candidate mutation or review action invalidates the checkpoint"));
     expect(gate).not.toMatch(softWrappedProse("authorizes merge only if"));
     expect(gate).not.toMatch(softWrappedProse("If its `headSha` differs"));

@@ -37,7 +37,7 @@ import { readCheckpointVerificationTask, requireClosedVerificationTask, Verifica
 import { ReviewClosureSchema, standingAcceptedRisk, type ReviewClosure } from "../review-gate/review-closure-schema.js";
 import { LandingReadsSchema, type LandingReads } from "../review-gate/runtime/landing-reads.js";
 import { describeAcceptedReviewRisk } from "../../lib/store/kinds/review/decision/accepted-stop-schema.js";
-import { HEAD_CHECKS_UNREPORTED_NOTE, RequiredCheckSchema, type RequiredChecksObservationResult } from "../review-gate/checks-await.js";
+import { HEAD_CHECKS_UNREPORTED_NOTE, RequiredCheckSchema } from "../review-gate/checks-await.js";
 import { RequiredCheckStatusSchema } from "../review-gate/status.js";
 import {
   ChangeRequestMergeObservationSchema,
@@ -79,7 +79,7 @@ import { CheckpointReviewFactsSchema, stateReviewFacts, type CheckpointReviewObs
 import { owedHostedReadRemedy, type OwedHostedReadFacts } from "./checkpoint-hosted-remedy.js";
 import {
   BEHIND_HEAD_PLAN, CHECKPOINT_HOST_REASONS, CheckpointHostEvidenceSchema, describeCheckpointHostStop, describeHostCheckLine,
-  observeBehindHead, readCheckpointHostMerge, type CheckpointHostAnswer, type CheckpointHostMergePort,
+  observeBehindHead, readCheckpointHostMerge, type CheckpointChecks, type CheckpointHostAnswer, type CheckpointHostMergePort,
 } from "./checkpoint-host-merge.js";
 import { criteriaRecordRemedy } from "../review-gate/core/criteria-record-remedy.js";
 import { ReviewContinuationSchema } from "../review-gate/core/review-continuation.js";
@@ -992,8 +992,8 @@ export interface SingletonCheckpointPort {
   } | null>;
 }
 
-/** a ready composition with the check reading it took, whole, for the host's verdict to be weighed with */
-type ObservedReadyComposition = CheckpointReadyComposition & { checkReading: RequiredChecksObservationResult };
+/** a ready composition with the read behind its checks, which the host's verdict is weighed with once more at the end */
+type ObservedReadyComposition = CheckpointReadyComposition & { readChecks: () => Promise<CheckpointChecks> };
 
 /** a singleton's ready composition, with the hosted command its reserved review runs next while it is still owed */
 export type SingletonReadyComposition = ObservedReadyComposition & { hostedRemedy?: SpineRemedy };
@@ -1641,7 +1641,7 @@ export async function checkpointIntegration(
     if (blocker !== undefined) return IntegrationCheckpointResultSchema.parse({ ...base, state: "blocked", nextAction: "stop",
       reason: "review-closure-open", detail: blocker.remedy, coordinates,
       remedy: checkpointRemedy("review-closure-open", request.workUnit), payload: { closure } });
-    const { checkReading, ...ready } = await dependencies.composeReady({
+    const { readChecks, ...ready } = await dependencies.composeReady({
       workUnit: request.workUnit,
       baseRevision: drift.baseOid,
       lifecycle,
@@ -1649,7 +1649,7 @@ export async function checkpointIntegration(
       delivery,
     });
     return await finishReadyCheckpoint({ base, coordinates, observation, composition: CheckpointReadyCompositionSchema.parse(ready),
-      checkReading, closure, lifecycle, dependencies, candidate, delivery: delivery.status === "ready",
+      readChecks, closure, lifecycle, dependencies, candidate, delivery: delivery.status === "ready",
       drift: { ...drift, baseOid: drift.baseOid } });
   } catch (error) {
     return checkpointCompositionFailure(base, coordinates, error);
@@ -1727,9 +1727,9 @@ async function checkpointSingleton(input: ObservedCheckpoint & {
         ? criteriaRecordRemedy(base.workUnit, blocker)
         : spineRemedy("Review closure remains open.", blocker.remedy, checkpointResumeArgv(base.workUnit))), payload: { closure } });
     if (boundary === null) return withReview(singletonCheckpointPublicationRequired(base, coordinates));
-    const { hostedRemedy, checkReading, ...ready } = await boundary.composeReady(lifecycle, drift.baseOid);
+    const { hostedRemedy, readChecks, ...ready } = await boundary.composeReady(lifecycle, drift.baseOid);
     const composition = CheckpointReadyCompositionSchema.parse(ready);
-    return await finishReadyCheckpoint({ base, coordinates, observation, composition, checkReading, closure, lifecycle, dependencies,
+    return await finishReadyCheckpoint({ base, coordinates, observation, composition, readChecks, closure, lifecycle, dependencies,
       delivery: false, drift, ...(hostedRemedy === undefined ? {} : { hostedRemedy }) });
   } catch (error) {
     return withReview(checkpointCompositionFailure(base, coordinates, error, true));
@@ -1787,7 +1787,7 @@ interface ReadyCheckpointInput extends ObservedCheckpoint {
   lifecycle: IntegrationLifecycleSummary;
   candidate?: Extract<CandidateCurrentnessProjection, { status: "current" }>;
   composition: CheckpointReadyComposition;
-  checkReading: RequiredChecksObservationResult;
+  readChecks: ObservedReadyComposition["readChecks"];
   closure: ReviewClosure | undefined;
   dependencies: IntegrationCheckpointDependencies;
   delivery: boolean;
@@ -1868,25 +1868,26 @@ async function evaluateReadyCheckpoint(input: ReadyCheckpointInput): Promise<Int
     composition,
   }));
   // the host is asked last, so a check still running never hides a stop ARC could already name
-  const host = delivery ? undefined : await readCheckpointHostMerge({ composition, checks: input.checkReading, method: mergeMethod.method,
+  const host = delivery ? undefined : await readCheckpointHostMerge({ composition, readChecks: input.readChecks, method: mergeMethod.method,
     headContainsBase: drift.behind === 0 }, dependencies.hostMerge);
   const stopped = host === undefined ? undefined : checkpointHostResult(input, host);
   if (stopped !== undefined) return stopped;
+  const offered = host?.composition ?? composition;
   const handleResult = await dependencies.createHandle({
     workUnit: request.workUnit,
-    ...composition,
+    ...offered,
     settlementPlan,
     mergeMethod,
     ...(candidate === undefined && verificationTask !== undefined ? { verificationVersion: verificationTask.version } : {}),
   });
   if (handleResult.status === "recompose-required") return recomposeCheckpoint(input, handleResult);
-  return renderReadyCheckpoint(input, { handle: handleResult.handle, mergeMethod, mergeGate, verificationTask, settlementPlan, hostedReview,
-    landingReads, checkLine: readyCheckLine(composition, host) });
+  return renderReadyCheckpoint({ ...input, composition: offered }, { handle: handleResult.handle, mergeMethod, mergeGate, verificationTask,
+    settlementPlan, hostedReview, landingReads, checkLine: readyCheckLine(offered, host) });
 }
 
 /** the result the host's answer calls for, or nothing where it allows the merge */
 function checkpointHostResult(input: ReadyCheckpointInput, { outcome, mergeLock }: CheckpointHostAnswer): IntegrationCheckpointResult | undefined {
-  const { base, coordinates, composition } = input;
+  const { base, coordinates } = input;
   switch (outcome.outcome) {
     case "proceed": return undefined;
     // the composition no longer describes the pull request, so this fails as any other stale composition does
@@ -1895,7 +1896,7 @@ function checkpointHostResult(input: ReadyCheckpointInput, { outcome, mergeLock 
     case "wait":
     case "stop":
     case "retry": {
-      const stop = describeCheckpointHostStop({ outcome, mergeLock }, composition, base.workUnit);
+      const stop = describeCheckpointHostStop({ outcome, mergeLock }, base.workUnit);
       return stop.reason === "composition-unavailable"
         ? checkpointOperationRefusal(base.workUnit, stop.detail, coordinates, stop.remedy)
         : IntegrationCheckpointResultSchema.parse({ ...base, ...stop, state: "blocked", nextAction: "stop", coordinates,

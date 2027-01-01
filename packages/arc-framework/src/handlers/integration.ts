@@ -59,6 +59,7 @@ const mergeFacts: ReadingFacts = (result) => {
   const retry = SpineRemedySchema.safeParse(payload.retry);
   const risk = AcceptedReviewRiskSchema.safeParse(payload.acceptedRisk);
   return [...(risk.success ? [describeAcceptedReviewRisk(risk.data)] : []),
+    ...(typeof payload.note === "string" ? [`Note: ${payload.note}`] : []),
     ...(retry.success ? [`Retry: ${commandLine(retry.data)}`] : [])];
 };
 

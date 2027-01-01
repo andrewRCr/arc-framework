@@ -1,14 +1,17 @@
 /** Failure attribution when review status cannot complete its observation. */
 
 import { parseArgs } from "node:util";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { handleReviewStatus, ReviewStatusCliInputSchema } from "../../../../src/handlers/review.js";
+import { runWithResultOutput } from "../../../../src/lib/result-output-scope.js";
 import {
   resolveReviewStatus,
   ReviewStatusCommandResultSchema,
   type ReviewStatusObservation,
   type ReviewStatusPort,
 } from "../../../../src/scripts/review-gate/status.js";
+
+afterEach(() => { vi.restoreAllMocks(); });
 
 const target = { repository: "owner/repo", headRef: "feat/example", headSha: "a".repeat(40) };
 
@@ -95,4 +98,24 @@ it("retries unreadable branch rules with the original status choices", async () 
   expect(blocked.remedy.text).toContain("--additional-pass");
   requiredStatusCheck = "named";
   expect(await run(blocked.remedy.argv)).toMatchObject({ state: "settled", target, requiredChecks: "pending" });
+});
+
+it.each([
+  { requiredChecks: "failed", says: "Checks on this head: failed.\n" },
+  { requiredChecks: "pending", says: "Checks on this head: pending.\n" },
+  { requiredChecks: "unreported", requiredChecksDetail: "No run has reported.", says: "Checks on this head: unreported. No run has reported.\n" },
+  { requiredChecks: "green", says: undefined },
+  { requiredChecks: "not-required", says: undefined },
+] as const)("says in text that checks are $requiredChecks beside a finished review, unless they are met", async ({ says, ...checks }) => {
+  const printed = vi.spyOn(process.stdout, "write").mockReturnValue(true);
+  await runWithResultOutput("reading", () => handleReviewStatus({ target: JSON.stringify(target) }, undefined, {
+    resolveRoot: () => process.cwd(),
+    resolve: (_, request) => resolveReviewStatus(request, port({ ...checks, requiredStatusCheck: "named", hostReview: { state: "clear" },
+      routedObligation: { state: "settled", detail: "The exact Errand standard-review lane is settled by verified convergence." },
+      currentBaseOid: "b".repeat(40), baseContained: true })),
+  }));
+  const text = printed.mock.calls.map(([chunk]) => String(chunk)).join("");
+  expect(text).toMatch(/^settled/u);
+  if (says === undefined) expect(text).not.toContain("Checks on this head");
+  else expect(text).toContain(says);
 });

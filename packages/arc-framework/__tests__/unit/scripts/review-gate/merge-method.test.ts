@@ -24,7 +24,7 @@ describe("merge-method resolution", () => {
       state: "blocked",
       nextAction: "stop",
       reason: "merge-queue",
-      detail: expect.stringMatching(/queue on GitHub.*ready first if it is a draft.*closes an Errand.*design unit.*keeps the checkout/u),
+      detail: expect.stringMatching(/queue on GitHub.*ready first if it is a draft.*closes an Errand.*design unit, resume its integration/u),
       remedy: { argv: ["arc", "review", "merge-method", "resolve", "--base", "main"] },
     });
   });

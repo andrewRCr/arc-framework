@@ -31,6 +31,23 @@ export function explaining(overrides: Partial<HostHoldPorts> = {}, checks: Requi
 }
 export const missingReview = explaining({ review: { read: async () => ({ state: "approval-required" }) } });
 
+export const crowdedHold = explaining({
+  review: { read: async () => ({ state: "approval-required" }) },
+  ...branchRules({ threadsMustBeResolved: true }),
+  threads: { readOpen: async () => [{ url: null }] },
+}, Array.from({ length: 80 }, (_, index) => ({
+  name: `Build and test all changed packages on runner ${index + 1}`, state: "pending",
+})));
+
+export const latePolicyStops: { name: string; arranged: Pick<Arranged, "checks" | "ports" | "verdict">; says: string }[] = [
+  { name: "a method forbidden when the checks are weighed",
+    arranged: { checks: () => checkReading("pending"), ports: branchRules({ mergeMethods: { ...rules.mergeMethods, merge: false } }) },
+    says: "no longer allows this merge method" },
+  { name: "a queue found while explaining a hold that clears",
+    arranged: { verdict: ({ verdicts }) => verdicts === 1 ? held : allowed, ports: explaining(branchRules({ mergeQueue: true })) },
+    says: "merges through a queue" },
+];
+
 export const nothingFound = { findings: [], unread: [], otherRules: [] };
 
 /** an answer that holds the merge, with what the result says about it */
@@ -56,7 +73,7 @@ export const stops: Stop[] = [
   { name: "a missing review beside an unfinished check", arranged: { reading: held,
     ports: explaining({ review: { read: async () => ({ state: "approval-required" }) } }, [running]) },
     expected: { nextAction: "retry", reason: "host-rules-unmet" },
-    evidence: { verdict: "held", ...nothingFound, findings: [{ kind: "check-unfinished", check: running }, { kind: "review-required" }] },
+    evidence: { verdict: "held", ...nothingFound, findings: [{ kind: "review-required" }, { kind: "check-unfinished", check: running }] },
     says: ["Check CI is unfinished.", "A review is required."] },
   { name: "a rule ARC does not read", arranged: { reading: held, ports: explaining(branchRules({ otherRules: ["required signatures"] })) },
     expected: { nextAction: "retry", reason: "host-rules-unmet" },

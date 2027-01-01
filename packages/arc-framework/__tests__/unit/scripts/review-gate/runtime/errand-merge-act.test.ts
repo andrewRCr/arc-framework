@@ -1,8 +1,11 @@
 /** what an Errand's merge act answers for each plan, review and host reading, through fakes of the ports it reads */
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { describeErrandMergePlan } from "../../../../../src/handlers/errand-merge-act.js";
 import { SlugSchema } from "../../../../../src/lib/kernel/schema/slug.js";
-import { ErrandBaseReconcileInputSchema } from "../../../../../src/scripts/integration/errand-base-reconcile.js";
+import { ErrandBaseReconcileInputSchema, runErrandBaseReconcile } from "../../../../../src/scripts/integration/errand-base-reconcile.js";
 import { composeErrandFinalPlan } from "../../../../../src/scripts/integration/errand-merge-composition.js";
 import {
   errandBaseReconcileCommand, mergeErrand, type ErrandMergeDependencies, type ErrandMergeFinalPlan,
@@ -17,6 +20,9 @@ import {
   answerErrandMergeAct, type ErrandMergeAct, type ErrandMergeActAnswer, type ErrandMergeActReads, type ErrandMergeDraft,
 } from "../../../../../src/scripts/review-gate/runtime/errand-merge-act.js";
 import { assertSchemaAccepts } from "../../../../helpers/schema-assertion.js";
+
+import { createReviewHarness } from "../../../../helpers/store/review-harness.js";
+import { scriptGitExec } from "../../../../helpers/git-exec-fake.js";
 
 const headSha = "c".repeat(40);
 const baseOid = "b".repeat(40);
@@ -186,9 +192,49 @@ describe("a plan the merge command would not send the merge on", () => {
     expect(result.continuation.supply).toEqual([{ path: ["request", "mergeMethod"], detail: expect.stringContaining("--base main") }]);
     const input = suppliedMethod(result);
     // the merge command names its own after an approval, and the act before one
-    expect(input).toEqual({ ...stdin as object, beforeApproval: true });
+    expect(input).toEqual({ ...stdin as object, beforeApproval: true,
+      ...(nextAction === "reconcile-base" && { mergeAct: request }) });
     assertSchemaAccepts(ErrandBaseReconcileInputSchema, input);
     expect(merged).toMatchObject({ nextAction, reason });
+  });
+
+  it("rechecks open review before retrying a clean base merge and merges once it settles", async () => {
+    const cwd = await mkdtemp(join(tmpdir(), "arc-errand-reconcile-"));
+    onTestFinished(() => rm(cwd, { recursive: true, force: true }));
+    await mkdir(join(cwd, ".arc", "system"), { recursive: true });
+    await writeFile(join(cwd, ".arc", "system", "arc-config.yml"), "branch.base: main\n");
+    const empty = { stdout: "", stderr: "" };
+    let head = headSha;
+    const mutate = vi.fn(() => { head = otherHead; return empty; });
+    const script = scriptGitExec([
+      { match: ["replace", "--list", "--format=short"], responses: [empty] },
+      { match: ["rev-parse", "--absolute-git-dir"], responses: [{ ...empty, stdout: ".git" }] },
+      { match: { prefix: ["check-ref-format"] }, responses: [empty] },
+      { match: { prefix: ["fetch"] }, responses: [{ failure: { exitCode: 1 } }, empty] },
+      { match: ["rev-parse", "--verify", "refs/remotes/origin/main^{commit}"], responses: [{ ...empty, stdout: baseOid }] },
+      { match: ["rev-parse", "--verify", "HEAD"], responses: [() => ({ ...empty, stdout: head })] },
+      { match: { prefix: ["merge-base", "--is-ancestor"] }, responses: [{ failure: { exitCode: 1 } }] },
+      { match: { predicate: args => args.at(-1) === "MERGE_HEAD" }, responses: [{ failure: { exitCode: 1 } }] },
+      { match: ["status", "--porcelain=v1"], responses: [empty] },
+      { match: ["symbolic-ref", "--quiet", "HEAD"], responses: [{ ...empty, stdout: `refs/heads/${draft.identity.branch}` }] },
+      { match: { prefix: ["-c", "merge.directoryRenames=false"] }, responses: [mutate] },
+      { match: { prefix: ["rev-list", "--parents"] }, responses: [{ ...empty, stdout: `${otherHead} ${headSha} ${baseOid}` }] },
+      { match: { prefix: ["diff"] }, responses: [empty] },
+    ]);
+    const actResult = printed((await answer({ final: overlapping })).answered);
+    const input = assertSchemaAccepts(ErrandBaseReconcileInputSchema, suppliedMethod(actResult));
+    const authority = { ...mergeDependencies(overlapping), readClosure: vi.fn().mockResolvedValueOnce(settledReview)
+      .mockResolvedValueOnce(openReview).mockResolvedValueOnce(settledReview) };
+    const reconcile = () => runErrandBaseReconcile(input,
+      { cwd, exec: script.exec, store: createReviewHarness().store, identity: "alice", authority });
+    await expect(reconcile()).resolves.toMatchObject({ state: "blocked", detail: "Fetching the configured base failed.",
+      continuation: { remedy: { stdin: input } } });
+    await expect(reconcile()).resolves.toMatchObject({ state: "blocked", detail: "Read the fix.",
+      continuation: { remedy: again } });
+    expect(mutate).not.toHaveBeenCalled();
+    await expect(reconcile()).resolves.toMatchObject({ state: "merged", actualHead: otherHead, approvalAskedAgain: { value: 0 } });
+    expect(authority.readClosure.mock.calls).toEqual(Array.from({ length: 3 }, () => [draft.identity, approvedTarget, baseOid]));
+    expect(mutate).toHaveBeenCalledTimes(1);
   });
 
   it("starts both conflicts by the same command", async () => {
@@ -409,7 +455,7 @@ describe("the host, asked last", () => {
       continuation: { argv: ["arc", "errand", "merge", "example", "-", "--json"], supply: [{ path: ["request", "mergeMethod"] }] } });
     expect(assertSchemaAccepts(ErrandBaseReconcileInputSchema, suppliedMethod(result))).toEqual({
       kind: "reconcile-base", request: { ...draft, mergeMethod }, expectedBase: baseOid, manual: false, beforeApproval: true,
-      plan: { rule: "base-currentness-required", movement: "disjoint" } });
+      mergeAct: request, plan: { rule: "base-currentness-required", movement: "disjoint" } });
   });
 
   it("retries the act where Git shows that a head called behind contains its base", async () => {

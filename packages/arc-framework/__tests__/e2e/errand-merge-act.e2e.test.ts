@@ -169,7 +169,8 @@ it.each<BaseCase>([
     expect(await f.host.merges()).toEqual([]);
     const { argv, stdin } = stopped.continuation.remedy;
     expect(argv).toEqual(owed.continuation.argv);
-    expect(suppliedInput(owed.continuation, values)).toEqual({ ...stdin, beforeApproval: true });
+    expect(suppliedInput(owed.continuation, values)).toEqual({ ...stdin, beforeApproval: true,
+      ...(owed.nextAction === "reconcile-base" && { mergeAct: askInput(f.head) }) });
   }
   let merging = await follow(f, owed.continuation, values);
   expect(merging, JSON.stringify(merging)).toMatchObject({ mode: "base-merge", expectedBase: base, expectedHead: f.head, ...started });

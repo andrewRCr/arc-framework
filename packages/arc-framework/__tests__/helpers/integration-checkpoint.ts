@@ -5,6 +5,7 @@ import { SlugSchema } from "../../src/lib/kernel/schema/slug.js";
 import type { RequiredCheck, RequiredChecksObservationResult } from "../../src/scripts/review-gate/checks-await.js";
 import type { HostHoldPorts } from "../../src/scripts/review-gate/host-hold.js";
 import type { HostMergeReading } from "../../src/scripts/review-gate/host-merge-verdict.js";
+import type { CheckpointChecks } from "../../src/scripts/integration/checkpoint-host-merge.js";
 import type { MergeHostPort } from "../../src/scripts/integration/merge-host.js";
 import { composeCanonicalSettlementPlan } from "../../src/scripts/integration/settlement-plan.js";
 
@@ -22,6 +23,18 @@ RequiredChecksObservationResult {
     case "failed": return { ...observed, state, nextAction: "stop", checks };
     case "pending": return { ...observed, state, nextAction: "retry", checks, diagnosticFailures: [] };
   }
+}
+
+/** a check reading as a checkpoint shows it */
+export function checkSummary(checks: RequiredChecksObservationResult): CheckpointChecks["summary"] {
+  if (checks.state === "stale-target" || checks.state === "target-mismatch") throw new Error("The composition refuses this reading.");
+  return { requiredChecks: checks.state, checkEvidence: checks.checks,
+    ...("detail" in checks && checks.detail !== undefined ? { requiredChecksDetail: checks.detail } : {}) };
+}
+
+/** the read a composition hands on for its last step, which gives this reading */
+export function checksReader(checks: RequiredChecksObservationResult): () => Promise<CheckpointChecks> {
+  return async () => ({ checkReading: checks, summary: checkSummary(checks) });
 }
 
 /** a host that answers its verdict and refuses every other read a case does not arrange */
@@ -121,7 +134,7 @@ export function checkpointDependencies(): IntegrationCheckpointDependencies {
       policyFingerprint: digest("d"),
     }),
     composeReady: async ({ lifecycle }) => ({
-      checkReading: checkReading("green"),
+      readChecks: checksReader(checkReading("green")),
       approvedHead: oid("c"),
       candidateTailDiff: {
         fromRevision: oid("a"),

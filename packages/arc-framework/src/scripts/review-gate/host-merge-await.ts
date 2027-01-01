@@ -12,6 +12,7 @@ import {
 import type { HostHoldPorts } from "./host-hold.js";
 import type { HostHoldFinding } from "./host-hold-finding.js";
 import { HOST_OUT_OF_TIME, readHostMerge, type HostMergeOutcome } from "./host-merge-reading.js";
+import type { MergeMethod } from "./merge-method.js";
 import type { RequiredCheck, RequiredChecksObservationInput } from "./required-check.js";
 
 type TargetMoved = Extract<HostMergeOutcome, { outcome: "target-moved" }>;
@@ -96,13 +97,13 @@ function weigh(target: RequiredChecksObservationInput, outcome: HostMergeOutcome
 /** wait until nothing is left that waiting can clear, then say what the host makes of the merge */
 export async function awaitHostMerge(
   input: ChecksAwaitInput,
-  { ports, clock, mergeLock }: { ports: HostHoldPorts; clock: BoundedWaitClock; mergeLock: "draft" | "none" },
+  { ports, clock, mergeLock, method }: { ports: HostHoldPorts; clock: BoundedWaitClock; mergeLock: "draft" | "none"; method: MergeMethod | null },
 ): Promise<ChecksAwaitResult> {
   const { repository, pullRequest, headSha, timeoutMs, pollIntervalMs } = input;
   const target = { repository, pullRequest, headSha };
   const readChecks = createHeadChecksReader(target, ports.checks);
   const read = async (signal: AbortSignal): Promise<MergeWaitStep> => weigh(target, await readHostMerge({
-    target, mergeLock, method: null, headContainsBase: null, lockLifted: false, checks: () => readChecks(signal),
+    target, mergeLock, method, headContainsBase: null, lockLifted: false, checks: () => readChecks(signal),
   }, ports, signal));
 
   const readAtLimit = async (elapsedMs: number): Promise<ChecksAwaitResult> => {

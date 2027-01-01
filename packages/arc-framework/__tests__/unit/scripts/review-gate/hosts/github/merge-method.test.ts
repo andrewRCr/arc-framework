@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { HostedProcessRunner } from "../../../../../../src/scripts/review-gate/hosted/gh-process.js";
 import { createGhMergeMethodPolicyPort } from "../../../../../../src/scripts/review-gate/hosts/github/merge-method.js";
-import { resolveMergeMethod } from "../../../../../../src/scripts/review-gate/merge-method.js";
+import { resolveMergeMethod, type MergeMethodStackPosition } from "../../../../../../src/scripts/review-gate/merge-method.js";
 
 const repository = "owner/repo";
 const baseRef = "release/next";
@@ -24,13 +24,14 @@ const refUpdateRule = {
   requiresSignatures: false,
 };
 
-function graph(protection: unknown = null, update: unknown = null) {
+function graph(protection: unknown = null, update: unknown = null, mergeQueue: { id: string } | null = null) {
   return { data: { repository: {
-    mergeQueue: null, ref: { branchProtectionRule: protection, refUpdateRule: update },
+    mergeQueue, ref: { branchProtectionRule: protection, refUpdateRule: update },
   } } };
 }
 
-function branchPolicyPort(rulesets: unknown, classic: unknown, branch: unknown = { protected: false }) {
+function branchPolicyPort(rulesets: unknown, classic: unknown, branch: unknown = { protected: false },
+  stackPosition: MergeMethodStackPosition = "non-delivery") {
   const responses = new Map<string, unknown>([
     [`repos/${repository}`, repositoryPolicy],
     [`repos/${repository}/branches/release%2Fnext`, branch],
@@ -47,7 +48,7 @@ function branchPolicyPort(rulesets: unknown, classic: unknown, branch: unknown =
       if (response instanceof Error) throw response;
       return { stdout: JSON.stringify(response), stderr: "" };
     },
-  });
+  }, stackPosition);
 }
 
 describe("GitHub merge-method policy port", () => {
@@ -78,6 +79,34 @@ describe("GitHub merge-method policy port", () => {
       allowedMethods: [],
       detail: expect.stringMatching(/Could not read GitHub rulesets.*Rules unavailable/u),
       remedy: { argv: ["arc", "review", "merge-method", "resolve", "--base", baseRef] },
+    });
+  });
+
+  it.each([
+    { name: "the GraphQL queue", rulesets: new Error("Rules unavailable"), classic: graph(null, null, { id: "queue" }),
+      allowedMethods: [] },
+    { name: "the ruleset queue", rulesets: [[{ type: "merge_queue" }]], classic: new Error("Protection unavailable"),
+      allowedMethods: ["squash"] },
+  ])("reports $name even when method rules are unreadable", async ({ rulesets, classic, allowedMethods }) => {
+    const port = branchPolicyPort(rulesets, classic);
+    await expect(resolveMergeMethod("merge", port, repository, "non-delivery", baseRef)).resolves.toMatchObject({
+      state: "blocked", nextAction: "stop", reason: "merge-queue", allowedMethods,
+      remedy: { text: expect.stringContaining("Add the pull request to the queue on GitHub") },
+    });
+  });
+
+  it("refuses when the queue is unknown even if every method is readable", async () => {
+    const rulesets = [[{ type: "required_linear_history" }]];
+    const port = branchPolicyPort(rulesets, new Error("Protection unavailable"));
+    await expect(port.readPolicy(repository, baseRef)).rejects.toThrow("Protection unavailable");
+  });
+
+  it.each(["intermediate", "top"] as const)("keeps unread policy for the %s of a delivery stack with an explicit base", async stackPosition => {
+    const port = branchPolicyPort(new Error("Rules unavailable"), graph(null, null, { id: "queue" }), undefined, stackPosition);
+    await expect(resolveMergeMethod("merge", port, repository, stackPosition, baseRef)).resolves.toMatchObject({
+      state: "blocked", nextAction: "stop", reason: "policy-unreadable", stackPosition, allowedMethods: [],
+      detail: expect.stringContaining("Rules unavailable"),
+      remedy: { argv: ["arc", "review", "merge-method", "resolve", "--stack-position", stackPosition, "--base", baseRef] },
     });
   });
 

@@ -711,9 +711,9 @@ describe("the host's own answer before the approval", () => {
 
     const held = await runCheckpoint(fixture, env);
     expect(held, JSON.stringify(held)).toMatchObject({ state: "blocked", nextAction: "stop", reason: "host-rules-unmet",
-      payload: { verdict: "held", findings: [{ kind: "check-unfinished", check: { name: "CI" } }, { kind: "review-required" }] } });
+      payload: { verdict: "held", findings: [{ kind: "review-required" }, { kind: "check-unfinished", check: { name: "CI" } }] } });
     const { stderr } = await runArc(["integrate", "checkpoint", WORK_UNIT], fixture.repository, { env });
-    expect(stderr).toMatch(/blocked: Check CI is unfinished\. A review is required\./u);
+    expect(stderr).toMatch(/blocked: A review is required\..*Check CI is unfinished\./u);
     expect(stderr).toContain("can merge the pull request on GitHub");
     expect(stderr).toContain(`Run: arc integrate checkpoint ${WORK_UNIT}`);
 
@@ -1218,7 +1218,8 @@ describe.runIf(onStore())("the checkpoint's own base merge for a singleton", () 
         classicRules: count("classic branch rules"), rulesets: count("branch rulesets"),
         branches: count(`api repos/${REPOSITORY}/branches/main`) };
     };
-    expect(readCounts(asked)).toEqual({ checks: 1, review: 1, classicRules: 1, rulesets: 2, branches: 2 });
+    // the checks are read once more at the end, after the merge gate, with the branch rules that say which are required
+    expect(readCounts(asked)).toEqual({ checks: 2, review: 1, classicRules: 1, rulesets: 3, branches: 3 });
     const handle = (ready["payload"] as { checkpointHandle: string }).checkpointHandle;
     await writeFile(calls, "");
     expect(await runMerge(fixture, handle)).toMatchObject({ state: "merged" });

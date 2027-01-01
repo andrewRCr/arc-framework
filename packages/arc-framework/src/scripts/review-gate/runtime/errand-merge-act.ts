@@ -85,12 +85,13 @@ const BASE_MERGE_CORRECTIONS = {
   "reconcile-base": "Merge the base into the Errand's branch",
 } as const;
 
-function baseMerge({ draft }: ErrandMergeAct, reads: ErrandMergeActReads, detail: string,
+function baseMerge({ draft, request }: ErrandMergeAct, reads: ErrandMergeActReads, detail: string,
   nextAction: keyof typeof BASE_MERGE_CORRECTIONS, merge: ErrandBaseMerge): ReviewContinuation {
   const { argv, stdin } = reads.baseMergeCommand(draft, merge);
   // the act comes before the ask, so the head this merge moves was never approved
   return reviewContinuation({ invariant: detail, correction: BASE_MERGE_CORRECTIONS[nextAction], argv,
-    stdin: { ...stdin, beforeApproval: true }, supply: mergeMethodSupply(draft.approvedTarget.baseRef, ["request", "mergeMethod"]) });
+    stdin: { ...stdin, beforeApproval: true, ...(!merge.manual && { mergeAct: request }) },
+    supply: mergeMethodSupply(draft.approvedTarget.baseRef, ["request", "mergeMethod"]) });
 }
 
 /** the answer of a plan the merge command would not send the merge on */
@@ -185,7 +186,7 @@ function runsAfterBaseMerge(blocker: ReviewClosure["blockers"][number], comparis
 }
 
 /** what review still owes before a base merge, or nothing where every open step waits for that merge */
-function openBeforeBaseMerge(closure: ReviewClosure): ReviewClosure | undefined {
+export function openBeforeBaseMerge(closure: ReviewClosure): ReviewClosure | undefined {
   const { comparison } = closure;
   const blockers = closure.blockers.filter(blocker => !waitsForBase(blocker, comparison) && !runsAfterBaseMerge(blocker, comparison));
   return blockers.length === 0 ? undefined : { ...closure, blockers };

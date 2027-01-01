@@ -29,6 +29,7 @@ export const noNewApproval = { status: "observed", value: 0, changed: [] };
 /** the pull request as the host holds it, and how often it was unlocked, read and asked to merge */
 export interface Host {
   repository: string;
+  pullRequest: number;
   open: boolean;
   locked: boolean;
   merged: boolean;
@@ -63,13 +64,14 @@ export function planned(current: IntegrationMergeTarget): Extract<IntegrationFin
 /** an approved design unit at a host that lifts and holds its draft lock, and merges whatever it is asked to unless it refuses */
 export function approvedUnit({ lock = "draft", verdict = () => allowed, ports = {}, checks = () => checkReading("green"), method = "merge",
   headContainsBase = false, stackPosition = "non-delivery", refusal, onLift = () => {}, overrides = {} }: Arranged = {}) {
-  const host: Host = { repository: "owner/repo", open: true, locked: lock === "draft", merged: false, head: HEAD, baseRef: "main",
+  const host: Host = { repository: "owner/repo", pullRequest: 42, open: true, locked: lock === "draft", merged: false, head: HEAD, baseRef: "main",
     lifts: 0, verdicts: 0, merges: 0 };
   const mergeMethod = { schemaVersion: 1, mode: "review-merge-method-resolve", repository: "owner/repo", stackPosition, state: "validated",
     nextAction: "use-method", method, allowedMethods: [method], policyFingerprint: digest("d") } as const;
   const readVerdict: HostHoldPorts["verdict"]["read"] = async asked => {
     host.verdicts += 1;
-    const actual = { pullRequest: 42, headSha: host.head, baseRef: host.baseRef };
+    const actual = { pullRequest: host.pullRequest, headSha: host.head, baseRef: host.baseRef };
+    if (asked.pullRequest !== host.pullRequest) return { state: "target-mismatch", difference: "change-request", actual };
     if (asked.headSha !== host.head) return { state: "target-mismatch", difference: "head", actual };
     if (asked.baseRef !== undefined && asked.baseRef !== host.baseRef) return { state: "target-mismatch", difference: "base-ref", actual };
     const reading = verdict(host);

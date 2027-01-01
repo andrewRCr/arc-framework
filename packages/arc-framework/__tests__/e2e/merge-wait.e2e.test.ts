@@ -98,7 +98,7 @@ it("hands back a failed check with its log and what else holds the merge, then w
   const { failureLogs: _logs, ...stated } = failed;
   void _logs;
   const reading = expectReading(await f.read(command), stated, 0, "a failed wait");
-  expect(reading[0]).toMatch(/test failed.*review is required/iu);
+  expect(reading[0]).toMatch(/review is required.*test failed/iu);
   expect(reading).toContain("Host verdict: held");
 
   await f.host.show({ verdict: "held", run: "passed", required: true, reviewRequired: true });

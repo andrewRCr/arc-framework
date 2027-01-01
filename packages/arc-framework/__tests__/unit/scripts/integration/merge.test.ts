@@ -8,7 +8,8 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { readCommandResult } from "../../../../src/handlers/command-result-reading.js";
 import { checkpointIntegration } from "../../../../src/scripts/integration/checkpoint.js";
 import { continueCheckpoint } from "../../../../src/scripts/integration/checkpoint-continuation.js";
-import { allowingHost, checkpointDependencies, checkReading } from "../../../helpers/integration-checkpoint.js";
+import { approvedUnit } from "../../../helpers/approved-merge.js";
+import { allowingHost, checkpointDependencies, checkReading, checksReader } from "../../../helpers/integration-checkpoint.js";
 
 import {
   mergeIntegration,
@@ -676,7 +677,7 @@ describe("integration merge", () => {
           return { ...drift, verdict: "clean", movement: "disjoint" };
         },
         readSingleton: async () => ({ readBoundary: async head => ({ composeReady: async (lifecycle, approvedBase) => ({
-          checkReading: checkReading("green"), approvedHead: head, approvedBase,
+          readChecks: checksReader(checkReading("green")), approvedHead: head, approvedBase,
           requirementSummary: { conclusion: "satisfied", requirements: [] },
           statusSummary: { lifecycle, requiredChecks: "green", changeRequest: { repository: "owner/repo", pullRequest: 42,
             baseRef: "main", headRef: "feat/example", headSha: head, state: "open" } },
@@ -955,44 +956,55 @@ describe("integration merge", () => {
     expect(state).toEqual({ held: true, merged: false });
   });
 
-  it.each([
-    [undefined, "Resolve the reported host refusal, then re-checkpoint"],
-    ["not-mergeable", "resolve the conflicts the host reports, then re-checkpoint"],
-    ["base-ref-mismatch", "Retarget the change request to the approved base branch, then re-checkpoint"],
-  ] as const)("keys a host admission refusal's remedy on its %s condition", async (condition, correction) => {
-    const { value, state } = dependencies();
-    value.readFinalPlan = async (target) => {
-      const direct = directFinalPlan(target);
-      return {
-        ...direct,
-        observation: {
-          ...direct.observation,
-          admission: {
-            state: "refused",
-            repository: target.repository,
-            changeRequest: target.pullRequest,
-            baseRef: target.baseRef,
-            base: direct.baseOid,
-            head: target.headSha,
-            detail: "The host refused this exact request.",
-            ...(condition === undefined ? {} : { condition }),
+  it.each(([
+    [undefined, "Resolve the reported host refusal"],
+    ["not-mergeable", "resolve the conflicts the host reports"],
+    ["base-ref-mismatch", "Retarget the change request to the approved base branch"],
+  ] as const).flatMap(([condition, correction]) => (["non-delivery", "top"] as const)
+    .map(stackPosition => ({ condition, correction, stackPosition }))))(
+    "keys a host admission refusal's remedy on its $condition condition ($stackPosition)", async ({ condition, correction, stackPosition }) => {
+      const { dependencies: value, host, merge } = approvedUnit({ stackPosition });
+      const readPlan = value.readFinalPlan;
+      const retry = stackPosition === "non-delivery";
+      value.readFinalPlan = async (target) => {
+        const direct = directFinalPlan(target);
+        return {
+          ...direct,
+          observation: {
+            ...direct.observation,
+            admission: {
+              state: "refused",
+              repository: target.repository,
+              changeRequest: target.pullRequest,
+              baseRef: target.baseRef,
+              base: direct.baseOid,
+              head: target.headSha,
+              detail: "The host refused this exact request.",
+              ...(condition === undefined ? {} : { condition }),
+            },
           },
-        },
-        plan: { state: "blocked", reason: "host-refused", detail: "The host refused this exact request." },
+          plan: { state: "blocked", reason: "host-refused", detail: "The host refused this exact request." },
+        };
       };
-    };
 
-    await expect(mergeIntegration(request, value)).resolves.toMatchObject({
-      state: "blocked",
-      nextAction: "stop",
-      reason: "host-refused",
-      remedy: {
-        text: expect.stringContaining(correction),
-        argv: ["arc", "integrate", "checkpoint", "example"],
-      },
+      await expect(merge()).resolves.toMatchObject({
+        state: "blocked",
+        nextAction: retry ? "retry" : "stop",
+        reason: "host-refused",
+        approvalAskedAgain: { status: "observed", value: 0, changed: [] },
+        ...(retry ? { payload: { checkpointHandle } } : {}),
+        remedy: {
+          text: expect.stringContaining(`${correction}, then ${retry ? "run the merge again" : "re-checkpoint"}`),
+          argv: retry ? ["arc", "integrate", "merge", "example", "--checkpoint", checkpointHandle]
+            : ["arc", "integrate", "checkpoint", "example"],
+        },
+      });
+      expect(host).toMatchObject({ locked: true, merged: false, lifts: 0, merges: 0 });
+      if (retry) {
+        value.readFinalPlan = readPlan;
+        await expect(merge()).resolves.toMatchObject({ state: "merged" });
+      }
     });
-    expect(state).toEqual({ held: true, merged: false });
-  });
 
   it.each([
     ["lifecycle-moved", (deps: IntegrationMergeDependencies) => {

@@ -329,8 +329,9 @@ On a singleton, clear the printed `host-rules-unmet` findings and run the checkp
 unfinished check, use Step 2's `arc review checks await --for-merge` wait first. Obtain Owner direction before you
 dismiss a review that requested changes, request another review from its author, or settle a thread that is not ARC's
 own. The finding's `blockingReviews` holds each review for the dismissal request under `ready / request-approval` below.
-On `host-pending`, run the checkpoint again. For `host-state-unrecognized`, `pull-request-draft`, or
-`rebase-unavailable`, follow the printed remedy.
+On `host-pending`, run the checkpoint again. For `host-state-unrecognized` or `rebase-unavailable`, follow the printed
+remedy. Only a person marks a pull request ready on GitHub: for `pull-request-draft`, or a check that waits for it, show
+the Owner the remedy and stop.
 
 `recompose-required / rerun-checkpoint` and `replan-required / rerun-checkpoint` invoke the supplied remedy and restart
 this step. Any other `blocked / stop` renders its supplied reason, detail, structured remedy, and any `reviewFacts`, then
@@ -452,8 +453,8 @@ printed command. For `review-closure-open`, finish the review by Step 2 first. I
 the merge again with the same handle after it, even if the lock command refuses. The exception is
 `base-reconcile-required`: its base merge, by the steps below, makes a new head that is asked for again.
 
-`invalidated / checkpoint` ends the approval. Follow the remedy back to the checkpoint and ask again. If you take back
-the meta edit named by `record-moved`, you can use the same handle.
+`invalidated / checkpoint` ends the approval. Follow the remedy back to the checkpoint and ask again. If the change it
+names is undone, such as a meta edit or a new target branch, run the merge again with the same handle instead.
 
 `invalidated / reconcile-base` and a `base-reconcile-required` retry invoke the supplied `remedy.argv` unchanged; it
 carries the planner-observed `--expected-base` and approved `--expected-head`, or returns a conflict in regenerable

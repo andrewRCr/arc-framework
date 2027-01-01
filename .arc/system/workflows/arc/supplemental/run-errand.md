@@ -348,9 +348,9 @@ pass for the same content counts. Save each result as it arrives, for [the landi
    The commands compare what would land and say what a moved head owes. Never judge that yourself.
 
 5. **Settle the final head.** First run `arc review merge-method resolve --base <branch>` for the target branch. On
-   `blocked / stop`, follow the printed instructions, including any merge queue instructions, and stop. On
-   `validated / use-method`, keep the `method` and `policyFingerprint`. Send the request with `"errandAct": "merge"` to
-   `arc review resolve - --json`.
+   `blocked / stop`, show the approver the printed instructions and stop. Only a person adds a pull request to a merge
+   queue or marks it ready on GitHub, here and below. On `validated / use-method`, keep the `method` and
+   `policyFingerprint`. Send the request with `"errandAct": "merge"` to `arc review resolve - --json`.
 
    An Errand is exempt from design-unit composition products. **Never infer that exemption from absent or malformed
    design-unit state** · `[invariant]`; a missing or contradictory Errand identity stops.
@@ -369,13 +369,15 @@ pass for the same content counts. Save each result as it arrives, for [the landi
      Run it only on the approver's direction.
 
    Inspect the pull request's unresolved conversations before the ask. Obtain Owner direction before dismissing a review
-   that requested changes or settling a thread outside ARC's own review. To dismiss a review service's review, pass
-   `{ "schemaVersion": 1, "target": <target>, "review": <blocking review> }` to `arc review hosted dismiss - --json`.
-   Use the exact `{ repository, pullRequest, headSha }` target and the entry from the finding's `blockingReviews`
-   unchanged. The command refuses a person's review or one whose service still has an unresolved thread.
+   that requested changes, requesting another from its author, or settling a thread outside ARC's own review. To dismiss
+   a review service's review, pass `{ "schemaVersion": 1, "target": <target>, "review": <blocking review> }` to
+   `arc review hosted dismiss - --json`. Use the exact `{ repository, pullRequest, headSha }` target and the entry from
+   the finding's `blockingReviews` unchanged. The command refuses a person's review or one whose service still has an
+   unresolved thread.
 
    Ask only on `act-ready / request-approval`. It prints the merge request for the exact claim, pull request, and head.
-   It reports the last observed base as `baseTipSha`. Fill in its `mergeMethod` as its `supply` directs.
+   It reports the last observed base as `baseTipSha`. After any wait, retry or cleared stop, resolve the merge method
+   again first. Fill in its `mergeMethod` as its `supply` directs.
 
 > [!IMPORTANT]
 > `integration-interlock`: Stop after the exact Errand merge request is settled. Surface the request, exact head,
@@ -417,7 +419,8 @@ This separate operation authorizes no merge. Otherwise, continue to the terminal
    On `settled / complete`, pass the approved request unchanged to `arc errand merge <slug> - --json`.
    For any other result, surface its evidence and end the attempt. Inspect any attached failure logs and report
    retrieval failures. If the result shows a change that ends the approval, such as a new head, return to Step 5.
-   Otherwise keep the approved request. Follow the wait's remedy when supplied, then repeat the wait on that request.
+   Otherwise keep the approved request. Follow the wait's remedy when supplied, then repeat the wait on that request. For
+   a missing review, here or in the merge's result, Step 5's merge act can offer to lift the draft lock.
 
    Surface the merge result's `state`, `nextAction` and `detail`.
 
@@ -426,7 +429,8 @@ This separate operation authorizes no merge. Otherwise, continue to the terminal
      `review-closure-open`, finish the review by Step 2 or 4 first. For `merged / retry`, the continuation closes
      the landed Errand. If the printed command restores the draft lock, run the merge again with the same request
      after it, even if the lock command refuses.
-   - `invalidated / request-approval` ends the approval. Return to Step 5 for a fresh request and approval.
+   - `invalidated / request-approval` ends the approval. If the change it names is undone, such as a target branch put
+     back, send the same request again. Otherwise return to Step 5 for a fresh request and approval.
    - `reconcile-base`, `reconcile-regenerable`, and `conflict / stop` with a `continuation` of kind `remedy` invoke
      the supplied remedy to merge the base locally. Take the merged head back to Step 5 for fresh approval.
    - Other stops surface their explanation and end the attempt.
@@ -500,9 +504,10 @@ checkout paths, and `settlement` are the sole closure evidence.
 and give an unavailable one its reason in place of a zero. A partial Errand has no review or merge result, so it reports
 the transcript's measures and marks those about reviews as not applicable.
 
-- From results: a merge approval asked again (`approvalAskedAgain`), an overlapping reconcile (`overlappingReconcile`),
-  base merges between two fix rounds (`baseMergesBetweenFixRounds`), and the minutes of each local `arc check new-head`
-  run on a tree that the merge's `hostRuns` says the host also checked.
+- From results: a merge approval asked again (`approvalAskedAgain`, plus any that Step 6's wait ended, which no result
+  counts), an overlapping reconcile (`overlappingReconcile`), base merges between two fix rounds
+  (`baseMergesBetweenFixRounds`), and the minutes of each local `arc check new-head` run on a tree that the merge's
+  `hostRuns` says the host also checked.
 - From the transcript: machine waits, commands and repeats, output size, head changes after review, complete against
   partial passes, Owner asks by kind with release stops apart from review decisions, attended time, and any ask shown
   twice.

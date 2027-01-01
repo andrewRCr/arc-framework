@@ -135,9 +135,16 @@ function differingCriteria(launch: SingletonLaunch): string[] {
 
 /** read a stored design unit's lifecycle-artifact facts, deciding whether an absent Completion Notes section is owed */
 export async function readStoredLifecycleArtifactFacts(input: StoredLifecycleArtifactInput): Promise<ReviewReadinessFact[]> {
+  return (await readStoredLifecycleArtifacts(input)).facts;
+}
+
+/** read the artifact facts with any failure to establish whether Completion Notes are owed */
+export async function readStoredLifecycleArtifacts(input: StoredLifecycleArtifactInput):
+Promise<{ facts: ReviewReadinessFact[]; landingEvidenceUnread?: string }> {
   const requirement = await readCompletionRequirement(input).catch((error: unknown) => {
     if (error instanceof LandingEvidenceUnread) return { kind: "unreadable" as const, facts: [error.fact] };
     throw error;
   });
-  return lifecycleArtifactFacts(input.record.content, input.path, requirement);
+  const facts = lifecycleArtifactFacts(input.record.content, input.path, requirement);
+  return { facts, landingEvidenceUnread: requirement.kind === "unreadable" ? requirement.facts[0]?.message : undefined };
 }

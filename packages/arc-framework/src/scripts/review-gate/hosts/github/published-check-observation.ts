@@ -2,7 +2,7 @@
 import { setTimeout as delay } from "node:timers/promises";
 import type { ConfigSettings } from "../../../../lib/config/schema.js";
 import { resolveAwaitTiming } from "../../await-timing.js";
-import { observeRequiredChecks, type RequiredChecksObservationInput, type RequiredChecksObservationResult } from "../../checks-await.js";
+import { noteUnreportedHead, observeRequiredChecks, type RequiredChecksObservationInput, type RequiredChecksObservationResult } from "../../checks-await.js";
 import type { HostedProcessRunner } from "../../hosted/gh-process.js";
 import { createGhRequiredChecksPort } from "./checks-await.js";
 import { readHostReview, type HostReviewStatus } from "../../host-review.js";
@@ -31,6 +31,15 @@ export async function observeGhVehicleChecks(input: {
     port, signal: AbortSignal.timeout(timing.timeoutMs),
     waitForFirstReport: () => delay(timing.pollIntervalMs),
   });
+}
+
+/**
+ * read an ordinary PR's checks again, some time after a reading that gave a missing report its interval to arrive, so a
+ * head with none by now has none to wait for
+ */
+export async function rereadHeadChecks(target: RequiredChecksObservationInput, runner: HostedProcessRunner): Promise<RequiredChecksObservationResult> {
+  return noteUnreportedHead(await observeRequiredChecks(target,
+    { port: createGhRequiredChecksPort(runner, target.headSha), signal: AbortSignal.timeout(60_000) }));
 }
 
 /**

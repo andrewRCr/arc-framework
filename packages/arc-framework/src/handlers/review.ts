@@ -758,22 +758,27 @@ export interface ReviewMergeMethodResolveHandlerDependencies {
   setExitCode(code: number): void;
 }
 
+async function readConfiguredMergeMethod(cwd: string): Promise<z.infer<typeof MergeMethodSchema>> {
+  const config = await readConfigSettings(cwd);
+  if (config.warnings.length > 0) throw new Error(config.warnings.join("; "));
+  return MergeMethodSchema.parse(config.settings["merge.strategy"]);
+}
+
 /** validate the configured merge method against live host policy */
 export async function handleReviewMergeMethodResolve(
   options: ReviewMergeMethodResolveOptions,
   overrides: Partial<ReviewMergeMethodResolveHandlerDependencies> = {},
   suppliedContext?: InteractionContext,
 ): Promise<void> {
-  const port = createGhMergeMethodPolicyPort(hostedGhRunner);
   const dependencies: ReviewMergeMethodResolveHandlerDependencies = {
     resolveRoot: (cwd) => resolveArcRoot(cwd),
     readConfiguredMethod: async (cwd) => {
       await requireReviewRepository(createGitExec(suppliedContext?.subprocess), cwd);
-      const config = await readConfigSettings(cwd);
-      if (config.warnings.length > 0) throw new Error(config.warnings.join("; "));
-      return MergeMethodSchema.parse(config.settings["merge.strategy"]);
+      return readConfiguredMergeMethod(cwd);
     },
-    resolve: (method, stackPosition, baseRef) => resolveMergeMethod(method, port, undefined, stackPosition, baseRef),
+    resolve: (method, stackPosition, baseRef) => resolveMergeMethod(
+      method, createGhMergeMethodPolicyPort(hostedGhRunner, stackPosition), undefined, stackPosition, baseRef,
+    ),
     write: (text) => process.stdout.write(text),
     setExitCode: (code) => { process.exitCode = code; },
     ...overrides,
@@ -979,7 +984,7 @@ export async function handleReviewStatus(
       await requireReviewRepository(exec, root);
       return resolveReviewStatusForWorkUnit({ ...invocationFor(root), cwd: root, ...request });
     },
-    write: (text) => { writeCommandResult(text); },
+    write: (text) => { writeCommandResult(text, settledStatusFacts); },
     setExitCode: (code) => { process.exitCode = code; },
     ...overrides,
   };
@@ -1299,7 +1304,7 @@ async function resolveChecksAwaitCheckout(interaction?: InteractionContext) {
   return { root, reads, exec };
 }
 
-/** wait on the merge of one published head, under the project's own lock setting */
+/** wait on the merge of one published head using the project's configured lock and method */
 async function awaitPublishedMerge(input: z.infer<typeof ChecksAwaitInputSchema>, clock: BoundedWaitClock, interaction?: InteractionContext) {
   const { root } = await resolveChecksAwaitCheckout(interaction);
   const lock = root === null ? null
@@ -1307,6 +1312,7 @@ async function awaitPublishedMerge(input: z.infer<typeof ChecksAwaitInputSchema>
   if (lock?.state === "blocked") throw new Error(lock.diagnostics.map(({ message }) => message).join(" "));
   return awaitHostMerge(input, {
     ports: createGhHostHoldPorts(hostedGhRunner, input.headSha), clock, mergeLock: lock?.state === "locked" ? "draft" : "none",
+    method: root === null ? null : await readConfiguredMergeMethod(root),
   });
 }
 
@@ -1321,6 +1327,12 @@ async function resolveChecksAwaitPort(input: z.infer<typeof ChecksAwaitInputSche
   }
   return createGhRequiredChecksPort(hostedGhRunner, input.headSha);
 }
+
+/** the head's checks beside a finished review, which its own text says nothing of */
+const settledStatusFacts: ReadingFacts = ({ state, deliveryCursor, requiredChecks, requiredChecksDetail }) => {
+  if (state !== "settled" || deliveryCursor !== undefined || requiredChecks === "green" || requiredChecks === "not-required") return [];
+  return [`Checks on this head: ${String(requiredChecks)}.${typeof requiredChecksDetail === "string" ? ` ${requiredChecksDetail}` : ""}`];
+};
 
 /** the host's verdict, which a wait for a merge carries */
 const hostVerdictFacts: ReadingFacts = ({ verdict }) => typeof verdict === "string" ? [`Host verdict: ${verdict}`] : [];

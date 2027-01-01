@@ -1,7 +1,7 @@
 /** developer-authenticated GitHub merge-policy reads */
 
 import type { HostedProcessRunner } from "../../hosted/gh-process.js";
-import { MergeMethodSchema, type MergeMethodPolicyPort } from "../../merge-method.js";
+import { MergeMethodSchema, type MergeMethodPolicyPort, type MergeMethodStackPosition } from "../../merge-method.js";
 import { readGhBranchRules } from "./branch-rules.js";
 
 function object(value: unknown, path: string): Record<string, unknown> {
@@ -26,7 +26,9 @@ function boolean(value: unknown, path: string): boolean {
 }
 
 /** build the GitHub-backed merge-method policy port */
-export function createGhMergeMethodPolicyPort(runner: HostedProcessRunner): MergeMethodPolicyPort {
+export function createGhMergeMethodPolicyPort(
+  runner: HostedProcessRunner, stackPosition: MergeMethodStackPosition = "non-delivery",
+): MergeMethodPolicyPort {
   return {
     resolveRepository: async () => {
       const repository = parse((await runner.run(["repo", "view", "--json", "nameWithOwner"])).stdout, "repository");
@@ -44,7 +46,9 @@ export function createGhMergeMethodPolicyPort(runner: HostedProcessRunner): Merg
       };
       if (baseRef === undefined) return settings;
       const rules = await readGhBranchRules(runner, repository, baseRef, new AbortController().signal);
-      if (rules.mergeQueue === null || MergeMethodSchema.options.some((method) => rules.mergeMethods[method] === null)) {
+      const queueDecides = rules.mergeQueue === true && stackPosition === "non-delivery";
+      if (rules.mergeQueue === null
+        || (!queueDecides && MergeMethodSchema.options.some((method) => rules.mergeMethods[method] === null))) {
         throw new Error(rules.unread.join(" "));
       }
       return {

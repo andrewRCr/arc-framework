@@ -7,8 +7,9 @@ import type { HostHoldPorts } from "../../../../src/scripts/review-gate/host-hol
 import type { ReviewClosure } from "../../../../src/scripts/review-gate/review-closure-schema.js";
 import { again, approvedErrand, printed, type ErrandArranged } from "../../../helpers/approved-errand.js";
 import { allowed, BASE, digest, facts, HEAD, noNewApproval, oid, planned, target, type Host, type Reading } from "../../../helpers/approved-merge.js";
-import { behind, branchRules, explaining, green, held, missingReview, namesNoCheck, nothingFound, observed, running, stops, unavailable,
+import { behind, branchRules, crowdedHold, explaining, green, held, latePolicyStops, missingReview, namesNoCheck, nothingFound, observed, running, stops, unavailable,
   type Stop } from "../../../helpers/host-merge-answers.js";
+import { HEAD_CHECKS_UNREPORTED_NOTE } from "../../../../src/scripts/review-gate/checks-await.js";
 import { checkReading } from "../../../helpers/integration-checkpoint.js";
 import { assertSchemaAccepts, assertSchemaRefuses } from "../../../helpers/schema-assertion.js";
 
@@ -43,6 +44,19 @@ describe("the host's answer before the lock is lifted", () => {
     const { host, merge } = approvedErrand();
     await expect(merge()).resolves.toMatchObject({ state: "merged", approvalAskedAgain: noNewApproval });
     expect(host).toMatchObject({ locked: false, merges: 1 });
+  });
+
+  it.each(latePolicyStops)("sends no merge after reading $name", async ({ arranged, says }) => {
+    const ports = { ...arranged.ports };
+    const { host, request, merge } = approvedErrand({ ...arranged, ports });
+    const result = await merge();
+    expect(host.merges).toBe(0);
+    expect(result).toMatchObject({ nextAction: "retry", detail: expect.stringContaining(says) });
+    expectSameRequest(result, request);
+
+    Object.assign(ports, branchRules({}));
+    await expect(merge()).resolves.toMatchObject({ state: "merged" });
+    expect(host.merges).toBe(1);
   });
 
   it.each(stops)("never sends a merge the host would accept past $name", async stop => {
@@ -100,7 +114,7 @@ describe("the host's answer before the lock is lifted", () => {
 
   it.each(["pending", "failed"] as const)("merges past a %s reading of a check the host counts as met", async state => {
     const { host, merge } = approvedErrand({ checks: () => checkReading(state), ports: branchRules({}) });
-    await expect(merge()).resolves.toMatchObject({ state: "merged" });
+    await expect(merge()).resolves.toMatchObject({ state: "merged", note: expect.stringContaining("ARC reads its checks differently:") });
     expect(host.merges).toBe(1);
   });
 
@@ -220,13 +234,53 @@ describe("the last read, after the lock is lifted", () => {
   });
 
   it.each([
-    { name: "head", moved: { head: oid("f") }, observedTarget: { ...target, headSha: oid("f") }, changed: ["head"] },
-    { name: "target branch", moved: { baseRef: "release" }, observedTarget: { ...target, baseRef: "release" }, changed: ["target"] },
-  ])("puts the lock back and ends the approval on another $name", async ({ moved, observedTarget, changed }) => {
-    const { host, merge } = approvedErrand({ onLift: state => { Object.assign(state, moved); } });
+    { name: "head", moved: { head: oid("f") }, observedTarget: { ...target, headSha: oid("f") }, changed: ["head"], head: oid("f") },
+    { name: "target branch", moved: { baseRef: "release" }, observedTarget: { ...target, baseRef: "release" }, changed: ["target"], head: HEAD },
+    { name: "pull request", moved: { pullRequest: 43 }, observedTarget: { ...target, pullRequest: 43 }, changed: ["target"], head: HEAD },
+  ])("puts the lock back on the approved pull request when the host reports another $name", async ({ moved, observedTarget, changed, head }) => {
+    const { host, dependencies, merge } = approvedErrand({ onLift: state => { Object.assign(state, moved); } });
+    const hold = vi.spyOn(dependencies, "holdLock");
+    const read = vi.spyOn(dependencies, "refreshTarget");
     await expect(merge()).resolves.toMatchObject({ state: "invalidated", nextAction: "request-approval", reason: "target-moved",
       coordinates: { observedTarget }, approvalAskedAgain: { value: 1, changed } });
+    expect(read).toHaveBeenLastCalledWith({ ...target, headSha: head });
+    expect(hold).toHaveBeenCalledExactlyOnceWith({ ...target, headSha: head });
     expect(host).toMatchObject({ locked: true, lifts: 1, merges: 0 });
+  });
+
+  it.each([
+    { name: "head", moved: { head: oid("f") }, observedTarget: { ...target, headSha: oid("f") }, head: oid("f") },
+    { name: "target branch", moved: { baseRef: "release" }, observedTarget: { ...target, baseRef: "release" }, head: HEAD },
+    { name: "pull request", moved: { pullRequest: 43 }, observedTarget: { ...target, pullRequest: 43 }, head: HEAD },
+  ])("names the approved pull request in the repair when the lock read fails after a moved $name", async ({ moved, observedTarget, head }) => {
+    const { host, dependencies, merge } = approvedErrand({ onLift: state => { Object.assign(state, moved); } });
+    const refresh = dependencies.refreshTarget;
+    const read = vi.spyOn(dependencies, "refreshTarget").mockImplementation(async asked => {
+      if (host.lifts > 0) throw new Error("Could not read the pull request.");
+      return refresh(asked);
+    });
+    const hold = vi.spyOn(dependencies, "holdLock");
+    const repair = vi.spyOn(dependencies, "createLockRequest");
+    const result = await merge();
+    expect(result).toMatchObject({ nextAction: "retry", coordinates: { observedTarget }, detail: expect.stringContaining("Could not read the pull request.") });
+    expect(read).toHaveBeenLastCalledWith({ ...target, headSha: head });
+    expect(hold).not.toHaveBeenCalled();
+    expect(repair).toHaveBeenLastCalledWith({ ...target, headSha: head });
+    expect(printed(result)).toMatchObject({ argv: ["arc", "merge", "lock", "hold", "-"],
+      stdin: { target: { repository: target.repository, pullRequest: target.pullRequest, headSha: head } } });
+  });
+
+  it.each([false, true])("keeps the check note through the lock lift and merge confirmation (unclear send: %s)", async unclear => {
+    const note = HEAD_CHECKS_UNREPORTED_NOTE;
+    const { host, dependencies, merge } = approvedErrand({ checks: () => ({ ...observed, state: "unreported",
+      nextAction: "complete", checks: [], detail: note }) });
+    if (unclear) vi.spyOn(dependencies, "mergePinned").mockImplementationOnce(async () => {
+      host.merged = true;
+      throw new Error("The merge response was lost.");
+    });
+    await expect(merge()).resolves.toMatchObject({ state: "merged", note });
+    expect(host).toMatchObject({ lifts: 1, verdicts: 2 });
+    expect(await merge()).not.toHaveProperty("note");
   });
 
   it("does not read again where no lock was lifted", async () => {
@@ -285,15 +339,29 @@ describe("a merge the host refused with nothing moved", () => {
     expect(expectSameRequest(result, request)).toContain("The read timed out.");
   });
 
-  it("keeps the stop a first plan gives where the host already refuses", async () => {
-    const { host, merge } = approvedErrand({ overrides: { readFinalPlan: async asked => ({ ...planned(asked),
-      plan: { state: "blocked", reason: "host-refused", detail: "The host refuses this merge." } }) } });
-    await expect(merge()).resolves.toMatchObject({ state: "host-refused", nextAction: "stop", detail: "The host refuses this merge." });
-    expect(host).toMatchObject({ verdicts: 0, merges: 0 });
+  it("retries the same approval when the first plan's host refusal clears", async () => {
+    const { host, request, dependencies, merge } = approvedErrand();
+    vi.spyOn(dependencies, "readFinalPlan").mockResolvedValueOnce({ ...planned(target),
+      plan: { state: "blocked", reason: "host-refused", detail: "The host refuses this merge." } });
+    const result = await merge();
+    expect(result).toMatchObject({ state: "host-refused", nextAction: "retry", detail: "The host refuses this merge.",
+      approvalAskedAgain: noNewApproval });
+    expectSameRequest(result, request);
+    expect(host).toMatchObject({ locked: true, lifts: 0, verdicts: 0, merges: 0 });
+    await expect(merge()).resolves.toMatchObject({ state: "merged", approvalAskedAgain: noNewApproval });
   });
 });
 
 describe("the printed result", () => {
+  it("prints the missing review and open thread even with eighty running checks", async () => {
+    const { merge } = approvedErrand({ verdict: () => held, ports: crowdedHold });
+    const result = await merge();
+    const keepsReview = /A review is required.*Resolve 1 open review thread.*runner 1 is unfinished/u;
+    expect(result).toMatchObject({ detail: expect.stringMatching(keepsReview) });
+    expect(printed(result).text).toMatch(keepsReview);
+    expect(formatErrandMergeResult(result, false).text).toMatch(keepsReview);
+  });
+
   it("prints each finding once, then the same request to run again", async () => {
     const { request, merge } = approvedErrand({ verdict: () => held, ports: missingReview });
     const { stream, exitCode, text } = formatErrandMergeResult(await merge(), false);

@@ -154,6 +154,10 @@ describe("Errand merge handler", () => {
   const conflicted = { request, expectedBase: oid("b"), conflictedPaths: ["change.ts"], beforeApproval: true };
   const RECONCILES = [
     { kind: "reconcile-base", request, expectedBase: oid("b"), manual: false, beforeApproval: true,
+      mergeAct: { schemaVersion: 1, errandAct: "merge", lane: "standard", frontlineActive: false, completedPasses: 0, attempts: [],
+        standardReview: { obligation: "required", reasons: ["sensitive-change-set"], count: 1, retrigger: "full-final",
+          rubricVersion: "standard-review/v1", rubricDigest: digest("e") },
+        target: { repository: request.approvedTarget.repository, pullRequest: request.approvedTarget.pullRequest, headSha: oid("c") } },
       plan: { rule: "overlapping", movement: "overlapping" } },
     { kind: "reconcile-base", request, expectedBase: oid("b"), manual: true },
     { kind: "continue-conflict", ...conflicted },
@@ -191,6 +195,13 @@ describe("Errand merge handler", () => {
     expect(JSON.parse(output[0] ?? "null")).toMatchObject({ mode: "errand-merge", state: "operation-failed", nextAction: "retry", detail,
       continuation: { kind: "remedy", remedy: { argv: ["arc", "errand", "merge", "example", "-", "--json"], stdin: request } } });
     expect(exitCodes).toEqual([1]);
+  });
+
+  it("prints the merged check note once in the reading and keeps it in JSON", () => {
+    const note = "No check has reported for this head.";
+    const result = { ...merged, note };
+    expect(formatErrandMergeResult(result, false).text.split("\n").filter(line => line.startsWith("Note:"))).toEqual([`Note: ${note}`]);
+    expect(JSON.parse(formatErrandMergeResult(result, true).text)).toMatchObject({ note });
   });
 
   it("names each queued entry that the merge's close finished, as the close does", () => {

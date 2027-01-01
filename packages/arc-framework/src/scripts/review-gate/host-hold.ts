@@ -49,21 +49,15 @@ type Explained = {
   detail: string;
 };
 
-type HoldExplanation = Explained | { kind: "verdict-changed"; reading: HostMergeReading };
+type MovedChecks = Extract<RequiredChecksObservationResult, { state: "stale-target" | "target-mismatch" }>;
+type CurrentChecks = Exclude<RequiredChecksObservationResult, MovedChecks>;
+type HoldExplanation = Explained
+  | { kind: "target-moved"; checks: MovedChecks }
+  | { kind: "verdict-changed"; reading: HostMergeReading; checks: CurrentChecks; rules: BranchRules | null };
 
-/** say what a check reading could not read, or that it is about another target */
-export function unreadChecks(reading: RequiredChecksObservationResult): string[] {
-  switch (reading.state) {
-    case "unavailable": return [reading.detail];
-    case "stale-target": return [`Could not read required checks. The host reported a different head (${reading.actualHeadSha}).`];
-    case "target-mismatch": return [`Could not read required checks. The host reported a different repository (${reading.actualRepository}).`];
-    case "pending":
-    case "green":
-    case "failed":
-    case "not-required":
-    case "unreported":
-      return [];
-  }
+/** say what a check reading could not read */
+export function unreadChecks(reading: CurrentChecks): string[] {
+  return reading.state === "unavailable" ? [reading.detail] : [];
 }
 
 /** make one read, and return what went wrong as unread evidence in place of a failure */
@@ -99,6 +93,11 @@ function reviewFindings(review: HostReviewStatus): HostHoldFinding[] {
       return [];
   }
 }
+
+// review and thread findings must survive when a long list of checks is cut short
+const findingOrder: Record<HostHoldFinding["kind"], number> = {
+  "review-required": 0, "changes-requested": 0, "threads-open": 1, "check-failed": 2, "check-unfinished": 3,
+};
 
 function describeFinding(finding: HostHoldFinding): string {
   switch (finding.kind) {
@@ -142,11 +141,11 @@ export function describeHold(
 }
 
 async function rereadUnexplainedHold(
-  target: HoldInput["target"], rules: BranchRules | null, ports: HostHoldPorts, signal: AbortSignal,
+  target: HoldInput["target"], rules: BranchRules | null, checks: CurrentChecks, ports: HostHoldPorts, signal: AbortSignal,
 ): Promise<HoldExplanation> {
   await ports.wait(RECOMPUTATION_PAUSE_MS, signal);
   const reading = await ports.verdict.read(target, signal);
-  if (reading.state !== "read" || reading.verdict !== "held") return { kind: "verdict-changed", reading };
+  if (reading.state !== "read" || reading.verdict !== "held") return { kind: "verdict-changed", reading, checks, rules };
 
   const otherRules = rules?.otherRules ?? [];
   const detail = [
@@ -168,6 +167,7 @@ export async function explainHostHold(
     readHostReview(ports.review, repository, pullRequest, signal),
     readForHold("branch rules", () => ports.rules.read(repository, baseRef, signal)),
   ]);
+  if (checks.state === "stale-target" || checks.state === "target-mismatch") return { kind: "target-moved", checks };
   const { value: threads, unread: threadUnread } = rules.value?.threadsMustBeResolved === true
     ? await readForHold("review threads", () => ports.threads.readOpen(repository, pullRequest, signal))
     : { value: null, unread: [] };
@@ -177,6 +177,7 @@ export async function explainHostHold(
   if (threads !== null && threads.length > 0) {
     findings.push({ kind: "threads-open", urls: threads.map(({ url }) => url), count: threads.length });
   }
+  findings.sort((first, second) => findingOrder[first.kind] - findingOrder[second.kind]);
   const unread = [
     ...(checksExplain ? unreadChecks(checks) : []),
     ...(review.state === "unavailable" ? [`Could not read the host review. ${review.detail}`] : []),
@@ -185,7 +186,7 @@ export async function explainHostHold(
     ...threadUnread,
   ];
   const effect = holdEffect(findings, unread);
-  if (effect === null) return rereadUnexplainedHold(target, rules.value, ports, signal);
+  if (effect === null) return rereadUnexplainedHold(target, rules.value, checks, ports, signal);
   const detail = describeHold(findings, unread, effect, draft || lockLifted);
   return { kind: "explained", effect, findings, unread, otherRules: [], detail };
 }

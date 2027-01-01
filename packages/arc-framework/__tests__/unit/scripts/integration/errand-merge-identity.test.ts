@@ -123,7 +123,7 @@ it.each([
   const input = ErrandBaseReconcileInputSchema.parse({ kind: "reconcile-base", request: approvedErrand().request, expectedBase: BASE, manual: false });
   const stopped = await runErrandBaseReconcile(input, { cwd, store: createReviewHarness().store, identity: "alice",
     exec: scriptGitExec([{ match: ["replace", "--list", "--format=short"], responses: [{ stdout: "", stderr: "" }] }]).exec,
-    authority: { readCurrentIdentity: async () => { throw error; }, refreshTarget: async asked => asked } });
+    authority: { ...approvedErrand().dependencies, readCurrentIdentity: async () => { throw error; } } });
   expect(stopped).toMatchObject({ mode: "base-merge", state: "blocked", nextAction: "stop", detail: error.message,
     continuation: { remedy: { stdin: input } } });
 });

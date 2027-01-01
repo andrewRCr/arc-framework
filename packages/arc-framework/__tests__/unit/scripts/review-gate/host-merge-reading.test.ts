@@ -168,9 +168,9 @@ describe("explaining a held merge", () => {
 
     expect(outcome).toEqual({
       outcome: "stop", reason: "host-rules-unmet", verdict: "held",
-      findings: [{ kind: "check-unfinished", check: pendingCheck }, { kind: "review-required" }],
+      findings: [{ kind: "review-required" }, { kind: "check-unfinished", check: pendingCheck }],
       unread: [unread], otherRules: [],
-      detail: expect.stringMatching(/build is unfinished.*A review is required/u),
+      detail: expect.stringMatching(/A review is required.*build is unfinished/u),
     });
   });
 
@@ -221,7 +221,84 @@ describe("explaining a held merge", () => {
   });
 });
 
+const laterRestrictions = [
+  { rule: { mergeMethods: { ...rules.mergeMethods, merge: false } }, says: "no longer allows this merge method" },
+  { rule: { mergeQueue: true }, says: "merges through a queue" },
+];
+
+describe("a branch rule found after the method was resolved", () => {
+  it.each(laterRestrictions)("retries when weighing checks finds the branch $says", async ({ rule, says }) => {
+    const ports = hostWith(allowed, { rules: { read: async () => ({ ...rules, ...rule }) } });
+    expect(await decide(ports, { checks: await checkReading("failed") })).toEqual({
+      outcome: "retry", verdict: "allowed", ...nothingFound, detail: expect.stringContaining(says),
+    });
+  });
+
+  it.each(laterRestrictions)("retries when explaining a hold finds the branch $says", async ({ rule, says }) => {
+    const ports = changingHost(allowed, { rules: { read: async () => ({ ...rules, ...rule }) } });
+    const outcome = await decide(ports);
+    expect(outcome).toEqual({
+      outcome: "retry", verdict: "allowed", ...nothingFound, detail: expect.stringContaining(says),
+    });
+    expect(outcome).toHaveProperty("detail", expect.stringContaining("Run the command again."));
+  });
+
+  it.each([
+    { method: "merge", allowedMethod: null },
+    { method: null, allowedMethod: false },
+  ] as const)("proceeds for method $method with merge rule $allowedMethod", async ({ method, allowedMethod }) => {
+    const ports = changingHost(allowed, {
+      rules: { read: async () => ({ ...rules, mergeMethods: { ...rules.mergeMethods, merge: allowedMethod } }) },
+    });
+    expect(await decide(ports, { method })).toEqual({ outcome: "proceed", verdict: "allowed" });
+  });
+});
+
 describe("a verdict that changes while ARC explains it", () => {
+  it("uses the newer failed run on a branch that names no check", async () => {
+    const host = changingHost(allowed, {
+      checks: checkPort([failedCheck]),
+      rules: { read: async () => ({ ...rules, requiredStatusCheck: "none" }) },
+    });
+    expect(await decide(host, { checks: await checkReading("green") })).toMatchObject({
+      outcome: "stop", reason: "checks-failed", detail: expect.stringContaining("test failed"),
+    });
+  });
+
+  it("uses the newer passing checks in place of an older failed run", async () => {
+    expect(await decide(changingHost(allowed), { checks: await checkReading("failed") }))
+      .toEqual({ outcome: "proceed", verdict: "allowed" });
+  });
+
+  it("ignores checks found while explaining a hold if the step passes no checks", async () => {
+    const host = changingHost(allowed, {
+      checks: checkPort([failedCheck]),
+      rules: { read: async () => ({ ...rules, requiredStatusCheck: "none" }) },
+    });
+    expect(await decide(host)).toEqual({ outcome: "proceed", verdict: "allowed" });
+  });
+
+  it.each([
+    { name: "no reported checks", checks: checkPort([]) },
+    { name: "unavailable checks", checks: { ...checkPort([]), readRequiredChecks: unexpected("the check run") } },
+  ])("keeps the step's own reading when the explanation has $name", async ({ checks }) => {
+    const host = changingHost(allowed, {
+      checks,
+      rules: { read: async () => ({ ...rules, requiredStatusCheck: "none" }) },
+    });
+    expect(await decide(host, { checks: await checkReading("failed") })).toMatchObject({
+      outcome: "stop", reason: "checks-failed",
+    });
+  });
+
+  it("calls the step's reader after the explanation's checks", async () => {
+    const host = changingHost(allowed, {
+      checks: checkPort([failedCheck]),
+      rules: { read: async () => ({ ...rules, requiredStatusCheck: "none" }) },
+    });
+    expect(await decide(host, { checks: () => checkReading("green") })).toEqual({ outcome: "proceed", verdict: "allowed" });
+  });
+
   it.each([
     { name: "allowed", next: allowed, outcome: { outcome: "proceed", verdict: "allowed" } },
     { name: "behind", next: behind, outcome: { outcome: "reconcile", verdict: "behind" } },
@@ -381,6 +458,19 @@ describe("a check reading about another target", () => {
     { state: "stale-target", difference: "head", actual: otherHead },
     { state: "target-mismatch", difference: "repository", actual: "owner/other" },
   ] as const;
+
+  it.each([
+    { difference: "head", actual: otherHead, checkOverrides: { readHead: async () => otherHead } },
+    { difference: "repository", actual: "owner/other", checkOverrides: { resolveRepository: async () => "owner/other" } },
+  ])("says that the $difference moved even when a held merge needs review", async ({ difference, actual, checkOverrides }) => {
+    const ports = holdingHost({
+      checks: { ...checkPort([]), ...checkOverrides },
+      review: { read: async () => ({ state: "approval-required" }) },
+    });
+    expect(await decide(ports)).toEqual({
+      outcome: "target-moved", difference, actual, detail: expect.stringContaining(actual),
+    });
+  });
 
   it.each(cases)("says that the $difference moved, whatever the verdict is, for a reading it is given", async (
     { state, difference, actual },

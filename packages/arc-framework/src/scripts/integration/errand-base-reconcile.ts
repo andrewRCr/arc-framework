@@ -13,6 +13,9 @@ import { baseMergeCheckContinuation, BaseMergePrintedResultSchema } from "../bas
 import { ReviewContinuationSchema, reviewContinuation, type ContinuedResult, type ReviewContinuation } from "../review-gate/core/review-continuation.js";
 import { stopOfferRemedy } from "../review-gate/core/review-stop-continuation.js";
 import { resolveReviewInvocation, type ReviewInvocationInput } from "../review-gate/runtime/invocation.js";
+import { openBeforeBaseMerge } from "../review-gate/runtime/errand-merge-act.js";
+import { StandardReviewPolicyCommandRequestSchema } from "../review-gate/policy/review-policy-driver.js";
+import { resolveAgain } from "../review-gate/review-resolve-continuations.js";
 import { selectErrandStatus } from "../review-gate/status-errand.js";
 import {
   BaseMergeInputSchema, BaseMergeResultSchema, blockedBaseMergeResult, mergeExpectedBase, readBaseMergeDependencyChange, type BaseMergeResult,
@@ -36,9 +39,12 @@ const AfterConflictPushSchema = ConflictResumeSchema.extend({
 const ConflictRecordSchema = z.strictObject({ version: z.literal(1), resume: ConflictResumeSchema });
 type ConflictResume = z.infer<typeof ConflictResumeSchema>;
 type ConflictContinue = Exclude<ErrandBaseReconcileInput, { kind: "reconcile-base" }>;
-export const ErrandBaseReconcileInputSchema = z.discriminatedUnion("kind", [
-  z.strictObject({ ...reconcileCommon, kind: z.literal("reconcile-base"), manual: z.boolean(),
-    plan: ReconcilePlanSchema.optional() }),
+const reconcileStart = { ...reconcileCommon, kind: z.literal("reconcile-base"), plan: ReconcilePlanSchema.optional() };
+export const ErrandBaseReconcileInputSchema = z.union([
+  z.strictObject({ ...reconcileStart, manual: z.literal(false), beforeApproval: z.literal(true),
+    mergeAct: StandardReviewPolicyCommandRequestSchema.refine(request => request.errandAct === "merge") }),
+  z.strictObject({ ...reconcileStart, manual: z.literal(false), beforeApproval: z.undefined().optional() }),
+  z.strictObject({ ...reconcileStart, manual: z.literal(true) }),
   ConflictResumeSchema.extend(extendResume),
   AfterConflictPushSchema,
 ]);
@@ -62,7 +68,7 @@ export function continueErrandBaseReconcile(result: ErrandBaseReconcileResult): 
 
 type ReconcileContext = ReviewInvocationInput & {
   identity: string;
-  authority: Pick<ErrandMergeDependencies, "readCurrentIdentity" | "refreshTarget">;
+  authority: Pick<ErrandMergeDependencies, "readCurrentIdentity" | "refreshTarget" | "readClosure">;
 };
 
 function retry(input: ErrandBaseReconcileInput, invariant: string, correction: string): ReviewContinuation {
@@ -135,6 +141,15 @@ async function startReconcile(input: Extract<ErrandBaseReconcileInput, { kind: "
   const target = await authority.refreshTarget(request.approvedTarget);
   const mismatch = validateErrandMergeBinding(request, { identity, target, baseOid: null });
   if (mismatch !== null) throw new Error(mismatch.detail);
+  if (input.beforeApproval && !input.manual) {
+    const closure = await authority.readClosure(identity, target, input.expectedBase);
+    const blocker = closure === undefined ? undefined : openBeforeBaseMerge(closure)?.blockers[0];
+    if (blocker !== undefined) return {
+      ...blockedBaseMergeResult({ reason: "operational-failure", detail: blocker.remedy,
+        expectedBase: input.expectedBase, expectedHead: target.headSha }),
+      continuation: { kind: "remedy", remedy: resolveAgain(blocker.remedy, "After settling the review, recheck the Errand merge", input.mergeAct) },
+    };
+  }
   const path = await conflictRecordPath(context);
   const previous = await readConflictRecord(path);
   const recordedConflictPaths = previous?.expectedBase === input.expectedBase && isDeepStrictEqual(previous.request, request)

@@ -62,7 +62,7 @@ async function explain(ports: HostHoldPorts, flags = { draft: false, lockLifted:
 
 describe("explaining a held merge", () => {
   it("stops with every finding, keeping failed and unfinished checks and their witnesses distinct", async () => {
-    const checks = [failedCheck, pendingCheck, greenCheck];
+    const checks = [pendingCheck, failedCheck, greenCheck];
     const result = await explain(portsWith({
       checks: { ...checkPort(checks), emptyRollupRequiresReport: true },
       review: { read: async () => ({ state: "changes-requested", blockingReviews: [review] }) },
@@ -73,10 +73,10 @@ describe("explaining a held merge", () => {
     expect(result).toMatchObject({
       effect: "stop",
       findings: [
-        { kind: "check-failed", check: failedCheck },
-        { kind: "check-unfinished", check: pendingCheck },
         { kind: "changes-requested", blockingReviews: [review] },
         { kind: "threads-open", urls: [threadUrl, null], count: 2 },
+        { kind: "check-failed", check: failedCheck },
+        { kind: "check-unfinished", check: pendingCheck },
       ],
       unread: [],
       otherRules: [],
@@ -190,15 +190,19 @@ describe("unread evidence for a held merge", () => {
   });
 
   it.each([
-    { other: "head", checkOverrides: { readHead: async () => "b".repeat(40) } },
-    { other: "repository", checkOverrides: { resolveRepository: async () => "owner/other" } },
-  ])("retries if the checks are for a different $other", async ({ other, checkOverrides }) => {
+    { state: "stale-target", actual: { actualHeadSha: "b".repeat(40) }, checkOverrides: { readHead: async () => "b".repeat(40) } },
+    { state: "target-mismatch", actual: { actualRepository: "owner/other" },
+      checkOverrides: { resolveRepository: async () => "owner/other" } },
+  ])("returns $state when the checks are for a different target", async ({ state, actual, checkOverrides }) => {
     const checks = { ...checkPort([failedCheck]), ...checkOverrides };
-    const result = await explain(portsWith({ checks }));
+    const result = await explainHostHold(
+      { target, draft: false, lockLifted: false }, portsWith({ checks }), new AbortController().signal,
+    );
 
-    expect(result).toMatchObject({ effect: "retry", findings: [], otherRules: [] });
-    expect(result.unread).toEqual([expect.stringContaining(`different ${other}`)]);
-    expect(result.detail).toContain(`different ${other}`);
+    expect(result).toEqual({ kind: "target-moved", checks: {
+      schemaVersion: 1, mode: "review-checks-observe", repository: actual.actualRepository ?? target.repository,
+      pullRequest: target.pullRequest, headSha: target.headSha, state, nextAction: "stop", ...actual,
+    } });
   });
 });
 
@@ -261,7 +265,10 @@ describe("recomputing an unexplained hold", () => {
       { target, draft: false, lockLifted: false }, ports, new AbortController().signal,
     );
 
-    expect(result).toEqual({ kind: "verdict-changed", reading });
+    expect(result).toEqual({ kind: "verdict-changed", reading, rules: defaultRules, checks: {
+      schemaVersion: 1, mode: "review-checks-observe", repository: target.repository, pullRequest: target.pullRequest,
+      headSha: target.headSha, state: "not-required", nextAction: "complete", checks: [],
+    } });
   });
 });
 

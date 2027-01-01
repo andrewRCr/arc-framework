@@ -5,7 +5,7 @@ import type { IntegrationCheckpointDependencies } from "../../../../src/scripts/
 import { runIntegrationCheckpoint } from "../../../../src/scripts/integration/checkpoint-reconcile.js";
 import type { ReviewClosure } from "../../../../src/scripts/review-gate/review-closure-schema.js";
 import type { HostReviewStatus } from "../../../../src/scripts/review-gate/host-review.js";
-import { checkpointDependencies, checkReading, hostAnswering } from "../../../helpers/integration-checkpoint.js";
+import { checkpointDependencies, checkReading, checksReader, hostAnswering } from "../../../helpers/integration-checkpoint.js";
 import { unavailableBaseDrift } from "../../../../src/lib/git/base-distance.js";
 
 type Drift = Awaited<ReturnType<IntegrationCheckpointDependencies["readDrift"]>>;
@@ -27,7 +27,7 @@ function singleton(closure: ReviewClosure, hostReview: HostReviewStatus = { stat
     readLandingReads: async () => null,
     readLandingFixes: async () => [{ fixId: "fix-after-publication", shippedOutcomeChanged: true, addsDeferral: false }],
     readSingleton: async () => ({ readBoundary: async head => ({ composeReady: async (lifecycle, approvedBase) => ({
-      checkReading: checkReading(requiredChecks, [{ name: "build", state: requiredChecks }]),
+      readChecks: checksReader(checkReading(requiredChecks, [{ name: "build", state: requiredChecks }])),
       approvedHead: head, approvedBase, requirementSummary: { conclusion: "satisfied", requirements: [] },
       statusSummary: { lifecycle, requiredChecks, hostReview,
         ...(requiredChecks === "pending" ? { checkEvidence: [{ name: "build", state: "pending" as const }] } : {}),

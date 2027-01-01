@@ -4,7 +4,8 @@ import { checkpointIntegration } from "../../../../src/scripts/integration/check
 import { HEAD_CHECKS_UNREPORTED_NOTE as unreported, observeRequiredChecks } from "../../../../src/scripts/review-gate/checks-await.js";
 import { createGhRequiredChecksPort } from "../../../../src/scripts/review-gate/hosts/github/checks-await.js";
 import { createGhHostHoldPorts } from "../../../../src/scripts/review-gate/hosts/github/host-hold-ports.js";
-import { checkpointDependencies } from "../../../helpers/integration-checkpoint.js";
+import { rereadHeadChecks } from "../../../../src/scripts/review-gate/hosts/github/published-check-observation.js";
+import { checkpointDependencies, checkSummary } from "../../../helpers/integration-checkpoint.js";
 import { publishedCheckHost, publishedTarget, pullRequestRun } from "../../../helpers/github-published-checks.js";
 
 function checkpoint(host: ReturnType<typeof publishedCheckHost>) {
@@ -20,9 +21,11 @@ function checkpoint(host: ReturnType<typeof publishedCheckHost>) {
       port: createGhRequiredChecksPort(host, publishedTarget.headSha),
       signal: new AbortController().signal, waitForFirstReport: async () => {},
     });
-    if (checks.state === "stale-target" || checks.state === "target-mismatch") throw new Error("head moved");
-    return { ...result, checkReading: checks, statusSummary: { ...result.statusSummary, requiredChecks: checks.state,
-      requiredChecksDetail: "detail" in checks ? checks.detail : undefined, checkEvidence: checks.checks,
+    const readChecks = async () => {
+      const later = await rereadHeadChecks(publishedTarget, host);
+      return { checkReading: later, summary: checkSummary(later) };
+    };
+    return { ...result, readChecks, statusSummary: { ...result.statusSummary, ...checkSummary(checks),
       hostReview: { state: "approval-required" } } };
   };
   deps.hostMerge = { openPorts: head => createGhHostHoldPorts(host, head), readMergeLock: async () => "none" };

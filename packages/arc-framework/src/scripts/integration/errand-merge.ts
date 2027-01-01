@@ -37,7 +37,7 @@ import {
   askErrandHost, describeHeldErrandMerge, describeRefusedErrandMerge, errandMergeArgv, errandResultFrame, exactRetry,
   type PlannedErrandMerge,
 } from "./errand-merge-host.js";
-import { relockAfterAttempt, unreadPlanDetail } from "./merge-approval-kept.js";
+import { lastReadTarget, relockAfterAttempt, unreadPlanDetail } from "./merge-approval-kept.js";
 import { boundedDetail, describeMovedTarget } from "./merge-host.js";
 import { SpineRemedySchema, spineRemedy, type SpineRemedy } from "./spine-refusal.js";
 import type { ReconcilePlan } from "../base/reconcile-measure.js";
@@ -127,6 +127,7 @@ const mergedShape = {
   providerMergeId: z.string().trim().min(1).nullable(),
   close: ErrandCloseStateSchema.optional(),
   acceptedRisk: AcceptedReviewRiskSchema.optional(),
+  note: z.string().trim().min(1).optional(),
 };
 
 /** Closed result for one Errand terminal merge attempt. */
@@ -350,11 +351,13 @@ async function closeMergedGeneration(request: ErrandMergeRequest, providerMergeI
     "Resolve the reported condition") };
 }
 
+type LandingFacts = { acceptedRisk?: AcceptedReviewRisk; note?: string };
+
 async function mergedResult(
   request: ErrandMergeRequest,
   providerMergeId: string | null,
   dependencies: ErrandMergeDependencies,
-  facts: { acceptedRisk?: AcceptedReviewRisk; confirmationDetail?: string } = {},
+  facts: LandingFacts & { confirmationDetail?: string } = {},
 ): Promise<ErrandMergeResult> {
   const close = await closeMergedGeneration(request, providerMergeId, dependencies, facts.confirmationDetail);
   const pending = close !== undefined && close.state !== "closed" ? close : undefined;
@@ -370,6 +373,7 @@ async function mergedResult(
     providerMergeId,
     ...(close === undefined ? {} : { close }),
     ...(facts.acceptedRisk === undefined ? {} : { acceptedRisk: facts.acceptedRisk }),
+    ...(facts.note === undefined ? {} : { note: facts.note }),
   });
 }
 
@@ -492,12 +496,12 @@ export function finalPlanIsExact(
 
 /** put the draft lock back after an attempt that stopped, or return the result where it may still be off */
 async function relock(request: ErrandMergeRequest, dependencies: ErrandMergeDependencies, target: IntegrationMergeTarget, baseOid: string | null,
-  stopped: { detail: string; diagnostics?: LockReleaseResult["diagnostics"] }): Promise<ErrandMergeStop | undefined> {
+  stopped: { detail: string; diagnostics?: LockReleaseResult["diagnostics"]; observedTarget?: IntegrationMergeTarget }): Promise<ErrandMergeStop | undefined> {
   const leftOff = await relockAfterAttempt(dependencies, { followed: stopped.detail, lastRead: target });
   if (leftOff === undefined) return undefined;
   const { detail, lockRequest } = leftOff;
-  return operationFailedResult(request, "lock-operation-failed", detail, target, baseOid, { diagnostics: stopped.diagnostics,
-    remedy: lockRequest === null ? undefined : lockAgainRemedy(lockRequest, errandMergeArgv(request), request) });
+  return operationFailedResult(request, "lock-operation-failed", detail, stopped.observedTarget ?? target, baseOid,
+    { diagnostics: stopped.diagnostics, remedy: lockRequest === null ? undefined : lockAgainRemedy(lockRequest, errandMergeArgv(request), request) });
 }
 
 async function withReheldTarget(
@@ -676,7 +680,7 @@ function blockedPlanResult(request: ErrandMergeRequest, final: Extract<ErrandMer
     return parseStop({
       ...common,
       state: "host-refused",
-      nextAction: "stop",
+      nextAction: "retry",
       reason: "host-refused",
       continuation: exactRetry(
         request,
@@ -731,8 +735,8 @@ async function runErrandMerge(request: ErrandMergeRequest, dependencies: ErrandM
   if (closure !== undefined && closure.blockers.length > 0) return errandClosureRefusal(request, final, closure);
   if (observeAfterBaseMove) return errandBaseObservationRetry(request, final);
   const merge = { request, target, method, final };
-  const held = await stopOnHostAnswer(merge, { lockLifted: false, checks: await dependencies.observeChecks(target) }, dependencies);
-  if (held !== undefined) return held;
+  const { stopped, note } = await stopOnHostAnswer(merge, { lockLifted: false, checks: await dependencies.observeChecks(target) }, dependencies);
+  if (stopped !== undefined) return stopped;
   let current: ErrandMergeRequest["identity"];
   try {
     current = await dependencies.readCurrentIdentity();
@@ -740,28 +744,29 @@ async function runErrandMerge(request: ErrandMergeRequest, dependencies: ErrandM
     return observationFailureResult(request, error, "identity-observation-failed", final.target, final.baseOid);
   }
   return validateErrandMergeBinding(request, { identity: current, target: final.target, baseOid: final.baseOid })
-    ?? sendErrandMerge(merge, current, standingAcceptedRisk(closure), dependencies);
+    ?? sendErrandMerge(merge, current, { acceptedRisk: standingAcceptedRisk(closure), note }, dependencies);
 }
 
-/** ask the host about the merge, and return the result where it does not go ahead, with a lifted lock put back first */
+/** keep the host's note if the merge can go ahead, or restore the draft lock before reporting a stop */
 async function stopOnHostAnswer(merge: PlannedErrandMerge, reading: { lockLifted: boolean; checks?: RequiredChecksObservationResult },
-  dependencies: ErrandMergeDependencies): Promise<ErrandMergeStop | undefined> {
+  dependencies: ErrandMergeDependencies): Promise<{ stopped?: ErrandMergeStop; note?: string }> {
   const { request, target, final } = merge;
   const { outcome, mergeLock } = await askErrandHost(merge, reading, dependencies.hostMerge);
-  const stop = (result: ErrandMergeStop, at = target) => reading.lockLifted ? withReheldTarget(request, dependencies, at, final.baseOid, result) : result;
-  if (outcome.outcome === "proceed") return undefined;
+  if (outcome.outcome === "proceed") return { note: outcome.note };
   if (outcome.outcome === "target-moved") {
-    // the lock goes back on the pull request the host reported, since the approved target no longer finds it
     const { liveTarget, detail } = describeMovedTarget(target, outcome);
-    return stop(invalidatedResult(request, "target-moved", boundedDetail(detail, "The pull request moved after the approval."), liveTarget, final.baseOid),
-      liveTarget);
+    const stopped = invalidatedResult(request, "target-moved", boundedDetail(detail, "The pull request moved after the approval."), liveTarget, final.baseOid);
+    const reheld = reading.lockLifted ? await relock(request, dependencies, lastReadTarget(target, liveTarget), final.baseOid,
+      { detail: stopped.detail, observedTarget: liveTarget }) : undefined;
+    return { stopped: reheld ?? stopped };
   }
-  if (outcome.outcome === "reconcile") return stop(reconcileResult(request, final, BEHIND_HEAD_PLAN));
-  return stop(parseStop(describeHeldErrandMerge(merge, { outcome, mergeLock }, reading.checks)));
+  const result = outcome.outcome === "reconcile" ? reconcileResult(request, final, BEHIND_HEAD_PLAN)
+    : parseStop(describeHeldErrandMerge(merge, { outcome, mergeLock }, reading.checks));
+  return { stopped: reading.lockLifted ? await withReheldTarget(request, dependencies, target, final.baseOid, result) : result };
 }
 
 /** lift the lock, read the host once more and send the merge; every stop from here on puts the lock back */
-async function sendErrandMerge(merge: PlannedErrandMerge, identity: ErrandMergeRequest["identity"], acceptedRisk: AcceptedReviewRisk | undefined,
+async function sendErrandMerge(merge: PlannedErrandMerge, identity: ErrandMergeRequest["identity"], facts: LandingFacts,
   dependencies: ErrandMergeDependencies): Promise<ErrandMergeResult> {
   const { request, target, final: { baseOid } } = merge;
   const reheld = (result: ErrandMergeStop) => withReheldTarget(request, dependencies, target, baseOid, result);
@@ -773,8 +778,8 @@ async function sendErrandMerge(merge: PlannedErrandMerge, identity: ErrandMergeR
   }
   if (release.state !== "released" && release.state !== "no-lock") return reheld(refusedLockResult(merge, release.diagnostics));
   try {
-    const held = release.state === "released" ? await stopOnHostAnswer(merge, { lockLifted: true }, dependencies) : undefined;
-    return held ?? await settleErrandMerge(merge, acceptedRisk, dependencies);
+    const answer = release.state === "released" ? await stopOnHostAnswer(merge, { lockLifted: true }, dependencies) : {};
+    return answer.stopped ?? await settleErrandMerge(merge, { ...facts, note: answer.note ?? facts.note }, dependencies);
   } catch (error) {
     return reheld(observationFailureResult(request, error, "provider-operation-failed", target, baseOid));
   }
@@ -811,7 +816,7 @@ function unknownOutcomeResult(request: ErrandMergeRequest, observedTarget: Integ
 }
 
 /** send the merge once, and give the result its answer leaves */
-async function settleErrandMerge(merge: PlannedErrandMerge, acceptedRisk: AcceptedReviewRisk | undefined,
+async function settleErrandMerge(merge: PlannedErrandMerge, facts: LandingFacts,
   dependencies: ErrandMergeDependencies): Promise<ErrandMergeResult> {
   const { request, target, method, final: { baseOid } } = merge;
   let merged: PinnedMergeResult;
@@ -826,14 +831,14 @@ async function settleErrandMerge(merge: PlannedErrandMerge, acceptedRisk: Accept
       return unknownOutcomeResult(request, target, baseOid, { mutationDetail, confirmationDetail: failureDetail(confirmationError) });
     }
     return confirmed.merged
-      ? mergedResult(request, confirmed.providerMergeId, dependencies, { acceptedRisk, confirmationDetail: confirmed.confirmationDetail })
+      ? mergedResult(request, confirmed.providerMergeId, dependencies, { ...facts, confirmationDetail: confirmed.confirmationDetail })
       : withReheldTarget(request, dependencies, target, baseOid, operationFailedResult(request, "provider-operation-failed", mutationDetail, target, baseOid));
   }
   switch (merged.state) {
-    case "merged": return mergedResult(request, merged.providerMergeId, dependencies, { acceptedRisk });
+    case "merged": return mergedResult(request, merged.providerMergeId, dependencies, facts);
     case "merge-outcome-unknown":
       // the close this prints reads the landing, base included, from the host before it removes anything
-      return merged.hostMerged ? mergedResult(request, null, dependencies, { acceptedRisk, confirmationDetail: merged.confirmationDetail })
+      return merged.hostMerged ? mergedResult(request, null, dependencies, { ...facts, confirmationDetail: merged.confirmationDetail })
         : unknownOutcomeResult(request, merged.target, baseOid, merged);
     case "head-moved": {
       const movedTarget = { ...merged.target, headSha: merged.actualHead };
@@ -841,7 +846,7 @@ async function settleErrandMerge(merge: PlannedErrandMerge, acceptedRisk: Accept
         invalidatedResult(request, "target-moved", merged.detail, movedTarget, baseOid));
     }
     case "refused":
-    case "base-currentness-required": return settleRefusedMerge(merge, merged, acceptedRisk, dependencies);
+    case "base-currentness-required": return settleRefusedMerge(merge, merged, facts.acceptedRisk, dependencies);
     case "operation-failed": return withReheldTarget(request, dependencies, merged.target, baseOid,
       operationFailedResult(request, "provider-operation-failed", boundedDetail(merged.detail, "The merge request failed."), merged.target, baseOid));
   }

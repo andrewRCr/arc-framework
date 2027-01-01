@@ -100,7 +100,7 @@ export async function resolveMergeMethod(
   if (policy.mergeQueue) {
     const invariant = "This branch merges through a queue.";
     const correction = "Add the pull request to the queue on GitHub and mark it ready first if it is a draft.";
-    const close = "After it merges, ARC closes an Errand fully. For a design unit, closing stops and keeps the checkout.";
+    const close = "After it merges, ARC closes an Errand fully. For a design unit, resume its integration, which confirms the merge.";
     return {
       schemaVersion: 1,
       mode: "review-merge-method-resolve",

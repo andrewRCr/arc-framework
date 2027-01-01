@@ -5,7 +5,7 @@ import { describeMergeWithoutReview } from "../../../../src/scripts/review-gate/
 describe("merging without a required review", () => {
   it.each([
     { workItem: "errand", closes: /ARC closes the Errand fully\.$/u },
-    { workItem: "design-unit", closes: /closing the design unit stops and keeps the checkout\.$/u },
+    { workItem: "design-unit", closes: /resume the design unit's integration, which confirms the merge and archives the unit\.$/u },
   ] as const)("says who can merge on GitHub and what ARC closes afterwards for a $workItem", ({ workItem, closes }) => {
     const text = describeMergeWithoutReview({ workItem, mergeLock: "none" });
     expect(text).toMatch(/^A person whose account may bypass the branch's rules can merge the pull request on GitHub\./u);

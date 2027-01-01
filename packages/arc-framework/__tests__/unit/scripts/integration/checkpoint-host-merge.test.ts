@@ -4,6 +4,7 @@ import { readCommandResult } from "../../../../src/handlers/command-result-readi
 import { recordReferences } from "../../../../src/lib/store/identity.js";
 import type { BaseMergePort } from "../../../../src/scripts/base/merge.js";
 import { checkpointIntegration, type IntegrationCheckpointDependencies } from "../../../../src/scripts/integration/checkpoint.js";
+import { continueCheckpoint } from "../../../../src/scripts/integration/checkpoint-continuation.js";
 import { runIntegrationCheckpoint } from "../../../../src/scripts/integration/checkpoint-reconcile.js";
 import type { BranchRules } from "../../../../src/scripts/review-gate/branch-rules.js";
 import { HEAD_CHECKS_UNREPORTED_NOTE, type RequiredCheck, type RequiredChecksObservationResult } from
@@ -13,7 +14,8 @@ import type { HostMergeReading } from "../../../../src/scripts/review-gate/host-
 import { resolveMergeMethod, type MergeMethod, type MergeMethodPolicyPort } from "../../../../src/scripts/review-gate/merge-method.js";
 import type { ReviewClosure } from "../../../../src/scripts/review-gate/review-closure-schema.js";
 import { verificationTaskList } from "../../../fixtures/verification-task.js";
-import { checkpointDependencies, checkReading, hostAnswering } from "../../../helpers/integration-checkpoint.js";
+import { crowdedHold } from "../../../helpers/host-merge-answers.js";
+import { checkpointDependencies, checkReading, checksReader, checkSummary, hostAnswering } from "../../../helpers/integration-checkpoint.js";
 import { createReviewHarness } from "../../../helpers/store/review-harness.js";
 
 type Reading = Extract<HostMergeReading, { state: "read" }>;
@@ -58,19 +60,15 @@ interface Arranged {
   ports?: Partial<HostHoldPorts>;
   mergeLock?: "draft" | "none";
   checks?: RequiredChecksObservationResult;
+  /** the read at the checkpoint's last step, where it finds something other than `checks` */
+  readChecks?: ReturnType<typeof checksReader>;
   method?: MergeMethod;
   overrides?: Partial<IntegrationCheckpointDependencies>;
 }
 
-function statusOf(checks: RequiredChecksObservationResult) {
-  if (checks.state === "stale-target" || checks.state === "target-mismatch") throw new Error("The composition refuses this reading.");
-  return { requiredChecks: checks.state, checkEvidence: checks.checks,
-    ...("detail" in checks && checks.detail !== undefined ? { requiredChecksDetail: checks.detail } : {}) };
-}
-
 /** a published design unit over a base that moved apart from it, at a host that answers as arranged */
-function designUnit({ reading = allowed, ports = {}, mergeLock = "none", checks = checkReading("green"), method = "merge",
-  overrides = {} }: Arranged = {}) {
+function designUnit({ reading = allowed, ports = {}, mergeLock = "none", checks = checkReading("green"),
+  readChecks = checksReader(checks), method = "merge", overrides = {} }: Arranged = {}) {
   const deps = checkpointDependencies();
   const handles: string[] = [];
   const dependencies: IntegrationCheckpointDependencies = { ...deps, boundarySchemaVersion: 2,
@@ -82,8 +80,8 @@ function designUnit({ reading = allowed, ports = {}, mergeLock = "none", checks 
     readCandidate: async () => { throw new Error("a design unit reads no Candidate"); },
     readClosure: async () => ({ blockers: [], retired: [] }),
     readSingleton: async () => ({ readBoundary: async head => ({ composeReady: async (lifecycle, approvedBase) => ({
-      checkReading: checks, approvedHead: head, approvedBase, requirementSummary: { conclusion: "satisfied", requirements: [] },
-      statusSummary: { lifecycle, ...statusOf(checks), changeRequest: { repository: "owner/repo", pullRequest: 42,
+      readChecks, approvedHead: head, approvedBase, requirementSummary: { conclusion: "satisfied", requirements: [] },
+      statusSummary: { lifecycle, ...checkSummary(checks), changeRequest: { repository: "owner/repo", pullRequest: 42,
         baseRef: "main", headRef: "feat/example", headSha: head, state: "open" } },
     }) }) }),
     resolveMergeMethod: async (repository, stackPosition) => ({ schemaVersion: 1, mode: "review-merge-method-resolve", repository,
@@ -112,6 +110,9 @@ describe("what the host's answer gives a checkpoint", () => {
     const { result, handles } = await checkpoint();
     expect(result).toMatchObject({ state: "ready", nextAction: "request-approval" });
     expect(handles).toHaveLength(1);
+    expect(continueCheckpoint(result)).toMatchObject({
+      continuation: { reference: { value: handles[0], lifetime: expect.stringContaining("merge method still match") } },
+    });
   });
 
   it("asks to be run again where the host does not answer in time", async () => {
@@ -135,7 +136,7 @@ describe("what the host's answer gives a checkpoint", () => {
     { name: "a missing review", ports: explaining({ review: { read: async () => ({ state: "approval-required" }) } }),
       evidence: { ...nothingFound, findings: [{ kind: "review-required" }] },
       says: ["A review is required. Get approval on the pull request.", "whose account may bypass the branch's rules can merge",
-        "closing the design unit stops and keeps the checkout"] },
+        "resume the design unit's integration, which confirms the merge and archives the unit"] },
     { name: "requested changes", evidence: { ...nothingFound, findings: [{ kind: "changes-requested", blockingReviews: changesRequested }] },
       ports: explaining({ review: { read: async () => ({ state: "changes-requested", blockingReviews: changesRequested }) } }),
       says: ["Changes requested by reviewer. Address the feedback and ask for another review."] },
@@ -145,7 +146,7 @@ describe("what the host's answer gives a checkpoint", () => {
     { name: "a rule ARC does not read", ports: explaining(branchRules({ otherRules: ["required signatures"] })),
       evidence: { ...nothingFound, otherRules: ["required signatures"] },
       says: ["ARC could not find what holds it", "required signatures"] },
-    { name: "a running check and a missing review", evidence: { ...nothingFound, findings: [unfinished, { kind: "review-required" }] },
+    { name: "a running check and a missing review", evidence: { ...nothingFound, findings: [{ kind: "review-required" }, unfinished] },
       ports: explaining({ review: { read: async () => ({ state: "approval-required" }) } }, [{ name: "CI", state: "pending" }]),
       says: ["Check CI is unfinished.", "A review is required."] },
   ] as const)("stops on a merge held by $name, and says how to clear it", async ({ ports, evidence, says }) => {
@@ -207,17 +208,55 @@ describe("what the host's answer gives a checkpoint", () => {
 });
 
 describe("a branch that names no check", () => {
-  const text = "The pull request's required checks must pass on this head. Resolve the reported check condition, then retry the "
-    + `checkpoint: ${command}.`;
+  const waiting = "Check CI is unfinished. Wait for the checks to finish, then continue.";
   it.each([
-    { checks: pending, detail: "Checks on this head are pending. Retry after the pull request's checks pass." },
-    { checks: failed, detail: "Checks on this head are failed. Retry after the pull request's checks pass." },
-    { checks: unavailable, detail: unavailable.detail },
-  ])("stops on its own runs' $checks.state reading as it did before the host was asked", async ({ checks, detail }) => {
-    const { result, handles } = await checkpoint({ checks, ports: namesNoCheck });
+    { name: "pending runs", checks: checkReading("pending", [{ name: "Lint", state: "pending" }, { name: "CI", state: "pending" }]),
+      detail: `Check Lint is unfinished. ${waiting}` },
+    { name: "a failed run", checks: failed, detail: "Check CI failed. Fix the failure and rerun the check." },
+    { name: "unavailable runs", checks: unavailable, detail: `${unavailable.detail} Retry reading the host evidence.` },
+    { name: "a draft waiting for a run", checks: pending, reading: { ...allowed, draft: true }, mergeLock: "draft",
+      detail: `${waiting} If one runs only on a ready pull request, or starts again when it is marked ready, `
+        + "mark the pull request ready on GitHub, let the checks finish, and continue." },
+  ] as const)("explains a stop for $name and gives the checkpoint command", async ({ detail, ...arranged }) => {
+    const { result, handles } = await checkpoint({ ...arranged, ports: namesNoCheck });
     expect(result).toMatchObject({ state: "blocked", nextAction: "stop", reason: "composition-unavailable", detail,
-      payload: { detail }, remedy: { text, argv: rerun } });
+      payload: { detail }, remedy: { invariant: detail, text: `${detail} Run the checkpoint again: ${command}.`, argv: rerun } });
     expect(handles).toEqual([]);
+  });
+
+  /** a checkpoint whose runs changed while its merge gate ran, with each step it took from there */
+  async function changedDuringGate(from: RequiredChecksObservationResult, to: RequiredChecksObservationResult, arranged: Arranged = {}) {
+    const steps: string[] = [], tree = oid("d");
+    const composed: unknown[] = [];
+    const { dependencies } = designUnit({ ports: namesNoCheck, ...arranged, checks: from,
+      readChecks: async () => { steps.push("checks"); return checksReader(to)(); } });
+    const result = await checkpointIntegration(request, { ...dependencies,
+      mergeGate: { readHeadTree: async () => tree,
+        run: async () => { steps.push("gate"); return { kind: "result", exitCode: 0, result: { status: "none declared", tree, checks: [] } } as never; } },
+      createHandle: async input => { composed.push(input.statusSummary); return dependencies.createHandle(input); } });
+    return { result, steps, composed };
+  }
+
+  it("offers the merge where a run passed while the merge gate ran, and shows that reading alone", async () => {
+    const { result, steps, composed } = await changedDuringGate({ ...pending, detail: "CI has not finished." } as typeof pending, checkReading("green"));
+    expect(result).toMatchObject({ state: "ready", nextAction: "request-approval" });
+    expect(steps).toEqual(["gate", "checks"]);
+    expect(composed).toEqual([expect.objectContaining(checkSummary(checkReading("green")))]);
+    expect(composed[0]).not.toHaveProperty("requiredChecksDetail");
+  });
+
+  it("stops where a run failed while the merge gate ran", async () => {
+    const { result, composed } = await changedDuringGate(checkReading("green"), failed);
+    expect(result).toMatchObject({ state: "blocked", reason: "composition-unavailable",
+      detail: "Check CI failed. Fix the failure and rerun the check." });
+    expect(composed).toEqual([]);
+  });
+
+  it("reads no run again where the host holds the merge", async () => {
+    const { result, steps } = await changedDuringGate(checkReading("green"), failed,
+      { reading: held, ports: explaining({ review: { read: async () => ({ state: "approval-required" }) } }) });
+    expect(result).toMatchObject({ state: "blocked", reason: "host-rules-unmet" });
+    expect(steps).toEqual(["gate"]);
   });
 });
 
@@ -324,6 +363,13 @@ describe("what a stop's text adds", () => {
     expect(result).toMatchObject({ reason: "host-rules-unmet", remedy: { text: expect.stringContaining("mark the pull request ready") } });
   });
 
+  it("prints the missing review and open thread even with eighty running checks", async () => {
+    const { result } = await checkpoint({ reading: held, ports: crowdedHold });
+    const keepsReview = /A review is required.*Resolve 1 open review thread.*runner 1 is unfinished/u;
+    expect(result).toMatchObject({ detail: expect.stringMatching(keepsReview), remedy: { text: expect.stringMatching(keepsReview) } });
+    expect(readCommandResult(result).text).toMatch(keepsReview);
+  });
+
   it("prints each finding once, then the command to run again", async () => {
     const { result } = await checkpoint({ reading: held, ports: missingReview });
     const { stream, text } = readCommandResult(result);
@@ -391,7 +437,8 @@ describe("a delivery's checkpoint", () => {
           headRef: "feat/example", headSha: HEAD, baseRef: "main", state: "open" } } }),
       composeReady: async input => {
         const ready = await deps.composeReady(input);
-        return { ...ready, checkReading: checks, statusSummary: { ...ready.statusSummary, requiredChecks: statusOf(checks).requiredChecks } };
+        return { ...ready, readChecks: async () => { throw new Error("A delivery reads its checks once."); },
+          statusSummary: { ...ready.statusSummary, requiredChecks: checkSummary(checks).requiredChecks } };
       },
       hostMerge: { openPorts: () => { throw new Error("A delivery does not ask for the host's verdict."); },
         readMergeLock: async () => { throw new Error("A delivery reads no lock here."); } },
@@ -404,6 +451,14 @@ describe("a delivery's checkpoint", () => {
   ])("shows ARC's own $checks.state reading and asks the host nothing", async ({ checks, line }) => {
     await expect(delivery(checks)).resolves.toMatchObject({ state: "ready", payload: { interlockSurface: { machineEvidence: {
       text: expect.stringContaining(line) } } } });
+  });
+
+  it("says that a change to merge policy ends the checkpoint", async () => {
+    const result = await delivery(checkReading("green"));
+    expect(result).toMatchObject({ state: "ready", payload: { mergeMethod: { stackPosition: "top" } } });
+    expect(continueCheckpoint(result)).toMatchObject({
+      continuation: { reference: { lifetime: expect.stringContaining("merge policy still match") } },
+    });
   });
 
   it("keeps the checkpoint's own remedy for a method the repository forbids", async () => {

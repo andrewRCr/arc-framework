@@ -906,7 +906,7 @@ describe("Errand merge operation", () => {
 
     await expect(mergeErrand(request, value)).resolves.toMatchObject({
       state: stateName,
-      nextAction: "stop",
+      nextAction: stateName === "host-refused" ? "retry" : "stop",
       reason,
       coordinates: { observedBaseOid: oid("b"), observedTarget: approvedTarget },
       continuation: { kind: continuationKind },
@@ -942,7 +942,7 @@ describe("Errand merge operation", () => {
 
     await expect(mergeErrand(request, value)).resolves.toMatchObject({
       state: "host-refused",
-      nextAction: "stop",
+      nextAction: "retry",
       continuation: {
         kind: "remedy",
         remedy: {

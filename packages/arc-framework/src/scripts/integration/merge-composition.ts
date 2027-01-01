@@ -392,7 +392,8 @@ export function createIntegrationMergeDependencies(options: ReviewInvocationInpu
       if (input.store.capabilities.stateOffBranch) {
         const observed = await readStoredLifecycleSummary({ cwd: input.cwd, store: input.reads?.live ?? input.store, workUnit, owner: input.workItem,
           projectId: input.projectId, archiveCadence: cadence, storageVersion: snapshot.version });
-        return { actualHead, lifecycleComplete: observed.summary.complete, lifecycleVersion: observed.recordVersion, target };
+        return { actualHead, lifecycleComplete: observed.summary.complete, lifecycleVersion: observed.recordVersion,
+          landingEvidenceUnread: observed.landingEvidenceUnread, target };
       }
       const lifecycle = await readLifecycleSummary(
         input.cwd,

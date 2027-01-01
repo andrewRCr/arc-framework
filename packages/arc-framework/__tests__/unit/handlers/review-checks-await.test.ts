@@ -1,10 +1,15 @@
 /** Timing composition and exact-target failure-log behavior at the review checks handler boundary. */
 
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { handleReviewChecksAwait, type ReviewChecksAwaitOptions } from "../../../src/handlers/review.js";
+import * as reviewHandler from "../../../src/handlers/review-handler.js";
+import * as config from "../../../src/lib/config/status-reader.js";
+import * as paths from "../../../src/lib/paths.js";
 import { createProductionSchemaRegistry } from "../../../src/production-schema-registry.js";
 import type { ChecksAwaitResult } from "../../../src/scripts/review-gate/checks-await.js";
+import * as mergeWait from "../../../src/scripts/review-gate/host-merge-await.js";
+import * as lockConfig from "../../../src/scripts/review-gate/hosts/local/merge-lock-config.js";
 
 const configuredTiming = async () => ({
   "review.checks_await_timeout_seconds": "900",
@@ -215,6 +220,8 @@ describe("handleReviewChecksAwait timing", () => {
 });
 
 describe("handleReviewChecksAwait for a merge", () => {
+  afterEach(() => { vi.restoreAllMocks(); });
+
   const headSha = "a".repeat(40);
   const target = { repository: "owner/repo", pullRequest: "42", headSha };
   const plainArgv = ["arc", "review", "checks", "await", "--repository", "owner/repo", "--pull-request", "42", "--head-sha", headSha];
@@ -229,6 +236,29 @@ describe("handleReviewChecksAwait for a merge", () => {
     detail: "Check test failed. A review is required." };
   const settled: ChecksAwaitResult = { ...base, state: "settled", nextAction: "complete", verdict: "held",
     findings: [{ kind: "review-required" }], detail: "A review is required." };
+
+  it.each([
+    { root: "/repo", method: "rebase", mergeLock: "draft" },
+    { root: null, method: null, mergeLock: "none" },
+  ])("passes method $method and lock $mergeLock to the merge wait", async ({ root, method, mergeLock }) => {
+    const { settings } = await config.readConfigSettings(process.cwd());
+    const readConfig = vi.spyOn(config, "readConfigSettings").mockResolvedValue({
+      settings: { ...settings, "merge.strategy": "rebase" }, defaultsApplied: [], warnings: [],
+    });
+    vi.spyOn(paths, "resolveArcRoot").mockReturnValue(root);
+    vi.spyOn(reviewHandler, "requireReviewRepository").mockResolvedValue();
+    vi.spyOn(lockConfig, "readMergeLockSetting").mockResolvedValue({ state: "value", value: "draft" });
+    const awaitMerge = vi.spyOn(mergeWait, "awaitHostMerge").mockResolvedValue(settled);
+    await handleReviewChecksAwait({ ...target, forMerge: true }, {
+      readTimingSettings: configuredTiming,
+      write: () => {},
+      setExitCode: code => { throw new Error(`Unexpected exit code ${code}`); },
+    });
+    expect(awaitMerge).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ headSha, forMerge: true }),
+      expect.objectContaining({ method, mergeLock }));
+    if (root === null) expect(readConfig).not.toHaveBeenCalled();
+    else expect(readConfig).toHaveBeenCalledExactlyOnceWith(root);
+  });
 
   /** run the command over a wait that ends as given, and read its result against the registered schema */
   async function run(options: Partial<ReviewChecksAwaitOptions>, end: ChecksAwaitResult | Error) {

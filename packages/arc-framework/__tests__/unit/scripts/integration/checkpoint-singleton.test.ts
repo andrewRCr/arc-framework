@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { checkpointIntegration, type IntegrationCheckpointDependencies } from "../../../../src/scripts/integration/checkpoint.js";
-import { checkpointDependencies, checkReading } from "../../../helpers/integration-checkpoint.js";
+import { checkpointDependencies, checkReading, checksReader } from "../../../helpers/integration-checkpoint.js";
 import { spineRemedy } from "../../../../src/scripts/integration/spine-refusal.js";
 
 it("routes a published singleton with an older publication boundary to pre-publication", async () => {
@@ -32,7 +32,7 @@ it("reports a moved singleton readiness observation without issuing a handle", a
   };
   deps.readCandidate = async () => { throw new Error("The singleton tried to read Candidate authority"); };
   deps.readSingleton = async () => ({ readBoundary: async head => ({ composeReady: async (lifecycle, approvedBase) => ({
-    checkReading: checkReading("green"), approvedHead: head, approvedBase, requirementSummary: { conclusion: "satisfied", requirements: [] },
+    readChecks: checksReader(checkReading("green")), approvedHead: head, approvedBase, requirementSummary: { conclusion: "satisfied", requirements: [] },
     statusSummary: { lifecycle, requiredChecks: "green", changeRequest: { repository: "owner/repo",
       pullRequest: 42, baseRef: "main", headRef: "feat/example", headSha: head, state: "open" } },
   }) }) });
@@ -56,7 +56,7 @@ it("names the command its port gives for a reserved hosted review still owed", a
     ["arc", "review", "hosted", "request", "-"], { schemaVersion: 1, target: { ...changeRequest, headSha: "c".repeat(40) },
       provider: "codex-pr", coverage: "complete" });
   deps.readSingleton = async () => ({ readBoundary: async head => ({ composeReady: async (lifecycle, approvedBase) => ({
-    checkReading: checkReading("green"), approvedHead: head, approvedBase, hostedRemedy: remedy,
+    readChecks: checksReader(checkReading("green")), approvedHead: head, approvedBase, hostedRemedy: remedy,
     requirementSummary: { conclusion: "pending", requirements: [{ id: "hosted-review-reservation", state: "pending",
       detail: "The reserved hosted source `codex-pr` has produced no verdict-bearing review." }] },
     statusSummary: { lifecycle, requiredChecks: "green", changeRequest: { ...changeRequest, baseRef: "main",
