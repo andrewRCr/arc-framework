@@ -31,10 +31,20 @@ import type { LaneSubjectLineage } from "../core/lane-admission.js";
 import { hasHeadBoundLaterReads } from "../policy/review-source-eligibility.js";
 import { readConfigSettings } from "../../../lib/config/status-reader.js";
 import { createReviewOutcomePort } from "../../../lib/store/kinds/review/outcome/access.js";
+import type { ReviewOutcome } from "../../../lib/store/kinds/review/outcome/schema.js";
+import { createReviewCompositionContext } from "./composition-context.js";
+import { cancelledPassApproval, freshApprovalRoute, type CancelledPassApproval } from "./cancelled-pass-approval.js";
+
+/** what can follow the cancelled read of a held pass: one retry on the approved terms, or a fresh approval's review */
+export interface CancelledHeldRetry {
+  retryOfLaunchId?: string;
+  /** the approval allows one retry, and it was cancelled too */
+  retried?: true;
+  freshApproval?: { additionalPassAuthorization: CancelledPassApproval };
+}
 
 /** locate the cancelled dispatch's held pass launch, including after cancellation prunes the live operation */
-export async function readCancelledHeldRetry(input: ReviewInvocationInput, operationId: string):
-Promise<{ retryOfLaunchId?: string } | undefined> {
+export async function readCancelledHeldRetry(input: ReviewInvocationInput, operationId: string): Promise<CancelledHeldRetry | undefined> {
   const { workItem: owner, store, reads } = resolveReviewInvocation(input);
   const live = reads?.live ?? store;
   if (!live.capabilities.stateOffBranch || owner === undefined) return undefined;
@@ -46,12 +56,32 @@ Promise<{ retryOfLaunchId?: string } | undefined> {
     const requestId = reviewOutcomeLaunchRequestId(outcome);
     if (requestId === null) return undefined;
     const launch = findLocalRequestLaunch(await listRepositoryReviewLaunches(live, owner, repositoryId), requestId);
-    if (launch !== undefined) return launch.codeRead.heldPass === undefined ? undefined : { retryOfLaunchId: launch.id };
-    return await readHeldAdditionalPass({ store: live, owner, repositoryId }) === undefined ? undefined : {};
+    if (launch !== undefined && launch.codeRead.heldPass === undefined) return undefined;
+    const held = await readHeldAdditionalPass({ store: live, owner, repositoryId });
+    // a pass since reviewed or replaced leaves its cancelled read nothing to retry
+    if (held === undefined || (launch !== undefined && reviewDecisionKey(held.value) !== launch.codeRead.heldPass)) return undefined;
+    return launch === undefined ? {} : {
+      retryOfLaunchId: launch.id, ...await readFreshApproval({ ...input, store: live, owner }, outcome),
+    };
   } catch {
     // the cancel is already recorded; an unreadable launch leaves the caller to identify the replacement
     return {};
   }
+}
+
+/** read the terms a fresh approval takes now, and whether the approval's one retry was also cancelled */
+async function readFreshApproval(input: ReviewInvocationInput & { store: Store; owner: OwnerIdentity }, outcome: ReviewOutcome):
+Promise<Pick<CancelledHeldRetry, "retried" | "freshApproval">> {
+  const facts = createReviewCompositionContext(input).family.ports.inFlight.nativeFacts;
+  const progress = await facts?.readLaunchedPassProgress?.();
+  const listing = await facts?.outcomes.list();
+  if (facts === undefined || listing?.status !== "complete") return {};
+  const others = listing.records.map(({ value }) => value).filter(value => value.lane === outcome.lane
+    && value.logicalPass === outcome.logicalPass && value.retryGeneration !== outcome.retryGeneration);
+  const cancelled = await Promise.all(others.map(value => cancelledLocalOutcome(facts.decisions, value)));
+  const { headSha } = await readReviewLaunchHead(input);
+  return { ...cancelled.includes(true) && { retried: true },
+    freshApproval: { additionalPassAuthorization: cancelledPassApproval(headSha, outcome.attemptId, progress) } };
 }
 
 type LocalCodeRead = Extract<ReviewLaunchCodeRead, { kind: "local" }>;
@@ -196,9 +226,13 @@ export async function bindLocalLaunchReplay(request: LocalPrepareRequest,
 }
 
 async function readRetryOfLaunch(request: LocalPrepareRequest, launches: LocalLaunchAdmissionPort, owner: LaneProgressState | null,
-  facts: LocalPrepareDependencies["operationStore"]["nativeFacts"]) {
+  facts: LocalPrepareDependencies["operationStore"]["nativeFacts"], approvalAfter: ApprovalAfterCancel) {
   if (request.retryOfLaunchId === undefined) return undefined;
   const { codeRead } = await launches.read(request.retryOfLaunchId);
+  if (codeRead.heldPass !== undefined && codeRead.heldPass !== request.policyJudgment?.additionalPassAuthorization?.decisionKey) {
+    throw new LocalPrepareInputError("the additional pass this launch was for has since been reviewed, replaced or stopped; "
+      + "run arc review resolve - at this head for what the change still owes");
+  }
   const attempt = owner?.attempts.filter(attempt => attempt.logicalPass === codeRead.logicalPass).at(-1);
   if (attempt === undefined || reviewAttemptLaunchRequestId(attempt) !== codeRead.requestId
     || (attempt.outcome !== "stale-target" && attempt.outcome !== "terminal-failure")) {
@@ -208,12 +242,29 @@ async function readRetryOfLaunch(request: LocalPrepareRequest, launches: LocalLa
   const local = outcome?.value.local;
   const isCancelled = outcome !== undefined && outcome !== null && await cancelledLocalOutcome(facts?.decisions, outcome.value);
   if (isCancelled && await hasPriorCancelledGeneration(facts, owner, attempt)) {
+    if (codeRead.heldPass !== undefined) {
+      throw await spentHeldRetry(attempt.attemptId, approvalAfter);
+    }
     const replacement = attempt.admittedBy === undefined ? "the one replacement" : "the approval's one replacement";
-    throw new LocalPrepareCommandError(`${replacement} was also cancelled; take an Owner-accepted stop at this head with `
+    throw new LocalPrepareInputError(`${replacement} was also cancelled; take an Owner-accepted stop at this head with `
       + "arc review stop, or move to a new head (the next fix commit or a base merge), obtain a fresh approval with "
       + "arc review respond and launch a fresh review");
   }
   return { attempt, codeRead, local: isCancelled ? local : undefined };
+}
+
+/** the terms a fresh approval takes after one cancelled read of a held pass */
+type ApprovalAfterCancel = (operationId: string) => Promise<CancelledPassApproval>;
+
+/** refuse a second retry under one approval, naming what can still follow */
+async function spentHeldRetry(operationId: string, approvalAfter: ApprovalAfterCancel): Promise<LocalPrepareInputError> {
+  return new LocalPrepareInputError(`the approval's one replacement was also cancelled. ${freshApprovalRoute(await approvalAfter(operationId))}, `
+    + "or take an Owner-accepted stop at this head with arc review stop");
+}
+
+/** how new terms reach a held pass whose read was cancelled; nothing for a read that holds none */
+async function newTermsRoute(heldPass: string | undefined, operationId: string, approvalAfter: ApprovalAfterCancel): Promise<string | undefined> {
+  return heldPass === undefined ? undefined : `. ${freshApprovalRoute(await approvalAfter(operationId))}`;
 }
 
 function retryableLocalEnding(attempt: LaneProgressState["attempts"][number]): boolean {
@@ -243,7 +294,7 @@ function retryTermsMatch(admission: LocalReviewAdmission, previous: NonNullable<
 
 async function requireCancelledApprovalRetry(request: LocalPrepareRequest, launches: LocalLaunchAdmissionPort,
   owner: LaneProgressState | null, facts: LocalPrepareDependencies["operationStore"]["nativeFacts"],
-  retry: Awaited<ReturnType<typeof readRetryOfLaunch>>): Promise<void> {
+  retry: Awaited<ReturnType<typeof readRetryOfLaunch>>, approvalAfter: ApprovalAfterCancel): Promise<void> {
   const conditional = request.policyJudgment?.ceilingOverride?.conditionalPassAuthorizationId;
   const held = request.policyJudgment?.additionalPassAuthorization?.decisionKey;
   if (facts === undefined || (conditional === undefined && held === undefined)) return;
@@ -257,9 +308,16 @@ async function requireCancelledApprovalRetry(request: LocalPrepareRequest, launc
     const outcome = await facts.outcomes.read(attempt.attemptId);
     if (outcome === null || !await cancelledLocalOutcome(facts.decisions, outcome.value)) return;
     if (retry?.attempt.logicalPass === attempt.logicalPass) return;
-    throw new LocalPrepareCommandError("this approval's local dispatch was cancelled; name its last launch in retryOfLaunchId "
-      + "and retry the original terms, or obtain a fresh approval for a new review");
+    throw await cancelledReadRefusal(read?.heldPass, attempt.attemptId, () => hasPriorCancelledGeneration(facts, owner, attempt), approvalAfter);
   }
+}
+
+/** refuse a new read under an approval whose last read was cancelled, naming its one retry only while that is unused */
+async function cancelledReadRefusal(heldPass: string | undefined, operationId: string, isRetrySpent: () => Promise<boolean>,
+  approvalAfter: ApprovalAfterCancel): Promise<LocalPrepareInputError> {
+  if (heldPass !== undefined && await isRetrySpent()) return spentHeldRetry(operationId, approvalAfter);
+  return new LocalPrepareInputError("this approval's local dispatch was cancelled; name its last launch in retryOfLaunchId and retry the "
+    + `original terms${await newTermsRoute(heldPass, operationId, approvalAfter) ?? ", or obtain a fresh approval for a new review"}`);
 }
 
 function readReusableLocalIntent(replay: LocalLaunchReplay | undefined, target: ReviewTarget, baseTipSha: string,
@@ -308,21 +366,25 @@ export async function localLaunchProgress(input: {
   if (reused === undefined && request === undefined && launchReplay !== undefined) {
     throw new LocalPrepareCommandError("the unadmitted launch's head or base tip changed, or another request holds its pass; size the observed change set and launch it again");
   }
-  const retry = await readRetryOfLaunch(input.request, launches, owner, input.dependencies.operationStore.nativeFacts);
-  if (reused === undefined) await requireCancelledApprovalRetry(input.request, launches, owner, input.dependencies.operationStore.nativeFacts, retry);
+  const facts = input.dependencies.operationStore.nativeFacts;
+  const approvalAfter: ApprovalAfterCancel = async operationId =>
+    cancelledPassApproval(target.headSha, operationId, await facts?.readLaunchedPassProgress?.());
+  const retry = await readRetryOfLaunch(input.request, launches, owner, facts, approvalAfter);
+  if (reused === undefined) await requireCancelledApprovalRetry(input.request, launches, owner, facts, retry, approvalAfter);
   const allocation = reused ?? (retry === undefined ? allocateFreshReviewPass(claims)
     : { logicalPass: retry.attempt.logicalPass, retryGeneration: retry.attempt.retryGeneration + 1 });
   const launched = await launches.requestIds();
   const attempts = owner?.attempts.filter(attempt => launched.has(reviewAttemptLaunchRequestId(attempt) ?? "")) ?? [];
   const completedPasses = new Set(attempts.filter(attempt => attempt.terminalProducer).map(attempt => attempt.logicalPass)).size;
-  const counts = await input.dependencies.operationStore.nativeFacts?.readLaunchedPassProgress?.();
+  const counts = await facts?.readLaunchedPassProgress?.();
   return { allocation, counts, retry: retry?.attempt, owner: owner === null ? null : { ...owner, attempts, completedPasses },
     publish: async (admission: LocalReviewAdmissionInput, orderedRead?: OrderedLocalRead) => {
       const resolved = createLocalReviewAdmission(admission);
       if (retry !== undefined && (!retryTermsMatch(resolved, retry.local) || localLaunchRequestId(createLocalReviewAdmission({
         ...admission, retryGeneration: retry.attempt.retryGeneration,
       })) !== retry.codeRead.requestId)) {
-        throw new LocalPrepareCommandError("the replacement changes the failed review's terms; retry the original terms or launch a fresh review");
+        throw new LocalPrepareInputError("the replacement changes the failed review's terms; retry the original terms"
+          + (await newTermsRoute(retry.local && retry.codeRead.heldPass, retry.attempt.attemptId, approvalAfter) ?? " or launch a fresh review"));
       }
       if (reused !== undefined) {
         if (localLaunchRequestId(resolved) !== reused.requestId || !isDeepStrictEqual(orderedRead ?? null, reused.orderedRead)) {
@@ -331,7 +393,7 @@ export async function localLaunchProgress(input: {
         return;
       }
       if (retry?.local !== undefined && retry.attempt.admittedBy !== input.request.policyJudgment?.ceilingOverride?.conditionalPassAuthorizationId) {
-        throw new LocalPrepareCommandError("the replacement uses a different approved-fix decision; retry using the original approval "
+        throw new LocalPrepareInputError("the replacement uses a different approved-fix decision; retry using the original approval "
           + "or launch a fresh review with the new approval");
       }
       await launches.publish(request, resolved, baseTipSha, input.request.launchId, orderedRead);

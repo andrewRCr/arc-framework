@@ -49,14 +49,19 @@ export function prepareContinuation(invariant: string, request?: PrepareRequest)
   return freshPrepareContinuation(invariant);
 }
 
+/** what the caller adds to any prepare whose request it has not yet composed */
+const PREPARE_SUPPLY = [
+  { path: ["evaluatorIdentity"], detail: "The identity of the evaluator the caller launches for the read." },
+  { path: ["routingFacts"], detail: "The change set's routing judgments, as the review's entry was composed from." },
+  LAUNCH_SUPPLY,
+];
+
 function freshPrepareContinuation(invariant: string, retry?: { retryOfLaunchId?: string }): ReviewContinuation {
   const retryOfLaunchId = retry?.retryOfLaunchId;
   const correction = retry === undefined ? "Prepare a fresh read at the current head" : "Prepare its replacement on the approved terms";
   return reviewContinuation({ invariant, correction, argv: LOCAL_PREPARE_ARGV,
     stdin: { schemaVersion: 1, retryOfLaunchId }, supply: [
-      { path: ["evaluatorIdentity"], detail: "The identity of the evaluator the caller launches for the read." },
-      { path: ["routingFacts"], detail: "The change set's routing judgments, as the review's entry was composed from." },
-      LAUNCH_SUPPLY,
+      ...PREPARE_SUPPLY,
       ...(retry !== undefined && retryOfLaunchId === undefined ? [{ path: ["retryOfLaunchId"],
         detail: "The cancelled local launch's ID when replacing a held complete pass." }] : []),
     ] });
@@ -156,11 +161,22 @@ function nameAfterCancel(request: Operation, result: CancelResult): ReviewContin
   return prepareContinuation("The local read is cancelled.");
 }
 
-/** carry the cancelled launch into a replacement of the same held pass */
-export function withCancelledHoldContinuation(result: CancelResult, retry: { retryOfLaunchId?: string } | undefined):
+/** carry the cancelled launch into a replacement of the same held pass, beside the review a fresh approval allows instead */
+export function withCancelledHoldContinuation(result: CancelResult,
+  retry: { retryOfLaunchId?: string; retried?: true; freshApproval?: object } | undefined):
 CancelResult | (CancelResult & { continuation: ReviewContinuation }) {
   if (result.nextAction !== "rerun-review" || retry === undefined) return result;
-  return { ...result, continuation: freshPrepareContinuation("The local read is cancelled.", retry) };
+  const { retried, freshApproval, ...launch } = retry, invariant = "The local read is cancelled.";
+  const fresh = freshApproval === undefined ? undefined : freshApprovalContinuation(invariant, freshApproval);
+  if (retried && fresh !== undefined) return { ...result, continuation: fresh };
+  return { ...result, continuation: freshPrepareContinuation(invariant, launch),
+    ...(fresh === undefined ? {} : { retry: { ...fresh, choiceCondition: "If the Owner approves another evaluator or other new terms." } }) };
+}
+
+function freshApprovalContinuation(invariant: string, policyJudgment: object): ReviewContinuation {
+  return reviewContinuation({ invariant, awaits: "owner-decision", argv: LOCAL_PREPARE_ARGV,
+    correction: "Once the Owner approves another evaluator or other new terms, prepare the review that replaces it",
+    stdin: { schemaVersion: 1, policyJudgment, coverageAdmission: { requestedCoverage: "complete" } }, supply: PREPARE_SUPPLY });
 }
 
 type ReduceResult = z.infer<typeof ReduceEnvelopeSchema>;
