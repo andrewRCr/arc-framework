@@ -172,6 +172,16 @@ Each needs an unlikely sequence, or is already true of every entry list.
 - When other sessions keep changing a document through three attempts of `arc direction tidy`, housekeeping can ask
   about an entry that ARC would have removed.
 
+- **Two sessions that rename one unit at the same moment** can leave its entry under the name in between. The entry is
+  flagged, and housekeeping repairs it without asking.
+
+- **A folder in the place of one of ARC's own projection files** stops every command. Nothing in ARC makes one.
+
+- **A stored order damaged outside ARC** gets a printed repair that a fresh checkout can't carry out, since the file was
+  never laid there. ARC's own writes refuse to create such an order.
+
+- **Merging slows with the square of the entries** and is felt at thousands of them.
+
 ## What reads a record's history
 
 The spec accepts that the store does for these two records what it does for every one. The paths known to read or carry
