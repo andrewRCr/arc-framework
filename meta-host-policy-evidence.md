@@ -103,8 +103,9 @@ name its merge states too, since they run the GitHub adapter itself. The steps' 
 merge, a merge result counts a new approval only where one ended, and an undone change keeps its approval.
 
 **Left open.** The design's Non-Goals and Limits name what this does not cover. The main ones are a delivery stack's last
-merge on an account that may bypass the rules, a design unit that a person merged on the host without a checkpoint, and
-a change made in the moment between the last read and the merge. Keeping an approval across a clean base merge belongs to
-`merge-approval-carry`.
+merge on an account that may bypass the rules, and a change made in the moment between the last read and the merge. One
+Non-Goal no longer holds as written: a design unit that a person merged on the host without a checkpoint can now be
+finished, since its integration confirms that merge and archives the unit. Keeping an approval across a clean base merge
+belongs to `merge-approval-carry`.
 
 ---
