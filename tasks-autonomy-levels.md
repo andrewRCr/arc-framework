@@ -153,7 +153,7 @@ _Mode:_ `slice` through Phase 4 — closes on one open Errand run under a grant 
           another owner, and a checkout on another branch than the Errand's, get no grant. The command does not pull first,
           so a grant given in another clone and not yet synced shows up as a conflict at the next sync.
 
-### `[ ]` **2.3 End a grant, resume it and move its run — D2.3, D2.6**
+### `[x]` **2.3 End a grant, resume it and move its run — D2.3, D2.6**
 
 - _Goal:_ A person can always end a run, a run left in one clone goes on in another with its whole log, and nothing
   brings an ended or replaced grant back.
