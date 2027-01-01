@@ -17,6 +17,7 @@ export type ArcConfigFieldPolicy =
   | { readonly kind: "unsigned-safe-integer" }
   | { readonly kind: "registry-id-list" }
   | { readonly kind: "text-list" }
+  | { readonly kind: "path-list" }
   | {
     readonly kind:
       | "pattern"
@@ -87,6 +88,7 @@ function booleanField<const Key extends string>(key: Key, defaultValue: "false" 
 type StringFieldPolicyKind = Exclude<
   ArcConfigFieldPolicy["kind"],
   "enum" | "boolean-token" | "positive-safe-integer" | "unsigned-safe-integer" | "registry-id-list" | "text-list"
+  | "path-list"
 >;
 
 function stringField<const Key extends string, Schema extends z.ZodType<string>>(
@@ -213,6 +215,40 @@ function textListField<const Key extends string>(key: Key) {
   } satisfies ArcConfigFieldDescriptor<Key>;
 }
 
+// an entry that opens with a quote or a backtick would name no path, and a note after the list would run into its last one
+const PATH_LIST_SEGMENT = "\\s*(?:[^\\s,`'\"][^,]*)?";
+const PathListSchema = z.string().regex(
+  new RegExp(`^\\[(?!.*\\]\\s+#)${PATH_LIST_SEGMENT}(?:,${PATH_LIST_SEGMENT})*\\]$`, "u"),
+);
+
+/** how to write a list of paths, for the message that refuses one */
+export const PATH_LIST_FORM = "paths in brackets with a comma between them and no quotes or backticks around any one, "
+  + "such as [.github/*, docs/adr/*], or [] for none";
+
+/**
+ * read the path patterns a list names.
+ *
+ * repeats stay, so a digest over the result changes with any change to the list but its spacing and quotes.
+ *
+ * @param value - the setting as `parseArcConfig` gives it
+ * @returns each pattern in the order written, or undefined where the value is not a list in brackets
+ */
+export function pathListPatterns(value: string): string[] | undefined {
+  if (!PathListSchema.safeParse(value).success) return undefined;
+  return value.slice(1, -1).split(",").map(pattern => pattern.trim()).filter(pattern => pattern !== "");
+}
+
+function pathListField<const Key extends string>(key: Key) {
+  return {
+    key,
+    // the empty string stands for a list nobody named, since `[]` names one that holds no paths
+    schema: z.union([PathListSchema, z.literal("")]),
+    defaultValue: "",
+    quotedEmpty: "unset",
+    policy: { kind: "path-list" },
+  } satisfies ArcConfigFieldDescriptor<Key>;
+}
+
 const STANDARD_SOURCE_ID_SOURCE = "(?:coderabbit-pr|codex-pr|delegated-agent)";
 const STANDARD_SOURCE_SEGMENT = `\\s*(?:${STANDARD_SOURCE_ID_SOURCE})?\\s*`;
 const StandardSourceListSchema = z.string().regex(new RegExp(
@@ -257,6 +293,9 @@ export const ARC_CONFIG_FIELDS = [
   stringField("commit.context_pattern", PatternSourceSchema, "", "unset", "pattern"),
   enumField("merge.strategy", ["merge", "rebase", "squash"], "merge"),
   enumField("merge.lock", ["draft", "none"], "none"),
+  booleanField("merge.given_ahead", "false"),
+  pathListField("merge.given_ahead_excluded_paths"),
+  positiveSafeIntegerField("merge.given_ahead_max_lines", "400", 1),
   enumField("hooks.pre_commit", ["enabled", "disabled"], "enabled"),
   enumField("hooks.commit_msg", ["enabled", "disabled"], "enabled"),
   enumField("hooks.pre_push", ["enabled", "disabled"], "enabled"),

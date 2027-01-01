@@ -112,6 +112,27 @@ merge.strategy: merge
 # See strategy-configurability-architecture.md § Settings with behavioral implications.
 merge.lock: draft
 
+# Whether an Errand's merge can be approved ahead of time, before it is ready to merge.
+#   true  - It can, once merge.given_ahead_excluded_paths below names a list. Until then this stays off.
+#   false - Every merge waits for approval when it is ready (default)
+# ARC reads this setting and the two below from the base branch's copy of this file, so a change to one takes effect
+# when it merges.
+merge.given_ahead: false
+
+# The paths a merge approved ahead never takes. A change that touches one waits for approval when it is ready.
+# Unset names no list, since ARC cannot know which paths a project holds sensitive. [] names one that excludes nothing.
+# Each pattern is matched against the whole path from the repository root, in its exact case. * stands for any run of
+# characters, / and a leading dot included, and no other character is special. A pattern cannot hold a comma.
+# Put quotes around the whole list, never around one pattern. Without them, a pattern that starts with * breaks the file
+# for any other tool that reads it as YAML.
+# Example:
+#   merge.given_ahead_excluded_paths: "[*.env, .github/*, docs/adr/*]"
+merge.given_ahead_excluded_paths:
+
+# The most changed lines a merge approved ahead takes. A larger change waits for approval when it is ready.
+# A whole number of at least 1 (default: 400).
+merge.given_ahead_max_lines: 400
+
 # --- Hooks ---
 
 # Pre-commit hook.

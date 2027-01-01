@@ -53,8 +53,8 @@ describe("readConfigSettings — AGENT_CONSUMABLE_KEYS", () => {
 
   // Keep this expected count hand-maintained: a catalog addition or omission must not
   // change both sides of the completeness check.
-  it("enumerates the 38 agent-consumable keys", () => {
-    expect(AGENT_CONSUMABLE_KEYS).toHaveLength(38);
+  it("enumerates the 41 agent-consumable keys", () => {
+    expect(AGENT_CONSUMABLE_KEYS).toHaveLength(41);
   });
 
   it("excludes all hooks.* keys", () => {
@@ -164,6 +164,9 @@ describe("readConfigSettings — user-supplied values", () => {
       "commit.context_pattern: ^Relates to",
       "merge.strategy: rebase",
       "merge.lock: draft",
+      "merge.given_ahead: true",
+      "merge.given_ahead_excluded_paths: \"[.github/*]\"",
+      "merge.given_ahead_max_lines: 250",
       "platform.type: gitlab",
       "review.standard_sources: [coderabbit-pr,codex-pr,delegated-agent]",
       "review.standard_max_passes: 4",
@@ -200,6 +203,9 @@ describe("readConfigSettings — user-supplied values", () => {
     expect(result.settings["worktree.harness_dirs"]).toBe(".codex,.custom-harness");
     expect(result.settings["commit.format"]).toBe("custom");
     expect(result.settings["merge.lock"]).toBe("draft");
+    expect(result.settings["merge.given_ahead"]).toBe("true");
+    expect(result.settings["merge.given_ahead_excluded_paths"]).toBe("[.github/*]");
+    expect(result.settings["merge.given_ahead_max_lines"]).toBe("250");
     expect(result.settings["review.standard_sources"]).toBe("[coderabbit-pr,codex-pr,delegated-agent]");
     expect(result.settings["review.standard_max_passes"]).toBe("4");
     expect(result.settings["review.hosted_await_timeout_seconds"]).toBe("90");

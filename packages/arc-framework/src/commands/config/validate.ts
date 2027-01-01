@@ -7,6 +7,8 @@ import {
   ArcConfigSchema,
   CONFIG_VALIDATION_FIELDS,
   getArcConfigField,
+  PATH_LIST_FORM,
+  pathListPatterns,
   TEXT_LIST_FORM,
   textListNames,
   type ArcConfigKey,
@@ -50,6 +52,7 @@ const VALIDATION_DOMAIN_ORDER = [
   "hooks.body_max_line_length",
   "merge.strategy",
   "merge.lock",
+  "merge.given_ahead",
   "platform.type",
   "review.standard_max_passes",
   "review.hosted_await_timeout_seconds",
@@ -71,6 +74,7 @@ const VALIDATION_DOMAIN_ORDER = [
 ] as const satisfies readonly ArcConfigKey[];
 
 const OPTIONAL_INTEGER_KEYS = [
+  "merge.given_ahead_max_lines",
   "inbox.remind_after_days",
   "inbox.review_after_days",
   "inbound.retriage_after_entries",
@@ -289,6 +293,17 @@ function renderAreas(output: ValidationOutput, values: Readonly<Record<string, s
   }
 }
 
+function renderExcludedPaths(output: ValidationOutput, values: Readonly<Record<string, string>>): void {
+  const key = "merge.given_ahead_excluded_paths", value = values[key];
+  if (value === undefined) return;
+  const patterns = pathListPatterns(value);
+  if (patterns === undefined) {
+    error(output, `${key} must be ${PATH_LIST_FORM} (got '${value}')`);
+  } else {
+    pass(output, `${key} lists ${patterns.join(", ") || "no paths"}`);
+  }
+}
+
 function exitCode(output: ValidationOutput): 0 | 1 | 2 {
   if (output.errors > 0) return 2;
   if (output.warnings > 0) return 1;
@@ -346,6 +361,7 @@ export async function validateConfigFile(
     renderOptionalInteger(output, key, values, invalidKeys);
   }
   renderAreas(output, values, invalidKeys);
+  renderExcludedPaths(output, values);
 
   for (const key of occurrences) {
     if (!KNOWN_CONFIG_KEYS.has(key)) {
