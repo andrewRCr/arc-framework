@@ -92,22 +92,13 @@ same run writes no log.
 - _Goal:_ A session learns in one read whether this Errand's merge can be given ahead here and, where it cannot, the one
   reason why.
 
-    - The reads are D3's seven, in its order, and the first that fails ends them. The step being off is decided by the
-      second, before any host call.
-    - The base branch's copy is read at the clone's remote-tracking ref, with no fetch. A read source is found through
-      `readRefDesignation` and `statePublisher`.
-    - One read of the change serves all three asks: the working tree against the merge base of the Errand's branch and
-      the base branch. It takes in tracked changes, committed or not, and untracked files that Git does not ignore, each
-      counted as added lines. It hides no changed submodule.
-    - Build `test-first` (one behavior at a time):
-        - each of the seven stops the offer alone, with its own reason, and nothing after it is read
-        - with the step off nothing is fetched and the host is not called
-        - a clone with neither a publisher nor a read source is offered a word, and one with a read source beside its
-          publisher is not
-        - a log that holds another clone's entry, an unknown one or an open conflict is offered none
-        - an untracked file over the limit, or in a named path, stops the offer, and an ignored one does not
-        - at a later ask, a change already committed that is over the limit or in a named path stops the offer
-        - a host that cannot be read stops the offer with that reason
+- _Outcome:_ `readWordOffer` in `src/lib/merge-word/offer.ts` makes the seven reads in order and gives an offer, with
+  all that storing a word takes, or one code and a sentence. `readWorkingChange` in
+  `src/lib/merge-given-ahead/working-change.ts` reads the change through scratch copies of the index, so nothing in
+  the repository is written. The role read is a new public function of the store, `readStoreRemoteRoles`, since
+  nothing outside the store may import `readRefDesignation`; the merge uses it too. A clone whose remotes have no role
+  is offered a word. So is one whose roles do not fit where its store is, which only a pull can tell, and the merge
+  then halts.
 
 ### `[ ]` **2.2 Write an ending before each ask, and offer the word with it — D4**
 
