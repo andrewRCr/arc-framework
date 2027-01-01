@@ -146,9 +146,6 @@ Each needs an unlikely sequence, or is already true of every entry list.
 - A direction document that changes inside every attempt of another write can hold that write up. It costs time and
   loses nothing.
 
-- A shipped unit's name given to new work between a landing's listing and its removal takes the entry out early. Its
-  text stays in the history.
-
 - A save by another checkout that refreshes this one just before its own sync does leaves the direction file one command
   late.
 
