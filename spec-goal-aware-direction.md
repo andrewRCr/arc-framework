@@ -1177,8 +1177,7 @@ brings that to the maintainer if it does.
   _Supersedes:_ § D6.1 ¶2. _Trigger:_ fix check. _Work:_ review-fix. _Revalidated:_ review-fix.
 - **A9** — 2027-01-01 — spec-depth: two limits are named, of a unit's name in an entry's text and of blank lines.
   _Supersedes:_ none. _Trigger:_ fix check. _Work:_ review-fix. _Revalidated:_ review-fix.
-- **A10** — 2027-01-01 — spec-depth: three more limits are named, of a name that a unit gave up, of a blank line between
-  fields and of a repeated rename beside damaged claims.
+- **A10** — 2027-01-01 — spec-depth: three more limits: a name given up, a blank line by fields, a repeated rename.
   _Supersedes:_ none. _Trigger:_ fix check. _Work:_ review-fix. _Revalidated:_ review-fix.
 
 ---
