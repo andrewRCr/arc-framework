@@ -231,101 +231,47 @@ none in the one-clone rule, the path list, the rule on required checks, the coun
 whatever a further complete pass would find, and that the sentences added at the last check, on the draft lock and the
 host's review verdict, were read by no independent reviewer. The specification's review reads the design again.
 
-## The specification's review, while it runs
+## What the specification's review settled
 
-Kept only until the review ends, then cut to the decisions it settled.
+The specification says what each rule is. These are the choices behind them, and what was left as it is.
 
-**Pass 1 of 2** read the whole specification and found it not ready for task generation. It returned 17 findings: graded
-4 critical, 12 major and 1 minor by its reviewer, and 1 critical, 11 major and 5 minor once each was checked against
-source. Prompt `ece4d148ce17…`, report `b820ba675981…`, both in the unit's scratch folder under `adversarial-review/`.
-Approved: 16 fixed, 1 declined. All fixes are local corrections but F5's, which is new design.
+- **Only a stored ending ends the word.** The session writes one before it shows a result that stops. Rejected: having
+  the wait for checks or the merge record the stop itself, which adds machinery to save one ask. So a session lost
+  between a stop and its ending leaves the word standing, and the specification states that as a limit.
+- **No condition of its own for a grant.** That a log shows no grant is already part of when a word stands, so a
+  separate condition could never be the only one to fail, and no test could show it working.
+- **A measurement decides what a log may add to the archive's cost.** A list of the reads involved missed one each time
+  it was checked. Two kinds of reread over archived file names are accepted as `arc sync` has them today: one for each
+  item closed elsewhere (`readSyncHistoryQuarters`), and a comparison of both copies' names at each sync
+  (`readPendingArchiveHistories`). Neither reads a log's content. Rejected: holding to one look at each name, which
+  needs a change to how sync works before the step could be switched on.
+- **A refused merge method is counted by what no longer matches the word.** Counting it as a changed host policy was
+  tried. It named the wrong cause where the checkout's own `merge.strategy` had changed, since both give the same
+  refusal.
+- **ADR-051 is annotated and not superseded,** as it did itself to parts of ADR-029 and ADR-034.
+- **What the awaited review repair does is not described.** Whoever switches the step on confirms with the project
+  manager that it has landed.
 
-- F1, fixed (D2): the path matcher escapes `?` too.
-- F2, fixed (D8, D9): every read of changed paths or sizes passes `--ignore-submodules=none`.
-- F3, declined: two encodings of one accented pattern share a terms digest. The loss is one ask that does not come, and
-  the merge still checks paths against the list in force.
-- F4, fixed (D4, D6): one ask gives one word. A repeated `give` returns the word it wrote, or writes nothing at another
-  head.
-- F5, fixed (D7, D4, D13): what a stop does to a word. A result whose next action is `stop` or `request-approval` ends
-  it, whichever command gave the result; a wait or a retry leaves it; a refusal that is one of D8's failures always
-  asks; and what the command stops on first is answered first.
-- F6, fixed (§ Cross-cutting Considerations): the same rules hold whichever of this unit and `host-policy-evidence`
-  lands first.
-- F7, fixed (D4, D7, D11): the log is compared up to the act entry only, and the seconds after it are a stated limit.
-- F8, fixed (D4, D5, D13): a log takes its first entry only while the base branch's copy has the step on.
-- F9, fixed (D7): a result given before the word is found leaves out the count of repeated approvals.
-- F10, fixed (D12): the queue step moves here only by amending the specification with its full rules.
-- F11, fixed (D4): the two ways a chosen further pass is stored before the word, and what happens where it cannot be.
-- F12, fixed (D10): the close entry's pull-request number comes from the request the close confirmed.
-- F13, fixed (Cost, Rollout, criterion 10): the archive growth is an exception to the project's cost rule, and the cost
-  test names three known reads until they are repaired.
-- F14, fixed (criterion 5): the replay's table says which answers gave the word.
-- F15, fixed (D8, D10, D12, criterion 2): no separate Grant condition; nine conditions remain.
-- F16, fixed (D14): ADR-051 is annotated with what the new record replaces, and not superseded.
-- F17, fixed (D5): the figure for how many endings fit is cut.
+Left as they are, each with what it can cost:
 
-**Fix check, round 1,** read pass 1's fixes and found that they did not hold. It returned 8 findings: graded 1 critical,
-4 major and 3 minor by its reviewer, and 1 major and 7 minor once each was checked against source. Prompt
-`0aa8af74113f…`, report `1be85643b355…`, in the same folder. Approved: 6 fixed, 2 declined, every fix a local
-correction.
+- Two encodings of one accented pattern share a terms digest. The cost is one ask that does not come, and the merge
+  still checks paths against the list in force.
+- A withdrawal that straddles the act entry by a moment misses the warning that a merge may still land. The cost is the
+  warning alone.
+- A log that only a withdrawal started, with the step on for the base branch and off in the checkout, gets no later
+  endings. No word can exist there without an offer, so nothing is lost.
+- A path that starts with a colon is read as a Git pattern, and a deletion hidden by an index mark is not seen
+  (`readHiddenEdits` skips absent files), so the overlap read can miss either. The other work item meets the change when
+  it next takes in the base.
+- The host's review verdict names no base branch, and the check read falls back to a pull request's own runs where no
+  check is required. A retarget or a change to the branch's rules inside the seconds one command runs could mislead
+  either. Today's merge has the first gap too, since the host is sent only the head and the method.
+- Where `branch.base` is edited between the printed step and the merge, and that branch also conflicts, the merge stops
+  on the conflict and not on the Settings condition. Nothing merges, and the base-merge step names the repair.
+- A log with a damaged entry and a repeated ID cannot be read at all, so the merge is asked for. The cost is one ask.
 
-- F1, fixed (D4, criterion 8): `give` writes against the version of the log it checked, so two runs at once leave one
-  word.
-- F2, fixed (D11): a stop whose ending was never written is a stated limit. The loss is one ask.
-- F3, fixed (D7, § Cross-cutting Considerations, criterion 4): a wait that completes ends nothing, whatever it reports.
-- F4, declined: a withdrawal that straddles the act entry misses the warning that a merge may still land. The loss is
-  the warning alone.
-- F5, declined: a log that only a withdrawal started, with the step on for the base branch and off in the checkout, gets
-  no later endings. Nothing is lost, since no word can exist there without an offer.
-- F6, fixed (D7): a method the host no longer allows counts as a changed policy in the count of repeated approvals.
-- F7, fixed (Cost, Rollout, criterion 10): the exception covers a log's file name and format entry handled a fixed
-  number of times, the sync of an archive quarter two copies both changed included. The cost test names every read that
-  does more.
-- F8, fixed (D8): the Overlap row is back in the conditions table, which renders nine rows.
-
-**Fix check, round 2,** read those fixes and found that several did not hold. It returned 4 findings: graded 2 major and
-2 minor by its reviewer, and 4 minor once each was checked against source. Prompt `c50decc974b3…`, report
-`50eb0a11fdcd…`, in the same folder. Approved: 4 fixed, each a local correction that cuts text back to its rule. Three
-causes had each drawn a finding in three looks running: what a stop does to the word, the count of repeated approvals,
-and the archive's cost. No third round was run.
-
-- F1, fixed (D7, § Cross-cutting Considerations): only an ending ends the word, and the session writes one before it
-  shows a result that stops. The promise about a rerun is cut.
-- F2, fixed (criterion 4): a result that waits, retries or completes writes no ending.
-- F3, fixed (D7): a refused merge method is counted by what no longer matches the word, not as a changed policy.
-- F4, fixed (Cost, Rollout, criterion 10): a measurement decides which reads a log may add to, in place of a list of
-  them.
-
-Changed with them: the overlap repairs are cited as the Errand `errand-overlap-coverage`; and #1687 and `725e88ea` have
-merged, so neither is still named as something the step waits for. D4 now names the member that carries review's command
-for a pass chosen where every finding was declined.
-
-**Pass 2 of 2** read the whole specification again and found it not ready for task generation. It returned 13 findings:
-graded 1 critical, 10 major and 2 minor by its reviewer, and 3 major and 10 minor once each was checked against source.
-Prompt `44bf1b37b838…`, report `36c8483c6fbc…`, in the same folder. Approved: 10 fixed, 3 declined, every fix a local
-correction.
-
-- F1, fixed (D2, D8, criterion 2): the Settings condition also fails where the plan fetched a base branch that is not
-  the word's.
-- F2, declined: a path that starts with a colon is read as a Git pattern, so the overlap read can miss it. It takes a
-  file named that way, changed by two work items at once.
-- F3, fixed (D9, criterion 7): untracked files are listed whatever Git's settings say, and an edit that an index mark
-  hides counts.
-- F4, declined: the host's review verdict names no base. It takes a retarget in the seconds one command runs, a gap
-  today's merge has too.
-- F5, declined: a pull request's own run could stand in for a required check. It takes a change to the branch's rules in
-  the seconds one command runs.
-- F6, fixed (D11): an account that may bypass the repository's rules can merge past an open conversation, until
-  `host-policy-evidence` lands. This repository lets no account bypass them.
-- F7, fixed (D7): a log that cannot be read whole still leads to the merge step, which halts with the repair.
-- F8, fixed (criterion 3): the same request merges only after a repair that asks the person nothing and leaves the head
-  as it was.
-- F9, fixed (Cost, criterion 10): a sync's rereading of archived names, once for each item closed elsewhere, is
-  accepted as it stands. The archive's cost had come up in four looks, so this was put as a decision.
-- F10, fixed (Rollout): switching the step on, not the first merge, waits for the repair to how review records a result.
-- F11, fixed (D2): a line limit that is not a whole number of at least 1 leaves the step off.
-- F12, fixed (Rollout): the replay's weekly rerun is back.
-- F13, fixed (D7): the exit code can be 0 for a stop.
-
-**Fix check after pass 2, round 1,** approved with those fixes: running. The review ends there if it finds nothing
-critical or major, with no third full pass.
+**The risk accepted when the review stopped.** Neither complete read of the specification came back without a major
+finding, and the second found problems in text the first had read, so another might find more. It stopped there because
+every correction left was a sentence or two, the step ships switched off, and the replay, the trial on later Errands and
+the cost test all have to pass before anything merges on a word. No independent reader has read the last three sentences
+changed: in D2, criterion 3 and criterion 10.
