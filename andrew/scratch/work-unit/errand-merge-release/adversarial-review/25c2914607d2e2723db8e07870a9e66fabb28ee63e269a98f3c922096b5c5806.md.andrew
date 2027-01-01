@@ -1,0 +1,41 @@
+findings:
+  - title: The lock recovery exception leaves out-of-reach results ambiguous
+    severity: major
+    locus: .arc/active/current/spec-errand-merge-release.md:345 and .arc/active/current/tasks-errand-merge-release.md:461, Task 4.3
+    evidence: >-
+      D7 preserves today's result where the lock cannot be put back and names `relock` as the actor. In
+      `packages/arc-framework/src/scripts/integration/merge-approval-kept.ts:73`, `holdAgain` treats an out-of-reach
+      refusal like a successful hold for result selection. `lockIsOutOfReach` includes closed pull requests and
+      repository or pull request mismatches. In `errand-merge.ts:498`, `relock` returns no replacement in those
+      cases. The probe `review-probes/fold-3-independent/lock-paths.mjs` returned the original `host-rules-unmet /
+      retry` for a closed pull request after the post-release host read. An operational hold refusal returned
+      `operation-failed / retry`. After a refused merge, that operational failure also skipped the follow-up host
+      read at `errand-merge.ts:885`.
+    rationale: >-
+      Applying the exception only when `relock` returns a replacement converts the surviving host finding into an
+      ask. Applying it whenever the hold could not be restored preserves today's retry for the same closed pull
+      request. Specify the expected result for an out-of-reach target and test the order of recovery and host reads
+      at both points.
+    fails: Closure and behavioral grounding.
+
+  - title: The ADR task still requires an ask when lock recovery takes precedence
+    severity: major
+    locus: .arc/active/current/tasks-errand-merge-release.md:561, Task 5.1
+    evidence: >-
+      Task 5.1 tells ADR-055 to say that a failed check and a missing required review each bring another ask. D7 now
+      gives today's lock recovery result precedence. The source probe returned `operation-failed / retry` when
+      restoring the lock failed after either finding. `lockAgainRemedy` in
+      `packages/arc-framework/src/scripts/review-gate/merge-lock-refusal.ts:46` prints a retry even if the hold is
+      refused, and D7 says a retry writes no ending. The notes' final build bullet also repeats the ask rule without
+      naming the recovery case.
+    rationale: >-
+      A reader following the proposed ADR would expect a new ask in a case where the command can keep the word
+      standing and retry. Carry D7's exception into the ADR instructions and the build note so they describe the same
+      result.
+    fails: Propagation and completeness.
+
+withstood:
+  - Task 3.6 compares Paths, Size and Review using the rollout list and 400 lines. The Git probe resolved all 22 candidate ranges, and the task retains D8's review closure as the source for Review.
+  - Task 3.5 and the notes preserve `fixes` as a replay category. The probe consumed all 11 `fixes` events and reproduced all 70 verdicts, including the path stop for #1586 across 172 changed files.
+
+verdict: "Andrew, the Heavy task-list repairs and their specification and notes chain do not fully hold at probe-backed fold scope. Runner independent. Session files loaded none."
