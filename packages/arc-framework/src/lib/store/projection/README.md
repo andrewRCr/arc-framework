@@ -447,6 +447,12 @@ acknowledging the new settings only once every arrival they bring is confirmed. 
 family once at the materialization's state and reports an incomplete listing rather than reading its missing records as
 removed.
 
+`kept-files.ts` decides which checkouts lay the personal files kept for a design unit under `scratch/work-unit/<slug>/`.
+Only the primary lays every unit's. A linked checkout lays those of the unit that claims it, so opening one costs the
+same however many units have finished. When its files are laid, that takes in the unit's former names too, since a
+renamed unit's folder keeps its old name until a session start moves it. The rule only decides what is laid. A file the
+index holds, or one a linked checkout without an index finds on disk, stays and is refreshed and saved like any other.
+
 `path-holders.ts` settles a live path that several owners sharing a slug want. The owner the index binds there keeps it,
 unless a complete inventory shows that owner gone; with none bound, the lowest UID takes it, so every new checkout
 chooses alike. The owners left out lay no file at all, so no folder mixes two owners. A plan scoped to some owners, or

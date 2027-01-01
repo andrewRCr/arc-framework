@@ -66,7 +66,7 @@ import {
   skillGitignoreEntries,
   detectExistingSkillDirs,
 } from "../lib/skills/index.js";
-import { removeRetiredSkillCopies } from "../lib/skills/generation.js";
+import { removeRetiredSkillCopies, skillSourceName } from "../lib/skills/generation.js";
 
 // --- Types ---
 
@@ -332,7 +332,7 @@ function retiredSkillHashes(
   const hashes = new Map<string, string>();
   for (const { outputPath, classification } of removals) {
     if (classification !== "Framework") continue;
-    const name = /^system\/\.internal\/skills\/(arc-[a-z0-9-]+)\/SKILL\.md$/u.exec(outputPath)?.[1];
+    const name = skillSourceName(outputPath);
     const hash = previousFiles[outputPath]?.pristine_hash;
     if (name !== undefined && !claimed.has(name) && hash !== undefined) {
       hashes.set(name, hash);

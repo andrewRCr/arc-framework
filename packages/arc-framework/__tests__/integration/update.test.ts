@@ -969,6 +969,7 @@ describe("update integration — file add/remove", () => {
       [join(codexCopy, "SKILL.md"), skill],
       [join(codexCopy, "agents", "openai.yaml"), yaml],
       [fallbackCopy, skill],
+      [join(dirname(fallbackCopy), "agents", "openai.yaml"), "interface: {}\n"],
       [notes, "Local notes\n"],
       [localSkill, "Project skill\n"],
       [editedSkill, "Modified retired skill\n"],
@@ -990,7 +991,9 @@ describe("update integration — file add/remove", () => {
     await expect(readFile(notes, "utf8")).resolves.toBe("Local notes\n");
     await expect(readFile(localSkill, "utf8")).resolves.toBe("Project skill\n");
     await expect(readFile(editedSkill, "utf8")).resolves.toBe("Modified retired skill\n");
-    expect(result.skillWarnings).toEqual([expect.stringContaining(".gemini/skills/arc-retired")]);
+    expect([...result.skillWarnings].sort()).toEqual([
+      expect.stringContaining(".agents/skills/arc-retired"), expect.stringContaining(".gemini/skills/arc-retired"),
+    ]);
     await expect(readFile(unrecorded, "utf8")).resolves.toBe("Local namespaced skill\n");
     await expect(readFile(join(protectedDir, "SKILL.md"), "utf8")).resolves.toBe(skill);
     expect((await readManifestFile(tempDir)).files[source]).toBeUndefined();
