@@ -222,37 +222,13 @@ merges give the replay's verdicts, and the reviewed Errands give the same verdic
 - _Goal:_ One function answers every condition about the change and the host from results it was given or read at the
   exact head, so either way to give a merge ahead can use it and neither can skip one.
 
-    - It covers Settings, Method, Paths, Size, Review, Checks, Host review and Overlap, and takes what the person was
-      shown (the terms digest, the base branch, the method and the policy fingerprint) from its caller. It knows nothing
-      of a word. The Word condition is its caller's, by Task 1.2's rule.
-    - Each condition answers `passed` with its evidence member, `failed` with a reason, or `unread` with a repair. The
-      evidence is D10's: one ID or one count for each, and it exists only where all eight passed.
-    - It uses what the merge command has already read: the final plan, the closure (`readActReviewClosure`), the
-      resolved method and the check read. It adds the settings at the plan's base, the branch's required checks
-      (`readGhRequiredStatusPolicy`), the host's review (`readHostReview`) and the overlap read.
-    - Three of those facts are dropped today, and have to be passed on. The final plan gains the name of the branch it
-      fetched, since two branches can sit at one commit (`composeErrandFinalPlan`). The resolved method keeps its policy
-      fingerprint (`resolveApprovedMethod`). The check read is kept after the host has been asked (`stopOnHostAnswer`),
-      and it is the reading that step went by, which can be a later one (`explainHold`, `mostRecentChecks`).
-    - **Checks go by ARC's own read, and never by the host's answer.** Where a branch names a required check and the
-      host allows the merge, the merge command goes ahead with a note even where ARC reads that check as failed or
-      unfinished (`weighUnsettledChecks`).
-    - Build `test-first` (one behavior at a time):
-        - each condition fails alone with the rest passing, and its reason names what differs
-        - each unread case in D8's table is `unread` with a repair, and a failure beside it is still reported
-        - Settings fails where the base branch fetched is not the one the person was shown, and for a looser list, a
-          stricter one and a changed limit
-        - Method fails for a changed method, for one the branch no longer allows, and for a changed policy fingerprint
-          where the method still holds
-        - Review fails with no source configured, with no complete pass credited and with an accepted stop that holds,
-          and is unread while the closure holds a blocker
-        - Checks fails where the branch requires none, where a required one failed and where all of them were skipped,
-          and is unread while one is unfinished, each with the host allowing the merge
-        - Host review fails for a missing review and for one that asks for changes
-        - through the merge's own reads, a fetched branch of another name at the same commit fails Settings, and a
-          changed policy with the method unchanged fails Method
-        - where the checks are read again while the host is asked, Checks goes by the reading that step went by, so a
-          check that succeeded at the first and is skipped at the second fails it
+- _Outcome:_ `checkGivenAheadConditions` in `scripts/integration/given-ahead-conditions.ts` answers all eight, and
+  `given-ahead-reads.ts` binds its reads. The reads before the draft lock moved into `readApprovedMerge`, where the
+  conditions go next. The check reading travels beside the host's outcome, whose printed form is unchanged. Three
+  cases D8 leaves open are settled toward asking or halting: with no list or limit to go by, Paths and Size are unread
+  for the settings' own cause; Overlap is unread where the change's paths are not known; and an overlap read that
+  throws fails. The caller passes whether a review source is configured, which the merge command does not read, and
+  the store's live handle for the overlap read.
 
 ### `[ ]` **3.5 Give the recorded merges the replay's verdicts — D8**
 
