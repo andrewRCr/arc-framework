@@ -32,12 +32,13 @@ requests outside the 70, so the binding decisions move no verdict. Writing an en
 70 to an ask: four asks to approve a further review pass or its route, which an Errand's review no longer makes, and one
 question of the session's own. 37 of the 70 merge with no ask, and 41 as review runs today.
 
-One cost that grows with finished Errands is known by its project inbox entry: the archive read that scans a quarter
-once for each folder (`archivedFolders`; `3f4ee1e2`), which about fifteen callers reach. Two others have been narrowed:
-the reads that loaded the whole saved state (`captureRefViewState`; #1698) and a listing by kind
-(`listCapturedRecords`). The list kept growing by one, so the specification states the project's cost rule and lets the
-cost test decide what breaks it. That is a condition for switching on and not for building: the step ships switched off
-and writes no log until then.
+Two costs that grow with finished Errands are known. One is the archive read that scans a quarter once for each folder
+(`archivedFolders`; project inbox `3f4ee1e2`), which about fifteen callers reach. The other is a check before a write
+that looks another work item up by name, which loads every finished item's records (`createRefWriteViews`);
+`autonomy-levels` plans its repair in its first task. Two more have been narrowed: a listing of the saved state
+(`captureRefViewState`; #1698) and a listing by kind (`listCapturedRecords`). The list kept growing by one, so the
+specification states the project's cost rule and lets the cost test decide what breaks it. That is a condition for
+switching on and not for building: the step ships switched off and writes no log until then.
 
 The merge's record is the one `autonomy-levels` already gives a merge given ahead: the act entry written as the merge is
 admitted, naming the word and holding the evidence, and the close entry that names the landing once it is confirmed. So
@@ -309,3 +310,33 @@ changed: in D2, criterion 3 and criterion 10.
   check or a missing required review can also first appear there, after the conditions passed, and D7's rule that such a
   refusal asks covers it: test it at that read too. That branch has a review still to come, so reread the code once it
   is on the base branch.
+
+## The task list's review in progress
+
+Kept while the review runs and cut when it ends. Each look's prompt and report are under the unit's
+`adversarial-review/` scratch folder, named by content hash.
+
+**Pass 1 of 2, independent.** 19 findings, all confirmed at source: 10 major and 9 minor. 17 are fixed and 2 declined,
+and no fix is new design. Prompt `4cf991d4`, report `6f12df37`. A fix check of these fixes follows, and then pass 2.
+
+- **F1** (major): Task 3.5 says where its 70 rows come from.
+- **F2** (major): Task 3.6 gives both readers the replay's assumptions about words and settings.
+- **F3, F4, F5** (major, one cause): Task 1.4's cost test counts the scan in memory, tries the saves that look a name
+  up, and leaves the commands built later to Tasks 2.5 and 4.6. The specification and these notes name two known costs.
+- **F6** (major): Task 4.1 holds the two result states and the rule on repeated steps, and can send nothing by itself.
+- **F7** (major): Task 3.4 names the three facts the merge drops today.
+- **F10** (major): only a row that counts toward a check can show its success.
+- **F13** (major): the close entry is prepared for the retiring write alone.
+- **F14** (major): Task 5.3.a names the commit and push stops as exceptions.
+- **F8** (minor): a method forbidden during a run is asked about by the next run.
+- **F9** (minor): a failed condition beside an unfinished check asks where the host lets that check by.
+- **F11, F12** (minor, one cause): the close's own pull, and what the look after a base move can answer.
+- **F16, F17, F18** (minor): `give` names its ask; the trial's fixes get a revision task; the decision record says where
+  a word differs from an ordinary approval.
+- **F15** (minor, declined): a session restarted after the checkout's setting was turned off may not know that the word
+  was offered. Accepted: a merge past that one ask, with every condition still passing.
+- **F19** (minor, declined): three loose descriptions of today's code that change nothing in the build.
+
+Corrections made while the fixes were checked against the code: F4's second cost reached these notes; F8 reached a test
+line of Task 4.3; F6's temporary stop is marked as retired in Phase 4, and Task 4.2 names what replaces it; F18 says
+that the policy still allows the method.
