@@ -21,7 +21,7 @@ what was tried and failed, the risks accepted, and what the sibling units still 
   Coordination). The sign for a lost wait cannot be counted today, since nothing records a `prepare` that answers for a
   look already pending.
 
-## The amendments, A1 to A22
+## The amendments, A1 to A23
 
 They fit the spec to `review-orchestration-right-sizing`'s code. Every decision was read against that code, which was
 not run. Every code name the spec cites still exists there, and the decisions no amendment names hold as written. What
@@ -288,6 +288,24 @@ queued and started. The decisions stand. Every code name both documents cite was
   grant keeps its own rule, since a new approval replaces both versions of it.
 - **The two saved-state reads are unchanged there** and can be repaired now.
 
+### A23. What the first step's settled spec changes
+
+`errand-merge-release`'s spec is settled, and replaces the draft A20 was fitted to. The two were compared whole.
+Nothing decided here changes, and § Prerequisites still holds that step's terms in full.
+
+- **A merge word stops counting once a second clone has written one or an ending,** also in the clone that gave it.
+  This design already runs a granted Errand in one clone, so a queue's merge is not affected.
+- **A queue offers no merges where review is switched off.** That follows from A20's rule, since an Errand's own ask
+  offers none there. The merge could never have gone through (A1).
+- **The evidence holds no verdicts.** An act entry is written only once every condition has passed, so what it names is
+  the proof. The three conditions that D3.11 adds have no member there, since the log and review's record show them.
+  The fourth it had listed, that the paths, the limit and the host's methods are as shown, is one of the shared
+  conditions, and is stated once.
+- **An Errand that was only ever offered a merge word still gets a close entry,** since the offer itself writes an
+  ending.
+- **D3.11 no longer moves by itself** if that step is late. That unit holds it out of scope until its own spec is
+  amended, so it stays here, unbuilt, until then.
+
 ## What was cut from the first aim
 
 The aim is one durable autonomy level for each work item. These 35 things were in it, or followed from it, and are not
@@ -301,7 +319,7 @@ in this design.
 | The first step of a merge given ahead                                  | 1     | `errand-merge-release`                                                                       |
 | The release of a granted Errand's review rounds                        | 1     | `errand-review-release`                                                                      |
 | A person's confirmation before a merge                                 | 1     | `merge-confirmation`                                                                         |
-| One answer for a list of merges                                        | 1     | Not built (`draft-errand-merge-release.md`)                                                  |
+| One answer for a list of merges                                        | 1     | Not built (`spec-errand-merge-release.md`)                                                   |
 | Parts of the release wrappers                                          | 8     | Not built (`draft-interlock-release-refinement.md`, "What goes, each a cut" and its table)   |
 | A grant under partial protection                                       | 1     | Not built                                                                                    |
 | Named exceptions inside a run                                          | 1     | Possible later. A person withholds the grant or stops the run                                |
@@ -344,7 +362,7 @@ others.
   rule and measures every command the rule names. The 250 bytes it accepts for a finished Errand are 164 for two names
   in a Git tree and 86 for two format entries.
 - **Listing how the overlap read falls short.** Each look found another way. The rule asks for positive evidence, and
-  `draft-errand-merge-release.md` holds it.
+  `spec-errand-merge-release.md` holds it.
 - **Restating review's rules in this design's words.** Each restatement drifted from its source, and so did a list of
   what to do for each result review names. The spec points to review's own answer, and takes a step only where D3.2
   covers it.
@@ -406,7 +424,7 @@ Repairs to sibling drafts that no independent reader has read. Each unit's own r
 
 | Unit                                | What to read                                                                                                                                                                           |
 | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `errand-merge-release`              | Nothing more. Its draft was approved after its own review, and took in the overlap condition and entries `b3c7b3a7`, `aa5a554c` and `c7e99aaa`                                         |
+| `errand-merge-release`              | Nothing more. Its spec is settled, and A23 follows it                                                                                                                                  |
 | `errand-review-release`             | The Scope Boundary line on the merge ask's two answers; entry `2e05cd40`, on which looks with findings end a merge given ahead                                                         |
 | `unit-scoped-review`                | Items 6 to 8 of entry `e965717d`; the two wider-level eval runs, held as entry `98515d27`; entry `a256c051`, on where `implementation` stops when its first review follows publication |
 | `interlock-release-refinement`      | The condition that its commit command lands before the first public release; whether it can land alone (`35dda44c`); the addition to `9473b395`                                        |
@@ -432,12 +450,14 @@ One more was listed here and is no prerequisite: a sync that pushes a reopened u
 
 ## What this unit and `errand-merge-release` still owe each other
 
-A19 and A20 hold what that unit's approved draft asks of this one. Two things stay open between them.
+A19, A20 and A23 hold what that unit's settled spec asks of this one. One thing stays open between them.
 
-- **A change to D2.5's wording goes to that unit's session.** Its spec builds on how a log entry states its type and on
-  what the `act` and `close` entries hold. If this unit's last full review changes either, its session is told then.
-- **Its spec settles** the fields of `merge-word`, the names of the switch and of the path and size settings, and the
-  reader of the base branch's copy. Task 5.5 uses that reader.
+- **A change to D2.5's wording goes to that unit's session.** Its spec builds on how a log entry states its type, and
+  on the form of a merge's `act` and `close` entries. If this unit's last full review changes either, its session is
+  told then.
+
+Its spec settles the fields of `merge-word`, the names of its settings, the reader of the base branch's copy and the
+function that checks the conditions. Task 5.5 uses all four.
 
 ## Names set aside
 
