@@ -31,7 +31,7 @@ const DeviationSchema = z.union([
 
 const stop = {
   boundary: z.enum(["commit", "publish", "merge"]).nullable(), reason: text, level: z.enum(["task", "merge-ready"]), head: LocusGitOidSchema,
-  imposedBy: z.enum(["arc", "setting", "person"]), decision: z.boolean(),
+  imposedBy: z.enum(["setting", "person", "arc"]), decision: z.boolean(),
 };
 const StopSchema = z.union([
   z.strictObject({ type: z.literal("stop"), kind: z.enum(["progress", "design", "gate", "suspension"]), ...stop }),
