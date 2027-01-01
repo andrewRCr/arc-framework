@@ -411,24 +411,24 @@ size and word. 37 pass, 24 stop on a path, 2 on size and 7 on the word.
 
 Agreed with that unit before Task 1.1. Whichever unit lands second joins the two halves.
 
-- **The log's parser.** It sits in `src/lib/store/kinds/autonomy-log/` in both branches, under the same names. The forms
-  both use are in `merge-entries.ts`, which imports nothing of a grant: the merge act, the landed close, `merge-word`,
-  and the fields for a repository, a base branch and a clone. The registry in `entry-schema.ts` differs. This branch
-  registers only `merge-word`, the merge act and the landed close, so that a grant's entries read as unknown here (D6).
-  The second to land adds the missing types and has the grant's schema import the three fields.
-- **An entry's title.** `addAutonomyEntry` takes an optional title, since an object does not hold the ask it came from.
-  Only text that ARC composed is passed.
-- **The reader above the parser** is this unit's own, in `src/lib/merge-word/`. It tells a malformed entry, an unknown one
-  and an unreadable log apart, which the parser's one list does not.
-- **The cost test of Task 1.4** starts from that unit's fixture and count test, at the same file names and with the grant
-  optional. Its store repairs stay out, since this design leaves them to that unit. This branch's test therefore names the
-  reads that still grow, and the second to land drops those names.
+- **The log's parser.** It sits in `src/lib/store/kinds/autonomy-log/` in both branches, under the same names. The
+  forms both use are in `merge-entries.ts`, which imports nothing of a grant: the merge act, the landed close,
+  `merge-word`, and the fields for a repository, a base branch and a clone. The registry in `entry-schema.ts` differs.
+  This branch registers only `merge-word`, the merge act and the landed close, so that a grant's entries read as
+  unknown here (D6). The second to land adds the missing types and has the grant's schema import the three fields.
+- **An entry's title.** `addAutonomyEntry` takes an optional title, since an object does not hold the ask it came
+  from. Only text that ARC composed is passed.
+- **The reader above the parser** is this unit's own, in `src/lib/merge-word/`. It tells a malformed entry, an unknown
+  one and an unreadable log apart, which the parser's one list does not.
+- **The cost test of Task 1.4** starts from that unit's fixture and count test, at the same file names and with the
+  grant optional. Its store repairs stay out, since this design leaves them to that unit. This branch's test therefore
+  names the reads that still grow, and the second to land drops those names.
 - **The overlap read of Task 3.2** is that unit's `readInFlightOverlap`, built for its own break-outs. It covers D9. A
   failed fetch is a field beside its state, so a caller goes ahead only on `clean` with the fetch done. It answers
-  `unavailable` where D9 says `incomplete`, for no identity and for a store it can't read, and the conditions treat both
-  alike.
-- **Submodule changes.** `main` now lists them always in the two reads that Task 3.1 uses (#1702), so the option that D8
-  and the task describe is not added.
+  `unavailable` where D9 says `incomplete`, for no identity and for a store it can't read, and the conditions treat
+  both alike.
+- **Submodule changes.** `main` now lists them always in the two reads that Task 3.1 uses (#1702), so the option that
+  D8 and the task describe is not added.
 
 ## What the task list's review settled
 
