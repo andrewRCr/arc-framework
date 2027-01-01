@@ -1,11 +1,13 @@
 /** what a session's start shows of the project's order and of a person's own */
 import { describe, expect, it } from "vitest";
+import { compileDirectionOrientation } from "../../../../src/commands/agenda/direction.js";
 import type { DirectionRead } from "../../../../src/lib/direction/read-direction.js";
 import { describeUnitPlace, findFirstReady, readSessionDirection, SessionDirectionSchema, type DirectionLine } from "../../../../src/lib/direction/session.js";
 import { keyedReference, OwnerIdentitySchema, recordReferences, RecordVersionSchema, type RecordReference } from "../../../../src/lib/store/identity.js";
 import { DIRECTION_CONFIG } from "../../../../src/lib/store/kinds/entry-configs.js";
 import { parseListText } from "../../../../src/lib/store/kinds/entry-list.js";
 import { listLifecycleIndex, type LifecycleEntry } from "../../../../src/lib/store/lifecycle-index.js";
+import { directionConflict, fileConflicts } from "../../../helpers/direction-document.js";
 import { assertSchemaAccepts } from "../../../helpers/schema-assertion.js";
 import { createCountingStore } from "../../../helpers/store/counting-store.js";
 import { lifecycleSuccess } from "../../../helpers/store/lifecycle-harness.js";
@@ -133,6 +135,17 @@ describe("the units that the order puts first and nothing holds back", () => {
     expect(await first(units.filter(unit => unit.reference.owner.name !== "gone"))).toEqual(["free"]);
   });
 
+  it.each([{ names: [] }, { names: ["missing"] }, { names: ["shipped"] }])("skips readiness without a candidate in $names", async ({ names }) => {
+    const project = createProject();
+    await project.add("shipped", "shipped");
+    await project.add("ready", "planned", { dependsOn: ["shipped"] });
+    let reads = 0;
+    const units = (await unitsOf(project)).map(unit => ({ ...unit, fields: { ...unit.fields,
+      get dependsOn() { reads += 1; return unit.fields.dependsOn; } } }));
+    expect(await findFirstReady([{ document: "project", read: readable(entry("a0000001", names)) }], units)).toEqual([]);
+    expect(reads).toBe(0);
+  });
+
   it("are taken from no entry in conflict, and from the next that names them", async () => {
     const project = createProject();
     for (const name of ["one", "two"]) await project.add(name, "planned");
@@ -227,6 +240,25 @@ describe("a session with nothing in hand", () => {
   it("shows no list without a complete listing of the units", async () => {
     const { counted } = await project(entry("a0000001", ["one"]));
     expect(await readSessionDirection(counted.store, null, { identity: null })).toBeNull();
+  });
+
+  it.each(["one", null])("shows a whole-order conflict beside the order for session subject %s", async unit => {
+    const { store, units } = await project(entry("a0000001", ["one"]));
+    await fileConflicts(store, directionConflict("whole"));
+    const read = assertSchemaAccepts(SessionDirectionSchema, await readSessionDirection(store, unit, { identity: null, units }));
+    const shown = JSON.stringify(compileDirectionOrientation({ ok: true, value: read }));
+    expect(shown).toContain(unit === null ? "First in the order, not started" : "#1 of 1");
+    expect(shown).toContain("Work a0000001");
+    expect(shown).toContain("arc save --resolve project-vector/project/project/whole");
+    expect(shown.match(/arc save --resolve/gu)).toHaveLength(1);
+  });
+
+  it.each(["one", null])("shows how to settle the empty current order for session subject %s", async unit => {
+    const { store, units } = await project("# Direction\n\n## No outcome\n");
+    await fileConflicts(store, directionConflict("whole"));
+    const read = await readSessionDirection(store, unit, { identity: null, units });
+    expect(read).toMatchObject({ lines: [{ document: "project", remedy: {
+      text: expect.stringContaining("arc save --resolve project-vector/project/project/whole") as string } }], first: [] });
   });
 
   it("shows why the document cannot be read, with or without a listing", async () => {

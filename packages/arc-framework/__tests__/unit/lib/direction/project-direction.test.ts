@@ -1,6 +1,7 @@
 /** the project's order put together for its displays: the stored document, the units already listed, and their task lists */
 import { describe, expect, it } from "vitest";
 import { readProjectDirection } from "../../../../src/lib/direction/project-direction.js";
+import { renderDirectionBlock } from "../../../../src/lib/direction/render.js";
 import { DirectionSchema } from "../../../../src/lib/direction/schema.js";
 import type { Store } from "../../../../src/lib/store/contract.js";
 import { recordReferences, type RecordReference } from "../../../../src/lib/store/identity.js";
@@ -30,6 +31,15 @@ describe("the project's order", () => {
     const { version, groups, flags, states } = await shown(project);
     expect({ version, states, flags }).toMatchObject({ version: document.version, states: [{ kind: "in-design" }], flags: [{ code: "conflict", about: { kind: "order" } }] });
     expect(groups[0]?.entries.map(({ label }) => label)).toEqual(["now", null]);
+  });
+
+  it("opens the project view with the conflict when the current order holds no item", async () => {
+    const project = createProject();
+    await project.seed(directionReference, "# Direction\n\n## No outcome\n");
+    await fileConflicts(project.store, directionConflict("whole"));
+    const { direction } = await show(project);
+    expect(renderDirectionBlock(direction)).toContain("arc save --resolve project-vector/project/project/whole");
+    expect(renderDirectionBlock(direction)).not.toContain("No direction is written");
   });
 
   it("reads the document once, and the task list of each unit that is building and named, once", async () => {

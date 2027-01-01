@@ -1,9 +1,10 @@
 /** `arc direction` prints the whole order, or says in one line why there is none, in text and in JSON */
 import { describe, expect, it } from "vitest";
-import { handleDirection } from "../../../src/handlers/direction.js";
+import { handleDirection, handleDirectionTidy } from "../../../src/handlers/direction.js";
 import { DirectionResultSchema } from "../../../src/lib/direction/result.js";
 import type { Store } from "../../../src/lib/store/contract.js";
-import { directionReference, entryText, outcomeText } from "../../helpers/direction-document.js";
+import { directionConflict, directionReference, entryText, fileConflicts, outcomeText } from "../../helpers/direction-document.js";
+import { saveDirection } from "../../helpers/direction-states.js";
 import { assertSchemaAccepts } from "../../helpers/schema-assertion.js";
 import { createProject } from "../lib/direction/project-fixture.js";
 
@@ -42,6 +43,17 @@ describe("arc direction", () => {
     expect(await run(store, true)).toMatchObject({ exit: 0, stderr: "" });
   });
 
+  it.each([undefined, "a0000001"])("shows the conflict of an empty current order for subject %s", async id => {
+    const project = createProject();
+    await project.seed(directionReference, "# Direction\n\n## No outcome\n");
+    await fileConflicts(project.store, directionConflict("open", id));
+    const store: Store = Object.assign(Object.create(project.store) as Store, { list: () => Promise.reject(new Error("Units cannot be read")) });
+    const { stdout, exit } = await run(store);
+    expect(exit).toBe(0);
+    expect(stdout).toContain("arc save --resolve project-vector/project/project/open");
+    expect(stdout).not.toContain("No direction is written");
+  });
+
   it("names the repair of a document that cannot be read, and exits 1", async () => {
     const { store } = createProject(), broken = Object.assign(Object.create(store) as Store, { read: async () => ({ status: "refused",
       refusal: { code: "namespace-corrupt", class: "terminal", namespace: "project", condition: "It is damaged.", remedy: { text: "Repair it." } } }) });
@@ -50,4 +62,26 @@ describe("arc direction", () => {
     expect({ ...json, stdout: "" }).toEqual({ exit: 1, stdout: "", stderr: "" });
     expect(result(json)).toMatchObject({ state: "refused", code: "direction-unreadable", reason: "It is damaged.", remedy: { text: "Repair it." } });
   });
+});
+
+it("tidy exits 1 for an unread unit only when it blocks removal", async () => {
+  const project = createProject();
+  await project.add("one", "shipped");
+  await project.add("open", "building");
+  const store: Store = Object.assign(Object.create(project.store) as Store, { list: async (input: Parameters<Store["list"]>[0]) => {
+    const read = await project.store.list(input);
+    return input.kind !== "work-item/meta" || read.status === "refused" ? read
+      : { status: "ok", result: { ...read.result, missed: true } };
+  } });
+  const tidy = async (source: Store) => {
+    let exit = -1;
+    await handleDirectionTidy({ json: true }, undefined, { store: source, identity: "test-user", cwd: "/repo",
+      output: { stdout: () => {}, stderr: () => {}, exit: code => { exit = code; } } });
+    return exit;
+  };
+  await project.seed(directionReference, entryText("a0000001", "Open", ["open"]) + entryText("a0000002", "Unknown", ["unknown"]));
+  expect(await tidy(store)).toBe(0);
+  await saveDirection(project.store, () => entryText("a0000003", "Delivered", ["one"]));
+  expect(await tidy(store)).toBe(1);
+  expect(await tidy(project.store)).toBe(0);
 });

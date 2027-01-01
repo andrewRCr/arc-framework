@@ -1,7 +1,7 @@
 /** `arc direction tidy` takes out each entry whose every named unit has shipped, and leaves every other with the reason */
 import { describe, expect, it } from "vitest";
 import { shippedReason } from "../../../../src/lib/direction/delivered.js";
-import { tidyDirections, TidyResultSchema } from "../../../../src/lib/direction/tidy.js";
+import { needsRepair, tidyDirections, TidyResultSchema } from "../../../../src/lib/direction/tidy.js";
 import { findEntryRemovals } from "../../../../src/lib/inbox/past-removals.js";
 import type { InboxContext } from "../../../../src/lib/inbox/types.js";
 import { SlugSchema } from "../../../../src/lib/kernel/index.js";
@@ -61,6 +61,14 @@ describe("an entry that goes", () => {
 });
 
 describe("the reason that a removal gives", () => {
+  it("records a count when no name fits and removes the rest of the batch", async () => {
+    const long = "a".repeat(292), p = await project({ [long]: "shipped", one: "shipped" },
+      entryText("a0000001", "Long", [long]) + entryText("a0000002", "Short", ["one"]));
+    expect(await p.only()).toMatchObject({ removed: [{ id: "a0000001" }, { id: "a0000002" }], left: [] });
+    expect(await findEntryRemovals({ ids: ["a0000001"] }, p.context)).toMatchObject({ removals: [{ reason: "Shipped: 1 design unit" }] });
+    expect(shippedReason([long, "one"])).toBe("Shipped: 2 design units");
+  });
+
   it("holds as many names as fit, and says how many more there are", () => {
     const names = Array.from({ length: 40 }, (_, index) => `unit-number-${String(index + 1)}`), reason = shippedReason(names);
     const listed = /^Shipped: (.+) and (\d+) more$/u.exec(reason);
@@ -141,6 +149,8 @@ describe("a unit whose record cannot be read", () => {
     const result = await p.tidy(listing(p.store, change));
     expect(result).toMatchObject({ documents: [{ removed: [], left: [{ id: "a0000001", code: "units-unread", reason: expect.stringMatching(/cannot be read.*may have/u) }, { id: "a0000002", code: "not-shipped" }] }, { document: "personal-direction", removed: [], left: [] }],
       warnings: [{ code: "units-unread", reason: expect.stringMatching(says) }] });
+    if (result.state !== "settled") throw new Error("Expected a tidy result");
+    expect(needsRepair(result)).toBe(true);
     expect(await p.now()).toBe(text);
     expect(await p.only()).toMatchObject({ removed: [{ id: "a0000001" }] });
   });

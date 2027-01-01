@@ -121,7 +121,7 @@ async function settleStoredArchiveSteps(checkoutRoot: string, store: Store, prim
       const plan = await prepareStoredCloseout(checkoutRoot, store, primary);
       if (plan.status === "rejected") return plan;
       if (plan.writes.length === 0) {
-        await settleDirection(store, plan.units, retry, settlement);
+        await settleDirection(store, plan.units, plan.primary.reference.owner, retry, settlement);
         return await reportStoredArchive(checkoutRoot, store, plan.primary, outcome,
           cohortReferencesFor(plan.cohort), [...archivePrUrlWarnings(plan.prUrl, SAVE_PR_URL, EDIT_PR_URL), ...noticesOf(settlement), ...plan.notices], settlement.published);
       }
@@ -131,10 +131,10 @@ async function settleStoredArchiveSteps(checkoutRoot: string, store: Store, prim
   } catch (error) { return persistedFailure(retry, error instanceof Error ? error.message : String(error)); }
 }
 
-/** take what has now shipped out of the project's order and that of the person who archives, and publish both at once. the archive is
+/** remove delivered entries that name the landed unit from both orders, and publish both at once. the archive is
  * stored and published by now, so whatever fails here is told beside it. */
-async function settleDirection(store: Store, units: UnitListing, retry: string, settlement: ArchiveSettlement): Promise<void> {
-  const { notices, changed } = await followLanding(units, { store, identity: settlement.identity });
+async function settleDirection(store: Store, units: UnitListing, landed: OwnerIdentity, retry: string, settlement: ArchiveSettlement): Promise<void> {
+  const { notices, changed } = await followLanding(units, landed, { store, identity: settlement.identity });
   settlement.notices.push(...notices);
   if (changed.length === 0) return;
   const again: ArchiveSettlement = { ...settlement, notices: [] };

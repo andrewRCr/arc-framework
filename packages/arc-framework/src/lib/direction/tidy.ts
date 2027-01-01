@@ -73,7 +73,7 @@ async function tidyDocument(name: DirectionName, units: UnitListing, context: In
 
 /** whether a result leaves something for a person to repair: a document that was not updated, or an entry that could not go */
 export function needsRepair(result: Extract<TidyResult, { state: "settled" }>): boolean {
-  return result.documents.some(each => each.state === "not-updated" || each.left.some(({ code }) => code === "not-removed"));
+  return result.documents.some(each => each.state === "not-updated" || each.left.some(({ code }) => code === "not-removed" || code === "units-unread"));
 }
 
 /** say what was taken out of a document and what stays in it, one line for each entry */

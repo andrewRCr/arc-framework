@@ -101,6 +101,20 @@ describe("what an item says", () => {
     expect(compareDirections(plain, noted)).toEqual([{ kind: "text", item: entry(1), before: expect.stringMatching(/^### Entry 1[^]*Now\.$/u), after: expect.stringMatching(/^### Entry 1[^]*ask Bo -->$/u) }]);
   });
 
+  it("gives a changed Work comment along with a title and field edit", () => {
+    const before = entryText("e0000001", "Entry 1", ["one-unit"]).replace("`one-unit`", "`one-unit` <!-- first approval\n  for the work -->");
+    const after = before.replace("Entry 1", "New name").replace("one-unit", "two-unit").replace("first approval", "approval revoked");
+    const changes = compareDirections(text(before), text(after));
+    expect(changes.map(({ kind }) => kind)).toEqual(["title", "field", "text"]);
+    expect(changes[2]).toMatchObject({ before: expect.stringContaining("first approval\n  for the work -->"),
+      after: expect.stringContaining("approval revoked\n  for the work -->") });
+  });
+
+  it("ignores a rewritten ID line and a blank line inside an item", () => {
+    const before = entryText("e0000001", "Entry 1", ["one-unit"]);
+    expect(compareDirections(text(before), text(before.replace("- _Id:_ ", "- _Id:_  ").replace("- _Work:_", "\n- _Work:_")))).toEqual([]);
+  });
+
   it("gives a move and an edit of one item apart", () => {
     expect(brief(compareDirections(text(E[1], E[2], E[3]), text(E[2], E[3], E[1].replace("Entry 1", "New name"))))).toEqual(["moved New name", "title New name"]);
   });

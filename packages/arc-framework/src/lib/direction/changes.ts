@@ -1,5 +1,5 @@
 /** what one version of a direction document changed, worked out from two texts of it alone */
-import { BLANK_END, itemFields, maskComments } from "../store/concurrency/entries.js";
+import { BLANK_END, ENTRY_ID_FIELD, itemFields, maskComments } from "../store/concurrency/entries.js";
 import { entryIdProblem } from "../store/concurrency/entry-ids.js";
 import { surelyUnmovedItems } from "../store/concurrency/item-order.js";
 import { withoutHeading } from "../store/concurrency/last-list.js";
@@ -19,6 +19,8 @@ interface ReadItem {
   readonly fields: ReadonlyMap<string, string>;
   /** what it says beside its title and its fields */
   readonly prose: string;
+  /** comments that share a heading or field line */
+  readonly notes: string;
 }
 interface ReadText { readonly items: ReadonlyMap<string, ReadItem>; readonly own: string }
 
@@ -68,9 +70,13 @@ function compareItem(old: ReadItem, next: ReadItem): DirectionChange[] {
     const before = old.fields.get(field) ?? null, after = next.fields.get(field) ?? null;
     if (before !== after) changes.push({ kind: "field", item, field, before, after });
   }
-  if (old.prose !== next.prose) changes.push({ kind: "text", item, before: old.prose, after: next.prose });
-  // a comment on a field's line, or a line written another way, is in neither
-  return changes.length > 0 ? changes : [{ kind: "text", item, before: old.bytes, after: next.bytes }];
+  const proseChanged = withoutBlankLines(old.prose) !== withoutBlankLines(next.prose), notesChanged = withoutBlankLines(old.notes) !== withoutBlankLines(next.notes);
+  if (proseChanged || (notesChanged && changes.length > 0)) {
+    const changed = ({ prose, notes }: ReadItem): string => [proseChanged ? prose : "", notesChanged ? notes : ""].filter(Boolean).join("\n\n");
+    changes.push({ kind: "text", item, before: changed(old), after: changed(next) });
+  }
+  return changes.length > 0 || (!notesChanged && withoutIdentity(old.bytes) === withoutIdentity(next.bytes)) ? changes
+    : [{ kind: "text", item, before: old.bytes, after: next.bytes }];
 }
 
 function readText(content: string): ReadText {
@@ -83,7 +89,7 @@ function readText(content: string): ReadText {
     if (entry?.id === undefined || role === undefined) throw new Error(`The document lost the item ${key} while it was read`);
     const named = { role, id: entry.id, title: entry.title };
     const place = { number: numbers[role] += 1, ...standing(group, items), follows: nameOf(last.get(group)) };
-    items.set(key, { named, group, place, bytes: entry.bytes, fields: fieldsOf(entry), prose: proseOf(entry.bytes) });
+    items.set(key, { named, group, place, bytes: entry.bytes, fields: fieldsOf(entry), ...textOf(entry.bytes) });
     last.set(group, named);
   }
   // the last list's heading is part of the format, and comes and goes with its entries
@@ -106,15 +112,32 @@ function fieldsOf({ fields, misplaced = [] }: ParsedListEntry): Map<string, stri
   return all;
 }
 
-/** what stands under an item's heading without the lines of its fields, each run of blank lines as one */
-function proseOf(bytes: string): string {
+/** separate the prose and the full comments that overlap a title or a field */
+function textOf(bytes: string): Pick<ReadItem, "prose" | "notes"> {
   const visible = maskComments(bytes), heading = visible.indexOf("\n");
-  if (heading < 0) return "";
-  let prose = "", from = heading + 1;
-  for (const { start, end } of fieldLines(visible, itemFields(DIRECTION_CONFIG))) {
+  const structural = [{ start: 0, end: heading < 0 ? bytes.length : heading }, ...fieldLines(visible, itemFields(DIRECTION_CONFIG))];
+  const comments = [...bytes.matchAll(/<!--[\s\S]*?(?:-->|$)/gu)], notes: string[] = [];
+  let prose = "", from = 0;
+  for (const { start, end } of structural) {
     if (start < from) continue;
     prose += bytes.slice(from, start);
     from = end + 1;
+    for (const comment of comments) {
+      if (comment.index >= end) break;
+      if (comment.index < start) continue;
+      notes.push(comment[0]);
+      from = Math.max(from, comment.index + comment[0].length);
+    }
   }
-  return `${prose}${bytes.slice(from)}`.replace(/^(?:[ \t]*\r?\n)+/u, "").replace(BLANK_END, "").replace(/(\r?\n)(?:[ \t]*\r?\n)+/gu, "$1$1");
+  return { notes: notes.join("\n"), prose: (prose + bytes.slice(from)).replace(/^(?:[ \t]*\r?\n)+/u, "").replace(BLANK_END, "").replace(/(\r?\n)(?:[ \t]*\r?\n)+/gu, "$1$1") };
+}
+
+function withoutBlankLines(text: string): string {
+  return text.split(/\r?\n/u).filter(line => line.trim() !== "").join("\n");
+}
+
+function withoutIdentity(bytes: string): string {
+  const id = ENTRY_ID_FIELD.exec(maskComments(bytes));
+  const text = id === null ? bytes : bytes.slice(0, id.index) + bytes.slice(id.index + id[0].length);
+  return withoutBlankLines(text);
 }

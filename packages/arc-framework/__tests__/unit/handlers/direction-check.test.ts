@@ -59,6 +59,14 @@ describe("arc direction check, for each entry that names the name", () => {
     expect((await run(store, "before")).stdout).toContain("   Change this:\n   - _Work:_ `one`,\n     `before`\n   - _Work:_ `two`\n   To this:\n   - _Work:_ `one`, `after`, `two`\n");
   });
 
+  it("prints both sides of an edit with the whole Work comment", async () => {
+    const comment = "<!-- Keep this note\n  through the rename. -->";
+    const { store } = await renamed(entryText("a0000001", "First", ["before"]).replace("`before`", "`before` " + comment));
+    expect((await run(store, "before")).stdout).toContain("   Change this:\n   - _Work:_ `before` <!-- Keep this note\n     through the rename. -->\n"
+      + "   To this:\n   - _Work:_ `after` <!-- Keep this note\n     through the rename. -->\n");
+    expect(result(await run(store, "before", true))).toMatchObject({ order: { entries: [{ work: { after: "- _Work:_ `after`" } }] } });
+  });
+
   it("shows where the name stands when the records offer no edit", async () => {
     const { store } = await renamed(entryText("a0000001", "First", ["never-used"]));
     expect((await run(store, "never-used")).stdout).toMatch(/^No record in this clone carries the name `never-used`\.\nNo repair follows from the records\.\n\n1\. First · a0000001 \S+\n {3}- _Work:_ `never-used`\n$/u);

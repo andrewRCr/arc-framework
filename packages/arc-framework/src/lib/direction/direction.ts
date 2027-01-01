@@ -27,11 +27,12 @@ export interface DirectionInput extends UnitRecords {
 
 /** work out what every display of the order prints. it reads the task list of each unit that is building and named, and
  * nothing else.
- * @returns the readable order, or `absent` for a document that holds no item
+ * @returns the order, or `absent` when it holds neither items nor conflicts
  */
 export async function workOutDirection(input: DirectionInput): Promise<Direction> {
+  const empty = workOutEmptyDirection(input);
+  if (empty !== undefined) return empty;
   const order = readOrder(input.document), entries = order.flatMap(group => group.entries.map(({ item }) => item));
-  if (order.length === 0) return { kind: "absent" };
   const readings = await readNames(entries.filter(item => conflictsOf(item, input).length === 0).flatMap(namesOf), input);
   // an entry in conflict still names its units, so none of them runs unseen
   const unnamed = findUnnamed(new Set(entries.flatMap(namesOf)), input);
@@ -40,6 +41,17 @@ export async function workOutDirection(input: DirectionInput): Promise<Direction
     groups: order.map(group => workOutGroup(group, readings, input)),
     // a person's own order need not hold every unit that runs, so only the project's has a gap there
     unnamed: { running: unnamed.running.map(name => ({ name, flags: input.name === "project" ? [flagUnnamedUnit(name)] : [] })), ready: unnamed.ready } };
+}
+
+/** report an order without items, including any conflicts, independently of the design unit listing */
+export function workOutEmptyDirection(input: Pick<DirectionInput, "document" | "version" | "conflicts" | "documentConflicts">):
+  Extract<Direction, { kind: "absent" | "readable" }> | undefined {
+  if (input.document.entries.length > 0) return undefined;
+  const flags = flagOrder(input);
+  return flags.length === 0 ? { kind: "absent" } : {
+    kind: "readable", version: input.version, orderConfirmed: readOrderConfirmed(writeEntryList(input.document), DIRECTION_CONFIG) ?? null,
+    flags, groups: [], unnamed: { running: [], ready: 0 },
+  };
 }
 
 type Readings = ReadonlyMap<string, NameReading>;
@@ -52,7 +64,7 @@ function conflictsOf({ id }: ParsedListEntry, { conflicts }: DirectionInput): re
 }
 
 /** a conflict over an item that the document no longer holds has no item to stand beside */
-function flagOrder({ document, conflicts, documentConflicts = [] }: DirectionInput): Flag[] {
+function flagOrder({ document, conflicts, documentConflicts = [] }: Pick<DirectionInput, "document" | "conflicts" | "documentConflicts">): Flag[] {
   const held = new Set(document.entries.map(({ id }) => id));
   const apart = [...documentConflicts, ...[...conflicts].flatMap(([id, records]) => held.has(id) ? [] : records)];
   return apart.length === 0 ? [] : [flagDocumentConflict(apart)];

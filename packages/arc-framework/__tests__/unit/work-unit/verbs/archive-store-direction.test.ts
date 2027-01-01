@@ -2,7 +2,7 @@
  * that */
 import { describe, expect, it } from "vitest";
 import type { Store } from "../../../../src/lib/store/contract.js";
-import { OwnerIdentitySchema, recordReferences } from "../../../../src/lib/store/identity.js";
+import { OwnerIdentitySchema, recordReferences, type OwnerIdentity } from "../../../../src/lib/store/identity.js";
 import { runArchive } from "../../../../src/lib/work-unit/verbs/archive.js";
 import { directionReference, entryText, outcomeText, ownReference } from "../../../helpers/direction-document.js";
 import { ACTOR, breakAfterAct, DOCUMENT_STATES, MINE, expectSaid, readsAtBothSizes, savedDirection, saveDirection } from "../../../helpers/direction-states.js";
@@ -20,8 +20,8 @@ async function project(content?: string) {
   for (const name of ["one", "two"]) await h.seedMeta(name);
   if (content !== undefined) await saveDirection(h.store, () => content);
   return { ...h, now: () => savedDirection(h.store),
-    land: (name: string, store: Store = h.store) => runArchive({ executor: storeOnlyTransition(store, "/repo"), identity: "test-user", fs: { readdir: async () => [] },
-      clock: () => new Date("2026-10-14T12:00:00Z") }, { name, prUrl: "https://github.com/o/r/pull/1" }),
+    land: (name: string, store: Store = h.store, owner?: OwnerIdentity) => runArchive({ executor: storeOnlyTransition(store, "/repo"), identity: "test-user", fs: { readdir: async () => [] },
+      clock: () => new Date("2026-10-14T12:00:00Z") }, { name, owner, prUrl: "https://github.com/o/r/pull/1" }),
     placed: async (name: string) => lifecycleSuccess(await h.store.read({ reference: recordReferences["work-item/meta"](OwnerIdentitySchema.parse({ type: "work-item", name })) })).placement?.kind };
 }
 type Landed = Awaited<ReturnType<Awaited<ReturnType<typeof project>>["land"]>>;
@@ -31,7 +31,7 @@ function warningsOf(result: Landed): string[] {
 }
 
 describe("a landing", () => {
-  it("takes out each entry whose every name has now shipped, recorded as done with the names, and says nothing of it", async () => {
+  it("takes out delivered entries that name the landed unit and records them as done with their names", async () => {
     const p = await project(CONFIRMED + GOAL + FIRST + SECOND + BOTH);
     expect(warningsOf(await p.land("one"))).toEqual([]);
     expect(await p.now()).toBe(CONFIRMED + GOAL + SECOND + BOTH);
@@ -63,12 +63,31 @@ describe("a landing", () => {
     expect(lifecycleSuccess(await p.store.version())).toBe(version);
   });
 
-  it("finishes, when it is run again, what an interrupted run missed", async () => {
-    const p = await project(FIRST + SECOND);
-    expect(warningsOf(await p.land("one", breakAfterAct(p.store, "batch")))).toEqual([expect.stringContaining("bad object")]);
+  it("leaves unrelated delivered entries in both orders and finishes its own on retry", async () => {
+    const p = await project();
+    warningsOf(await p.land("two"));
+    await saveDirection(p.store, () => FIRST + SECOND);
+    await saveDirection(p.store, () => FIRST + SECOND, MINE);
+    expect(warningsOf(await p.land("one", breakAfterAct(p.store, "batch")))).toContainEqual(expect.stringContaining("bad object"));
     expect(await p.now()).toBe(FIRST + SECOND);
     expect(warningsOf(await p.land("one"))).toEqual([]);
-    expect(await p.now()).toBe(SECOND);
+    expect([await p.now(), await savedDirection(p.store, MINE)]).toEqual([SECOND, SECOND]);
+  });
+
+  it("keeps an entry whose name fits a newer shipped unit when the older unit retries", async () => {
+    const p = await project(), reference = recordReferences["work-item/meta"](OwnerIdentitySchema.parse({ type: "work-item", name: "one" }));
+    const { owner } = lifecycleSuccess(await p.store.read({ reference })).reference;
+    if (owner.type !== "work-item" || owner.uid === undefined) throw new Error("Expected a stored work-item UID");
+    expect(warningsOf(await p.land("one", p.store, owner))).toEqual([]);
+    const newer = await p.seedMeta("one");
+    const current = newer.reference.owner;
+    if (current.type !== "work-item" || current.uid === undefined) throw new Error("Expected a stored work-item UID");
+    expect(warningsOf(await p.land("one", p.store, current))).toEqual([]);
+    await saveDirection(p.store, () => FIRST);
+    expect(warningsOf(await p.land("one", p.store, owner))).toEqual([]);
+    expect(await p.now()).toBe(FIRST);
+    expect(warningsOf(await p.land("one", p.store, current))).toEqual([]);
+    expect((await p.now()).trim()).toBe("");
   });
 });
 

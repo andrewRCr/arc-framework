@@ -1,5 +1,6 @@
 /** which entries of a direction document are delivered: every design unit that the entry names has shipped, beyond a doubt */
 import type { DirectionDocument } from "../inbox/direction-name.js";
+import { sameOwner, type OwnerIdentity } from "../store/identity.js";
 import type { ParsedListEntry } from "../store/kinds/entry-list.js";
 import type { LifecycleIndexOutcome } from "../store/lifecycle-index.js";
 import type { StandingLifecycleSelection } from "../store/lifecycle-standing.js";
@@ -40,14 +41,16 @@ export function decideDelivered(items: readonly ParsedListEntry[], judge: (item:
  * unknown name cannot be read no name is certain, because an older unit of the same name can have shipped.
  * @param units - the listing, which is read no further
  * @param document - which document the entries are in, for the command that looks an unsettled name up there
+ * @param landed - when judging for a landing, consider only entries that name this unit
  */
-export function judgeDelivery(units: UnitListing, document: DirectionDocument): (item: ParsedListEntry) => Delivery {
+export function judgeDelivery(units: UnitListing, document: DirectionDocument, landed?: OwnerIdentity): (item: ParsedListEntry) => Delivery {
   const match = matchNames(units.standing), isUnread = findUnread(units).length > 0;
   return item => {
     const names = [...new Set(item.work ?? [])], unsettled = new Map<string, UnsettledName>(), open: string[] = [];
     if (names.length === 0) return { kind: "no-work" };
-    for (const name of names) {
-      const unit = match(name);
+    const matched = names.map(name => ({ name, unit: match(name) }));
+    if (landed !== undefined && !matched.some(({ unit }) => typeof unit !== "string" && sameOwner(unit.reference.owner, landed))) return { kind: "no-work" };
+    for (const { name, unit } of matched) {
       if (typeof unit === "string") unsettled.set(name, unit);
       else if (!hasShipped(unit)) open.push(`\`${name}\` has not shipped.`);
     }
@@ -77,6 +80,6 @@ export function findUnread({ listing, standing }: UnitListing): string[] {
 export function shippedReason(names: readonly string[]): string {
   const say = (count: number): string => `Shipped: ${names.slice(0, count).join(", ")}${count === names.length ? "" : ` and ${String(names.length - count)} more`}`;
   let count = names.length;
-  while (count > 1 && !RemovalReasonSchema.safeParse(say(count)).success) count -= 1;
-  return say(count);
+  while (count > 0 && !RemovalReasonSchema.safeParse(say(count)).success) count -= 1;
+  return count > 0 ? say(count) : `Shipped: ${names.length} design ${names.length === 1 ? "unit" : "units"}`;
 }

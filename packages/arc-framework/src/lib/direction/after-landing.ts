@@ -1,12 +1,13 @@
-/** what a landing changes in the project's order and that of the person who lands: every entry whose work has now all shipped
- * leaves it */
+/** a landing removes delivered entries that name the landed unit from both the project's and the acting person's order */
 import { documentNamed } from "../inbox/direction-name.js";
+import type { OwnerIdentity } from "../store/identity.js";
 import { followAct, type ActingContext, type FollowedAct } from "./after-act.js";
 import { decideDelivered, judgeDelivery, type UnitListing } from "./delivered.js";
 
-/** take delivered entries out by the decision that `arc direction tidy` makes, so that a landing and a tidy never disagree
+/** remove each entry that names the landed unit when all of the entry's work has shipped
  * @param units - the listing of design units that the landing has read
+ * @param landed - the landed design unit's identity
  */
-export function followLanding(units: UnitListing, acting: ActingContext): Promise<FollowedAct> {
-  return followAct(document => ({ decide: items => decideDelivered(items, judgeDelivery(units, documentNamed(document))), repair: "arc direction tidy", verb: "archive" }), acting);
+export function followLanding(units: UnitListing, landed: OwnerIdentity, acting: ActingContext): Promise<FollowedAct> {
+  return followAct(document => ({ decide: items => decideDelivered(items, judgeDelivery(units, documentNamed(document), landed)), repair: "arc direction tidy", verb: "archive" }), acting);
 }

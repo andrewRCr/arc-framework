@@ -38,9 +38,14 @@ export interface DirectionDraft {
  */
 export function openDraft(list: ResolvedDirection): DirectionDraft {
   const content = list.saved?.content ?? "", source = readOutcomeDocument(content.trim() === "" ? FIRST_TEXTS[list.kind] : content, ENTRY_CONFIGS[list.kind]);
-  const items = [...source.items.values()].map(({ entry }) => ({ id: entry.id ?? "", bytes: entry.bytes, group: groupOfItem(entry) }));
-  const order = new Map([TOP, OUTCOMES, LAST, ...items.map(({ group }) => group)].map(group => [group, items.filter(item => item.group === group).map(({ id }) => id)]));
-  return { list, source, order, texts: new Map(items.map(({ id, bytes }) => [id, bytes])), moved: new Set() };
+  const order = new Map<string, string[]>([[TOP, []], [OUTCOMES, []], [LAST, []]]), texts = new Map<string, string>();
+  for (const { entry } of source.items.values()) {
+    const id = entry.id ?? "", group = groupOfItem(entry), ids = order.get(group) ?? [];
+    ids.push(id);
+    order.set(group, ids);
+    texts.set(id, entry.bytes);
+  }
+  return { list, source, order, texts, moved: new Set() };
 }
 
 /** give an item new bytes where it stands

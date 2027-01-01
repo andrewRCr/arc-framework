@@ -4,6 +4,7 @@ import { localCalendarDate } from "../local-calendar-date.js";
 import { readStoreProjectUnits } from "../status/store-project-input.js";
 import type { Store } from "../store/contract.js";
 import { RemedySchema, type Remedy } from "../store/refusal.js";
+import { workOutEmptyDirection } from "./direction.js";
 import { workOutRead } from "./project-direction.js";
 import { readDirection, type DirectionChoice } from "./read-direction.js";
 import { DirectionSchema, type Direction } from "./schema.js";
@@ -43,14 +44,17 @@ export function judgeConfirmation(direction: Direction, today: string): Confirma
   return (Date.parse(today) - Date.parse(date)) / DAY_MS >= CONFIRMED_DAYS ? { due: true, reason: "age" } : { due: false };
 }
 
-/** read a whole order. the units are listed only when a document was read.
+/** read a whole order. the units are listed only when it holds items.
  * @param choice - which document
  * @param input - the store, the checkout that asks, and the time
  */
 export async function readDirectionResult(choice: DirectionChoice, { store, cwd, now }: { readonly store: Store; readonly cwd: string; readonly now: Date }): Promise<DirectionResult> {
   const read = await readDirection(store, choice);
   if (read.kind === "unreadable") return refuseDirection({ code: "direction-unreadable", condition: read.reason, remedy: read.remedy });
-  if (read.kind === "absent") return { schemaVersion: 1, mode: "direction", state: "read", direction: read, confirmation: { due: false } };
+  const empty = read.kind === "readable" ? workOutEmptyDirection({ ...read, document: read.list }) : undefined;
+  if (read.kind === "absent" || empty !== undefined) {
+    return { schemaVersion: 1, mode: "direction", state: "read", direction: empty ?? { kind: "absent" }, confirmation: { due: false } };
+  }
   const units = await readStoreProjectUnits({ cwd, store });
   if (units.status === "refused") return refuseDirection(units.refusal);
   const direction = await workOutRead(choice.document, read, { store, units: units.result, now });

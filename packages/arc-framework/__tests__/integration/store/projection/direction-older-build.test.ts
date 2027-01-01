@@ -307,7 +307,7 @@ describe.each(DOCUMENTS)("an older build beside $whose document", CASES, row => 
 });
 
 describe("an older build that lands or splits work", CASES, () => {
-  it("lands a unit and leaves its entry flagged, until a landing by this build takes that out with its own", async () => {
+  it("lands a unit and leaves its entry flagged, which a tidy clears and a landing of another unit does not", async () => {
     const p = await project(), { h, put } = p, entries = [entryText("a0000001", "First", ["one"]), entryText("a0000002", "Second", ["two"]), entryText("a0000003", "Third", ["later"])];
     for (const name of ["one", "two"]) await start(p, name);
     await put(h.a.store, direction, entries.join(""));
@@ -315,6 +315,8 @@ describe("an older build that lands or splits work", CASES, () => {
     expect(success(await h.a.store.read({ reference: direction })).content).toBe(entries.join(""));
     expect((await arc("this", h.cloneA, "direction")).stdout).toMatch(/1\. First[^\n]*\n {3}`one` shipped\n {3}Flag: All of its work has shipped\./u);
     expect(await arc("this", h.cloneA, "archive", "two", "--yes")).toMatchObject({ exitCode: 0 });
+    expect(success(await h.a.store.read({ reference: direction })).content).toBe(`${entries[0]}${entries[2]}`);
+    expect(await arc("this", h.cloneA, "direction", "tidy")).toMatchObject({ exitCode: 0 });
     expect(success(await h.a.store.read({ reference: direction })).content).toBe(entries[2]);
     expect(await text(h.cloneA)).toMatch(/### Third/u);
     expect(await text(h.cloneA)).not.toMatch(/### (?:First|Second)/u);

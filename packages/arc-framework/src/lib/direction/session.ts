@@ -10,8 +10,9 @@ import type { ParsedListEntry } from "../store/kinds/entry-list.js";
 import type { LifecycleEntry } from "../store/lifecycle-index.js";
 import { selectStandingLifecycleEntries } from "../store/lifecycle-standing.js";
 import { RemedySchema } from "../store/refusal.js";
-import { flagConflict } from "./flags.js";
-import { readNames } from "./names.js";
+import { deriveState } from "../work-unit/lifecycle-resolver.js";
+import { describeFlag, flagConflict, flagDocumentConflict } from "./flags.js";
+import { matchNames, readNames } from "./names.js";
 import { readOrder, type PlacedItem } from "./order.js";
 import { readDirection, type DirectionChoice, type DirectionRead } from "./read-direction.js";
 
@@ -53,9 +54,19 @@ export async function readSessionDirection(store: Pick<Store, "read">, unit: str
   { identity, units = [] }: { readonly identity: string | null; readonly units?: readonly LifecycleEntry[] }): Promise<SessionDirection | null> {
   const choices: DirectionChoice[] = [...identity === null ? [] : [{ document: "personal" as const, identity }], { document: "project" }];
   const reads = await Promise.all(choices.map(async choice => ({ document: choice.document, read: await readDirection(store, choice) })));
-  const lines = reads.flatMap(({ document, read }) => (unit !== null ? describeUnitPlace(document, read, unit) : read.kind === "unreadable" ? describeFailure(document, read) : null) ?? []);
+  const lines = reads.flatMap(({ document, read }) => sessionLines(document, read, unit));
   const first = unit === null ? await findFirstReady(reads.flatMap(({ document, read }) => read.kind === "readable" ? [{ document, read }] : []), units) : [];
   return lines.length === 0 && first.length === 0 ? null : { lines, first };
+}
+
+function sessionLines(document: DirectionDocument, read: DirectionRead, unit: string | null): DirectionLine[] {
+  if (read.kind === "absent") return [];
+  if (read.kind === "unreadable") return [describeFailure(document, read)];
+  const place = unit === null ? null : describeUnitPlace(document, read, unit);
+  const conflicts = [...read.documentConflicts ?? [], ...read.list.entries.length === 0 ? [...read.conflicts.values()].flat() : []];
+  if (conflicts.length === 0) return place === null ? [] : [place];
+  const flag = flagDocumentConflict(conflicts);
+  return [...place === null ? [] : [place], { kind: "failed", document, condition: describeFlag(flag), remedy: flag.remedy }];
 }
 
 /** say where a design unit stands in one order. an entry in conflict is passed over, and still counts as naming the unit.
@@ -107,9 +118,17 @@ const FIRST_UNITS = 3;
 export async function findFirstReady(documents: readonly { readonly document: DirectionDocument; readonly read: ReadableDirection }[], units: readonly LifecycleEntry[]): Promise<FirstUnit[]> {
   const settled = documents.flatMap(({ document, read }) => readOrder(read.list).flatMap(group => group.entries)
     .filter(({ item }) => conflictsOf(item, read).length === 0).map(placed => ({ document, ...placed })));
-  const standing = selectStandingLifecycleEntries(units, []), { facts } = classifyProjectReadinessRecords({ records: standing.entries.map(readinessRecordOf) });
+  const names = new Set(settled.flatMap(({ item }) => item.work ?? []));
+  if (names.size === 0) return [];
+  const standing = selectStandingLifecycleEntries(units, []), match = matchNames(standing);
+  const candidates = [...names].filter(name => {
+    const unit = match(name);
+    return typeof unit !== "string" && unit.fields.pause === null && deriveState(unit) === "planned";
+  });
+  if (candidates.length === 0) return [];
+  const { facts } = classifyProjectReadinessRecords({ records: standing.entries.map(readinessRecordOf) });
   // a task list says nothing about a unit that has not started
-  const readings = await readNames(settled.flatMap(({ item }) => item.work ?? []), { standing, facts, readTaskCursor: () => Promise.resolve(null) });
+  const readings = await readNames(candidates, { standing, facts, readTaskCursor: () => Promise.resolve(null) });
   const found = new Map<string, FirstUnit>();
   for (const placed of settled) for (const unit of placed.item.work ?? []) {
     const reading = readings.get(unit);

@@ -6,7 +6,7 @@ import { SlugSchema } from "../kernel/index.js";
 import { maskComments } from "../store/concurrency/entries.js";
 import type { Store } from "../store/contract.js";
 import { EntryIdSchema } from "../store/identity.js";
-import { fieldLines } from "../store/kinds/entry-fields.js";
+import { commentsIn, fieldLines } from "../store/kinds/entry-fields.js";
 import type { ParsedListEntry } from "../store/kinds/entry-list.js";
 import { RemedySchema, type Remedy } from "../store/refusal.js";
 import { flagConflict, flagDocumentConflict } from "./flags.js";
@@ -81,7 +81,14 @@ function findConflict(item: ParsedListEntry, { conflicts, documentConflicts }: R
 
 /** the entry's `Work` as its bytes hold it, which can wrap or stand on several lines */
 function workText({ bytes }: ParsedListEntry): string {
-  return fieldLines(maskComments(bytes), ["Work"]).filter(({ written }) => written !== "").map(({ start, end }) => bytes.slice(start, end).trimEnd()).join("\n");
+  const comments = [...bytes.matchAll(/<!--[\s\S]*?(?:-->|$)/gu)];
+  return fieldLines(maskComments(bytes), ["Work"]).filter(({ written }) => written !== "").map(({ start, end }) => {
+    for (const comment of comments) {
+      if (comment.index >= end) break;
+      if (comment.index >= start) end = Math.max(end, comment.index + comment[0].length);
+    }
+    return bytes.slice(start, end).trimEnd();
+  }).join("\n");
 }
 
 function repairedLine({ work = [] }: ParsedListEntry, { takeOut, putIn }: NameRepair): string {
@@ -103,7 +110,9 @@ export function renderNameCheck({ answer, order }: Answered, document: Direction
 }
 
 function entryLines({ id, version, place, title, work: { before, after }, conflict }: NamedEntry): string[] {
-  const under = [...after === null ? before.split("\n") : ["Change this:", ...before.split("\n"), "To this:", after],
+  const comments = commentsIn(before);
+  const replacement = after === null ? [] : (comments === undefined ? after : `${after} ${comments}`).split("\n");
+  const under = [...after === null ? before.split("\n") : ["Change this:", ...before.split("\n"), "To this:", ...replacement],
     ...conflict === null ? [] : [`Settle its conflict before you edit it. ${conflict.text}`]];
   return [`${place}. ${title} · ${id ?? "no ID"} ${version}`, ...under.map(line => `   ${line}`)];
 }

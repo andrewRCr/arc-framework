@@ -43,7 +43,7 @@ describe("two units on one entry that land from two sessions", () => {
     await quietly(h.a, "one", raced.store);
     expect(raced.ran()).toBe(true);
     expect(await savedDirection(h.a.store)).toBe(HEAD + OTHER);
-    expect(await removals(h.a.store)).toEqual([["a0000001 Shipped: one", "a0000002 Shipped: one, two"]]);
+    expect(await removals(h.a.store)).toEqual([["a0000002 Shipped: one, two"], ["a0000001 Shipped: one"]]);
   }, TIMEOUT_MS);
 });
 
@@ -119,8 +119,9 @@ describe("what a landing leaves", () => {
     expect(await savedDirection(h.a.store)).toContain("Order confirmed:_ `unconfirmed`");
     if (shown.kind !== "readable") throw new Error(JSON.stringify(shown));
     expect(shown.groups.flatMap(({ entries }) => entries).find(({ id }) => id === "a0000001")).toMatchObject({ flags: [{ code: "all-shipped" }] });
-    // the next landing takes it out by itself
     await quietly(h.a, "two");
+    expect(await savedDirection(h.a.store)).toContain("a0000001");
+    await quietly(h.a, "one");
     expect(await savedDirection(h.a.store)).not.toContain("a0000001");
   }, TIMEOUT_MS);
 });

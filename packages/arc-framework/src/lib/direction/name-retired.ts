@@ -34,8 +34,11 @@ export async function findRetired(search: RetiredSearch, name: Slug): Promise<Fo
 async function readRetired(search: RetiredSearch, record: StoreRecord): Promise<FoundHolders> {
   const unit = identityOf(record.reference.owner), lineage = parseLineageRecord(record.content), subject = `The record of how design unit ${unit.name} ended`;
   if (lineage === null) return { holders: [], gaps: [{ condition: `${subject} cannot be read.`, remedy: { text: `Repair the lineage record of ${unit.name}, then retry.` } }] };
-  const disputed = record.conflicts.length === 0 ? [] : [gapFrom(recordConflictRefusal(record, subject, "lineage.conflict"))];
-  if (lineage.kind === "rename") return { holders: [followRename(search, unit.name, lineage)], gaps: disputed };
+  const disputed = lineageGaps(record);
+  if (lineage.kind === "rename") {
+    const { holders, gaps } = followRename(search, record, lineage);
+    return { holders, gaps: [...disputed, ...gaps] };
+  }
   // a unit that is still listed did not end, whatever this record says
   if (search.units.find(unit) !== undefined) return { holders: [], gaps: [] };
   const { holders, gaps } = await (lineage.kind === "abandon" ? readAbandonment(search, record) : readSplit(search, record, lineage));
@@ -96,19 +99,36 @@ function unitByNameAlone({ units, lineages }: RetiredSearch, name: Slug): Settle
     ? { ...identityOf(unit.reference.owner), fits: true } : { name, fits: false };
 }
 
-/** follow recorded renames from one name to the next, until a name that a listed unit has or had */
-function followRename({ units, lineages }: RetiredSearch, from: Slug, rename: LineageRecord): NameHolder {
-  const passed = new Set<Slug>([from]);
+function lineageGaps(record: StoreRecord): RecordGap[] {
+  const subject = `The record of how design unit ${record.reference.owner.name} ended`;
+  return record.conflicts.length === 0 ? [] : [gapFrom(recordConflictRefusal(record, subject, "lineage.conflict"))];
+}
+
+/** follow renames only as far as their records settle which unit came next */
+function followRename(search: RetiredSearch, first: StoreRecord, rename: LineageRecord): FoundHolders {
+  const from = first.reference.owner.name, passed = new Set([first]);
   for (let next = rename.successors[0]; next !== undefined;) {
-    const { name } = next, known = units.find(next), listed = known === undefined ? units.named(name) : [known], [unit] = listed;
-    if (unit !== undefined && listed.length === 1) return units.holder(unit);
-    const later = passed.has(name) || listed.length > 1 ? [] : lineages.flatMap(record => {
-      const lineage = record.reference.owner.name === name ? parseLineageRecord(record.content) : null;
-      return lineage?.kind === "rename" ? [lineage] : [];
-    });
-    if (later.length !== 1) return { is: "renamed-unit", name: from, renamedTo: name };
-    passed.add(name);
-    next = later[0]?.successors[0];
+    const unit = listedSuccessor(search, next);
+    if (unit !== undefined) return { holders: [search.units.holder(unit)], gaps: [] };
+    const record = retiredSuccessor(search, next);
+    const unresolved: NameHolder = { is: "renamed-unit", name: from, renamedTo: next.name };
+    if (record === undefined || passed.has(record)) return { holders: [unresolved], gaps: [] };
+    const gaps = lineageGaps(record);
+    const lineage = parseLineageRecord(record.content);
+    if (gaps.length > 0 || lineage?.kind !== "rename") return { holders: [unresolved], gaps };
+    passed.add(record);
+    next = lineage.successors[0];
   }
   throw new Error("A validated rename has no successor");
+}
+
+function listedSuccessor(search: RetiredSearch, next: WorkItemRef): StoreRecord | undefined {
+  if (next.uid !== undefined) return search.units.find(next);
+  return unitByNameAlone(search, next.name).fits ? search.units.named(next.name)[0] : undefined;
+}
+
+function retiredSuccessor({ units, lineages }: RetiredSearch, { name, uid }: WorkItemRef): StoreRecord | undefined {
+  if (units.named(name).length > 0) return undefined;
+  const matching = lineages.filter(record => uid === undefined ? carriesName(record, name) : identityOf(record.reference.owner).uid === uid);
+  return matching.length === 1 ? matching[0] : undefined;
 }

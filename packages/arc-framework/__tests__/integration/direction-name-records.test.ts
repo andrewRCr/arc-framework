@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { fileDecomposeConflict } from "../fixtures/decompose-conflict.js";
 import { ArchiveQuarterSchema, SlugSchema } from "../../src/lib/kernel/index.js";
+import { recordReferences } from "../../src/lib/store/identity.js";
 import { recordPut } from "../../src/lib/store/lifecycle-write.js";
 import { nameFixture, saveOn, split, splitFixture, uidOf } from "../helpers/store/direction-names.js";
 import { plantRefPrimary } from "../helpers/store/ref-primary-plant.js";
@@ -191,6 +192,33 @@ describe("a unit retired by a split whose map its history lacks", () => {
 });
 
 describe("a rename that older history recorded beside the retired units", () => {
+  it.each(["an intermediate conflict", "a missing successor UID", "a retired namesake"])("withholds a repair across %s", async scenario => {
+    const h = await nameFixture();
+    if (scenario === "a retired namesake") await h.abandon(await h.seedMeta("later"));
+    await h.seedMeta("later", { state: "Shipped" }, completed);
+    const provenance = { verb: "import-lineage", lifecycleAction: "create" };
+    const before = await h.seedMeta("before");
+    const between = await h.seedMeta("between");
+    const retire = async (unit: typeof before, successor: { name: ReturnType<typeof name>; uid?: string }) => {
+      const link = h.lineage(unit, { kind: "rename", successors: [successor] });
+      success(await h.store.batch({ writes: [link, { action: "remove", reference: unit.reference, expected: unit.version }], provenance }));
+      return success(await h.store.read({ reference: link.reference }));
+    };
+    if (scenario === "an intermediate conflict") {
+      const { reference, content, version, formatVersion } = await retire(between, { name: name("later") });
+      const label = { actor: "test-user", time: "2026-12-29T12:00:00Z" };
+      success(await h.store.write({ action: "put", expected: null, reference: recordReferences["lineage/conflict-record"](reference.owner, "hold"),
+        content: JSON.stringify({ record: reference, location: { kind: "record" }, base: null,
+          current: { value: { reference, content, version, formatVersion }, label }, incoming: { value: null, label } }),
+        provenance: { verb: "merge", lifecycleAction: "conflict" } }));
+    }
+    await retire(before, scenario === "an intermediate conflict" ? { name: name("between") }
+      : { name: name("later"), ...scenario === "a missing successor UID" ? { uid: "00000000-0000-4000-8000-000000000099" } : {} });
+    const answer = await h.answer("before");
+    if (scenario === "an intermediate conflict") expect(answer.gaps).toEqual((await h.answer("between")).gaps);
+    expect(answer.repair).toBeNull();
+  }, 90_000);
+
   it("leads to the unit's current name, through a later rename too, and to no edit when no unit has the last name", async () => {
     const h = await nameFixture(), unit = await h.seedMeta("known"), imported = { verb: "import-lineage", lifecycleAction: "create" };
     await h.rename("known", "now");

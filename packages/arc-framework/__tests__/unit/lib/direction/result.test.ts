@@ -51,7 +51,17 @@ describe("the whole order", () => {
     expect(await readDirectionResult({ document: "project" }, { store, cwd: "/project", now: NOON })).toEqual(absent);
     expect(listed).toEqual([]);
     await project.seed(directionReference, "# Direction\n\n- _Order confirmed:_ `unconfirmed`\n\n## No outcome\n");
+    const broken = counted(project, { list: async () => ({ status: "refused", refusal }) });
+    expect(await readDirectionResult({ document: "project" }, { store: broken.store, cwd: "/project", now: NOON })).toEqual(absent);
     expect(await readDirectionResult({ document: "project" }, { store, cwd: "/project", now: NOON })).toEqual(absent);
+    expect(listed).toEqual([]);
+  });
+
+  it("counts as never confirmed when its stored date cannot be read", async () => {
+    const project = createProject(), document = await project.seed(directionReference, entryText("a0000001", "Work"));
+    const { store } = counted(project, { read: async () => ({ status: "ok", result: { ...document, content: `- _Order confirmed:_ soon\n\n${document.content}` } }) });
+    expect(await readDirectionResult({ document: "project" }, { store, cwd: "/project", now: NOON })).toMatchObject({ state: "read", confirmation: { due: true, reason: "undated" },
+      direction: { kind: "readable", orderConfirmed: null, groups: [{ entries: [{ title: "Work" }] }] } });
   });
 
   it("lists the units' metas and no design, whose text it does not show", async () => {
