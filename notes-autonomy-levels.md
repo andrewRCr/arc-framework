@@ -21,7 +21,7 @@ what was tried and failed, the risks accepted, and what the sibling units still 
   Coordination). The sign for a lost wait cannot be counted today, since nothing records a `prepare` that answers for a
   look already pending.
 
-## The amendments, A1 to A23
+## The amendments, A1 to A24
 
 They fit the spec to `review-orchestration-right-sizing`'s code. Every decision was read against that code, which was
 not run. Every code name the spec cites still exists there, and the decisions no amendment names hold as written. What
@@ -305,6 +305,22 @@ Nothing decided here changes, and § Prerequisites still holds that step's terms
   ending.
 - **D3.11 no longer moves by itself** if that step is late. That unit holds it out of scope until its own spec is
   amended, so it stays here, unbuilt, until then.
+
+### A24. A sync lists finished names more than once
+
+D2.10 had accepted two names and two format entries for each finished Errand as if each were read once. `arc sync`
+already lists archived names again in two places, which `errand-merge-release`'s spec work found and accepted. The same
+is accepted here, since this design adds two names to lists that are read anyway. Holding to one read was set aside: it
+needs a change to how a sync reads the archive before this unit could merge.
+
+- **What it rests on.** Git listed 600 finished items, with seven names each and with nine, in the same time (3.9 ms
+  and 3.7 ms), for about 140 KB more output. That covers Git's listing and not ARC's own work on the names, so Task 1.1
+  times the whole sync.
+- **If that time is too long,** the repair is to read each quarter once in a sync, as an Errand of its own. None is
+  queued.
+- **One known cost does not show in a count of objects and bytes.** Each listing scans its quarter's names again for
+  every folder (`decodeArchiveFolder`; project inbox `3f4ee1e2`), and two more names lengthen that scan. It shows in
+  the time, so a slow result is read again once that repair has landed.
 
 ## What was cut from the first aim
 
