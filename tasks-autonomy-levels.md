@@ -79,7 +79,7 @@ answers for each state D2.3 names.
   keeps each entry of the description with its version, since a description can hold several. A refresh did not settle
   over a grant that only a newer build can read, and Task 1.1 repairs that.
 
-### `[ ]` **1.3 Keep the autonomy log, and read from it what is owed — D2.1, D2.5**
+### `[x]` **1.3 Keep the autonomy log, and read from it what is owed — D2.1, D2.5**
 
 - _Goal:_ Any session reads from one list what happened to a run and what the person still owes an answer to, whatever
   has become of the grant.
