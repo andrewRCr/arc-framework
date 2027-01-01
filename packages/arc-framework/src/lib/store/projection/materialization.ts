@@ -109,13 +109,13 @@ export async function materializeProjectionRoot(input: ProjectionMaterialization
     remedy: { text: ignores.remedy } } };
   const inventory = await readProjectionInventory(input.source, root.identity, input.version, { documents: input.documents?.families(index) });
   for (const mark of inventory.diagnostics) root.context.report?.({ path: root.checkout, copy: null, mark });
-  const desired = await desiredProjectionPaths(root, inventory, index.entries, { restoring: input.onlyDeleted });
+  const walked = await walkProjectionRoots(root.checkout, [...PROJECTED_LIFECYCLE_ROOTS,
+    ...projectedRootPaths(root.identity).filter(path => path.startsWith(".arc/user/"))], root.ports.walkFs, root.ports.linkFs);
+  const desired = await desiredProjectionPaths(root, inventory, index.entries, { restoring: input.onlyDeleted, onDisk: walked.files });
   const whole = !desired.unresolved && inventory.diagnostics.length === 0;
   const evidence = createProjectionProtectionEvidence({ source: inventory.source, checkout: root.checkout, exec: root.ports.exec });
   const renderer = createRecordRenderer({ store: inventory.source, memo: root.context.memo ?? createHistoryMemo(root.store), protection: createProjectionProtection({
     store: root.store, checkout: root.checkout, identity: root.identity, exec: root.ports.exec, evidence }) });
-  const walked = await walkProjectionRoots(root.checkout, [...PROJECTED_LIFECYCLE_ROOTS,
-    ...projectedRootPaths(root.identity).filter(path => path.startsWith(".arc/user/"))], root.ports.walkFs, root.ports.linkFs);
   reportProjectionLinks(walked.links.filter(path => !(input.reportedLinks ?? []).includes(path)));
   const observed = createProjectionLinkBoundary(walked.links);
   const selection = await prepareMaterializationSelection({ root, index, files: desired.files, boundary: observed, onlyDeleted: input.onlyDeleted });

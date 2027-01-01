@@ -39,10 +39,10 @@ const laidKinds = (family: FamilyId) => kindsOf(family).filter(kind => KIND_REGI
   && !UNLAID_LIST_KINDS.includes(kind) && ["project", "person"].includes(KIND_SHAPES[kind].owner));
 
 function pathOf(kind: KindId): string | null {
-  const root = { identity, claim: null, layoutActive: "nested" } as Partial<ProjectionRootState> as ProjectionRootState;
+  const root = { identity, claim: null, layoutActive: "nested", location: { primary: false } } as Partial<ProjectionRootState> as ProjectionRootState;
   const record: StoreRecord = { reference: reference(kind), content: "", fields: {}, version: RecordVersionSchema.parse("v"), formatVersion: 1, conflicts: [] };
   const selection: ProjectionViewSelection = { kind: "selected", references: [], missingPins: [] };
-  return projectionRecordPath(root, record, [], null, selection);
+  return projectionRecordPath(root, record, [], null, selection, () => false);
 }
 
 describe.each(holders)("the ref of the %s family", family => {

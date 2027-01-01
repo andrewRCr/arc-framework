@@ -14,11 +14,13 @@ import type {
   IntegrationEvidenceResolver,
   IntegrationEvidenceResolverFactory,
   IntegrationIdentity,
+  OverlapSettler,
   PathTreatmentClassifier,
   ResolverEvent,
   ResolverRead,
 } from "../git/base-drift-types.js";
 import type { GitExec } from "../git/exec.js";
+import { createOverlapSettler } from "./overlap-settlement.js";
 import {
   readCompletedEvidenceFromRef,
   type CompletedEvidenceRead,
@@ -31,6 +33,7 @@ import { readStoreCompletedEvidenceByIdentity } from "../store/lifecycle-complet
 export interface CurrentBaseDriftAdapters {
   resolverFactory: IntegrationEvidenceResolverFactory;
   classifyReconciliation: PathTreatmentClassifier;
+  settleOverlap: OverlapSettler;
 }
 
 /** Construct explicit identity and projection coordinates for one work unit. */
@@ -62,6 +65,7 @@ export function createCurrentBaseDriftAdapters(
       ? createStoreCompletedResolver(store)
       : createCompletedMetaResolver(exec, baseOid),
     classifyReconciliation: (path) => classifyPathTreatment(path, treatmentContext),
+    settleOverlap: createOverlapSettler(exec),
   };
 }
 

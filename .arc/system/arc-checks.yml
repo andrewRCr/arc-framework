@@ -301,6 +301,9 @@ checks:
       - lint:arc:install
     gate: commit
     reads_index: true
+    # Two branches that change different documents each change this file, one line per document.
+    settles_overlap:
+      - .arc/system/.internal/manifest.json
     inputs:
       # The recorded hashes, and the customizable copies they are compared with.
       - .arc/system/**
