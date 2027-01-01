@@ -1,6 +1,8 @@
 /** recoverable ordinary-v3 Errand-to-work-unit promotion composition */
 
+import { tellRunEnd, type RunEndNews } from "../autonomy/run-end.js";
 import { SlugSchema, type CanonicalDigest } from "../kernel/index.js";
+import { MAX_LOCUS_OPAQUE_CHARS } from "../locus/schema/limits.js";
 import type { ErrandErrorCode, ErrandRefusalReason } from "./result-common.js";
 import type { TransientIdentityRecord } from "./identity-record.js";
 import type { OrdinaryErrandRecord } from "./identity-transitions.js";
@@ -33,6 +35,8 @@ export interface PromotionFrameReceipt {
   closedChangeRequest?: { number: number; url: string } | null;
   /** operational owner binding; absent for tracked in-repo promotion */
   uid?: string;
+  /** what the person has to hear of the run that ended with the Errand */
+  run?: RunEndNews | null;
 }
 
 export type PromotionFrameResult = PromotionFrameReceipt
@@ -206,6 +210,7 @@ function success(
 ): ErrandPromotionResult {
   const closed = frame.closedChangeRequest;
   const closedNotice = closed == null ? "" : ` Confirmed pull request #${closed.number} (${closed.url}) closed without merging.`;
+  const settled = `Promoted Errand '${slug}' to '${frame.branch}' and settled its exact originating generation.${closedNotice}`;
   return createErrandPromotionResult({
     outcome: frame.kind,
     operation: "errand-promote",
@@ -233,7 +238,7 @@ function success(
           originEntrySourceDigest: frame.originEntrySourceDigest,
         },
     recommendedPromptText: frame.metaCommitted
-      ? `Promoted Errand '${slug}' to '${frame.branch}' and settled its exact originating generation.${closedNotice}`
+      ? frame.run == null ? settled : tellRunEnd(settled, frame.run, MAX_LOCUS_OPAQUE_CHARS)
       : `Commit '${frame.metaPath}', then rerun this exact promotion to settle the originating Errand generation.`,
   });
 }

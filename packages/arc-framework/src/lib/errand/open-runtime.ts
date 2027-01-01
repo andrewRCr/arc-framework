@@ -67,6 +67,8 @@ export interface OpenOrdinaryErrandRuntimeOptions extends ErrandRuntimeStorageOp
    * new generation, so reaching a fresh claim instead refuses, as does reading or resuming another live generation. */
   readonly plannedResume?: string;
   readonly refuseRecorded?: OpenOrdinaryErrandDependencies["refuseRecorded"];
+  /** what a resume says of the Errand's grant, for a caller that relays no other words of its result */
+  readonly onGrantNote?: (note: string) => void;
   readonly postCreateScript: string;
   readonly registeredHarnessDirs: string;
   readonly exec: GitExec;
@@ -211,6 +213,7 @@ async function resumeWithGrant(options: OpenOrdinaryErrandRuntimeOptions & Pick<
   if (resumed.kind === "refused") return { kind: "refused", reason: resumed.reason };
   if (resumed.kind === "error") return { kind: "error", message: resumed.message };
   const advisory = notes.at(-1) ?? undefined;
+  if (advisory !== undefined) options.onGrantNote?.(advisory);
   return resumed.value === null ? { kind: "error", message: "Resume returned no identity" } : { kind: resumed.kind, record: resumed.value, advisory };
 }
 

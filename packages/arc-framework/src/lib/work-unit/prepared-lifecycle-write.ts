@@ -1,4 +1,5 @@
 /** Version-bound acquisition and atomic application of a work unit's complete record group. */
+import { familyOf, KIND_SHAPES, type KindId } from "../store/catalog.js";
 import type { Store } from "../store/contract.js";
 import { sameReference, type RecordReference } from "../store/identity.js";
 import type { StoreRecord } from "../store/read.js";
@@ -6,6 +7,7 @@ import type { StoreResult, StoreRefusal } from "../store/refusal.js";
 import type { CallerProvenance } from "../store/links.js";
 import type { BatchResult, Mutation, RecordObservation } from "../store/write.js";
 import { batchLifecycleWrites, recordPut } from "../store/lifecycle-write.js";
+const KINDS_BUT_THE_GRANT = (Object.keys(KIND_SHAPES) as KindId[]).filter(kind => familyOf(kind) === "work-item" && kind !== "work-item/autonomy-grant");
 /** Every selected input keeps its exact version even when no edit is needed. */
 export interface PreparedLifecycleWrite {
   records: readonly StoreRecord[];
@@ -15,7 +17,10 @@ export interface PreparedLifecycleWrite {
 /** Acquire the whole artifact group plus explicitly selected cohort documents. */
 export async function acquireLifecycleRecords(store: Pick<Store, "read" | "list">, reference: RecordReference,
   additional: readonly RecordReference[] = []): Promise<StoreResult<readonly StoreRecord[]>> {
-  const listing = await store.list({ family: "work-item", owner: reference.owner });
+  const group = { family: "work-item", owner: reference.owner } as const, whole = await store.list(group);
+  // the unit keeps the grant of an Errand that became it, which ended with the Errand's claim. one that this build can't read goes along unread.
+  const listing = whole.status === "ok" && whole.result.status === "complete" && whole.result.diagnostics.length > 0
+    ? await store.list({ ...group, kinds: KINDS_BUT_THE_GRANT }) : whole;
   if (listing.status === "refused") return listing;
   const missing = (): StoreResult<never> => ({ status: "refused", refusal: {
     code: "not-found", class: "recoverable", reference,

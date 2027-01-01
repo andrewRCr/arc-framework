@@ -25,6 +25,8 @@ import { checkCreationAdmission, renderCreationAdmissionRefusal } from "../store
 import { bindPromotionReentry, type PromotionReentryEvidence } from "./change-request-lifecycle.js";
 import { checkPromotionPull, promotionRetry } from "./promote-change-request.js";
 import { settleCreationSlugEdges } from "../store/creation-slug-settlement.js";
+import { planRunEnd } from "../autonomy/run-end.js";
+import { describeOwed, type OwedPromotion } from "./promote-owed.js";
 /** caller-owned checkout frame metadata stays outside these storage steps */
 export interface StorePromotionOptions extends PromotionFixFlags {
   reads?: ReviewCheckoutReads;
@@ -38,7 +40,8 @@ export interface StorePromotionOptions extends PromotionFixFlags {
   checkout: (record: OrdinaryErrandRecord, mode: "replaceFrame" | "recoverPromoted", uid: string) => Promise<StorePromotionCheckoutResult>;
 }
 /** exact checkout selected by caller-owned terminal or recovery authority */
-export type StorePromotionCheckoutResult = ({ kind: "ready" } & Pick<PromotionFrameReceipt, "checkoutPath" | "allocation" | "parentCheckoutPath">)
+export type StorePromotionCheckoutResult = ({ kind: "ready"; /** where the Errand was resumed for this, what that said of its grant, or null */ resumedNote?: string | null }
+  & Pick<PromotionFrameReceipt, "checkoutPath" | "allocation" | "parentCheckoutPath">)
   | Exclude<PromotionFrameResult, PromotionFrameReceipt>;
 type BoundStorePromotionOptions = StorePromotionOptions & { cwd: string; frame: Pick<PromotionFrameReceipt, "checkoutPath" | "allocation" | "parentCheckoutPath"> };
 /** storage-facing dependency slots; settlement remains the runtime caller's responsibility */
@@ -110,14 +113,19 @@ async function finishReplacement(prepared: PreparedReplacement, source: Ordinary
   const fixes = await prepareFixSelection(options, basis, source);
   if (fixes.kind === "refused") return fixes;
   if (source.state !== "awaiting-merge") return writeReplacement(prepared, source, fixes.fixes);
+  // what is owed is looked at after this, since no other command resumes an Errand whose request is closed, and only a checkout that holds it takes an answer
   const reentered = await reenterSource(options, source, basis, tip, closedChangeRequest);
   if (reentered.kind !== "ready") return reentered;
   return writeReplacement({ ...prepared, ...reentered }, source, fixes.fixes);
 }
 
-async function writeReplacement(prepared: PreparedReplacement, source: OrdinaryErrandRecord,
+async function writeReplacement(prepared: PreparedReplacement & { resumed?: OwedPromotion["resumed"] }, source: OrdinaryErrandRecord,
   fixes: PromotionFixSelection): Promise<PromotionFrameResult> {
   const { options, tip, closedChangeRequest, branch, inherited, basis: readyBasis } = prepared;
+  const run = await planRunEnd({ store: options.store, owner: readyBasis.reference.owner, end: { type: "close", end: "promoted" }, checkoutRoot: options.cwd,
+    identity: options.identity, verb: "arc errand promote", now: () => new Date(), random: Math.random });
+  const owed = describeOwed(run.owed, { slug: source.slug, retry: retry(options), resumed: prepared.resumed ?? null });
+  if (owed !== null) return refused(owed);
   const reference = RecordReferenceSchema.parse({ ...readyBasis.reference, kind: "work-item/meta", owner: { ...readyBasis.reference.owner, name: options.name } });
   const content = promotionMeta(options, source, branch, fixes);
   const placement = recordWritePlacement(readyBasis);
@@ -125,9 +133,9 @@ async function writeReplacement(prepared: PreparedReplacement, source: OrdinaryE
   const settlement = await settleCreationSlugEdges(options.store, options.name, reference.owner);
   const metaPath = await workUnitMetaPath(options.cwd, { ...readyBasis, reference });
   const written = await batchLifecycleWrites(options.store, [{ action: "put", reference, expected: readyBasis.version, content,
-    ...(placement === undefined ? {} : { placement }), links }, ...settlement.writes],
+    ...(placement === undefined ? {} : { placement }), links }, ...settlement.writes, ...run.plan?.writes ?? []],
   { verb: "errand-promote", lifecycleAction: "promote", codeHead: tip,
-    ...(closedChangeRequest === null ? {} : { promotionPull: closedChangeRequest }) }, settlement.observations);
+    ...(closedChangeRequest === null ? {} : { promotionPull: closedChangeRequest }) }, [...settlement.observations, ...run.plan?.observations ?? []]);
   if (written.status === "refused") return refused(`${written.refusal.code}: ${written.refusal.condition}\n${written.refusal.remedy.text}`);
   await options.exec("git", ["branch", branch, tip], { cwd: options.cwd });
   await options.exec("git", ["switch", branch], { cwd: options.cwd });
@@ -135,7 +143,7 @@ async function writeReplacement(prepared: PreparedReplacement, source: OrdinaryE
   if (meta.status === "refused") return refused(meta.refusal.condition);
   const conflict = primaryConflict(meta.result);
   if (conflict !== undefined) return refused(conflict);
-  return receipt(options, meta.result, source, branch, "applied", metaPath, fixes, closedChangeRequest);
+  return { ...receipt(options, meta.result, source, branch, "applied", metaPath, fixes, closedChangeRequest), run: run.news };
 }
 async function prepareReplacement(input: StorePromotionOptions, source: OrdinaryErrandRecord, basis: StoreRecord) {
   const uid = ownerHolderRequest(basis).uid;
@@ -201,7 +209,7 @@ async function reenterSource(options: BoundStorePromotionOptions, source: Extrac
   if (await sourceBranchTip(bound, source.branch) !== tip) {
     return refused(`The Errand branch moved after re-entry. Inspect its new head, then retry: ${retry(options)}`);
   }
-  return { kind: "ready" as const, options: bound, basis: record };
+  return { kind: "ready" as const, options: bound, basis: record, resumed: { checkoutPath: checkout.checkoutPath, note: checkout.resumedNote ?? null } };
 }
 
 function isReenteredSource(record: StoreRecord, previous: OrdinaryErrandRecord): boolean {

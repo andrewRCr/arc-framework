@@ -48,8 +48,9 @@ async function reenterForPromotion(options: StoreRuntimeOptions, paths: { cwd: s
   if (options.reentry === undefined || source.state !== "awaiting-merge") {
     return { kind: "refused", reason: "promotion-source-invalid", message: "Promotion re-entry requires the exact awaiting Errand." };
   }
+  let note: string | null = null;
   const result = await openOrdinaryErrandAtRuntime({
-    ...options, ...options.reentry, type: undefined, cwd: paths.cwd, inbox: null, syncBase: false,
+    ...options, ...options.reentry, onGrantNote: text => { note = text; }, type: undefined, cwd: paths.cwd, inbox: null, syncBase: false,
     createdAt: new Date().toISOString(), repo: basename(paths.primaryPath),
     promotionReentry: evidence,
     plannedResume: uid, expectedResumeGeneration: { claimId: source.claimId, expectedHead: source.changeRequest.headSha },
@@ -58,7 +59,8 @@ async function reenterForPromotion(options: StoreRuntimeOptions, paths: { cwd: s
     message: result.recommendedPromptText };
   if (result.outcome === "error") return { kind: "error", message: result.error.message };
   if (result.allocation === null) return { kind: "refused", reason: "checkout-missing", message: result.recommendedPromptText };
-  return selectCheckout(options, source, "replaceFrame", uid, result.allocation.checkoutPath);
+  const selected = await selectCheckout(options, source, "replaceFrame", uid, result.allocation.checkoutPath);
+  return selected.kind === "ready" ? { ...selected, resumedNote: note } : selected;
 }
 
 async function selectCheckout(options: StoreRuntimeOptions, record: OrdinaryErrandRecord,

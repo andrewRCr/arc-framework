@@ -226,19 +226,20 @@ describe("a run whose Errand was left, resumed in another clone", () => {
     expect(await setting(resumed.allocation.checkoutPath)(["task"], 0)).toMatchObject({ change: "ended", run: { clone: carried.clone, here: true } });
   }, ERRAND_TIMEOUT_MS);
 
-  it("comes along where arc errand promote resumes it, and stands on nothing once the Errand is a design unit", async () => {
+  it("comes along where arc errand promote resumes it, and ends where the Errand becomes a design unit", async () => {
     const { repo, branch, grant, host, other, owner, stored } = await leftErrand("awaiting-merge"), before = await stored();
     await host.close();
     await repo.git(["fetch", "origin", `${branch}:${branch}`], other);
     const promoted = resultJson(await repo.arc(["errand", "promote", "tidy-imports", "--name", "wider-work", "--type", "feat", "--floor", "scale", "--class", "Light", "--json"], other, host.env)) as { checkoutPath: string };
     expect(promoted).toMatchObject({ outcome: "applied", branch: "feat/wider-work" });
     const { grant: carried, entries } = await stored();
-    expect(carried).toEqual({ ...before.grant, clone: carried.clone, generation: entries[1]?.id });
+    expect(carried).toEqual({ ...before.grant, clone: carried.clone, generation: entries[2]?.id });
     expect(carried.clone).not.toBe(grant.clone);
-    // no entry ends it. the claim it was given for is gone, and that alone keeps it from standing
-    expect(entries).toMatchObject([{ kind: "given", grant: grant.id }, { kind: "moved", grant: grant.id, verb: "arc errand promote", clone: carried.clone }]);
+    // the promotion's own write ends it, once the resume before it has brought it here
+    expect(entries).toMatchObject([{ kind: "given", grant: grant.id }, { kind: "moved", grant: grant.id, verb: "arc errand promote", clone: carried.clone },
+      { kind: "ended", grant: grant.id, verb: "arc errand promote" }, { type: "close", end: "promoted" }]);
     expect(await setting(promoted.checkoutPath)(["task"], 1)).toMatchObject({ outcome: "refused", reason: "design-unit" });
     const standing = await readAutonomyStanding({ store: openDefaultStore(other, makeGitExec(other)), owner, checkoutRoot: promoted.checkoutPath, exec: makeGitExec(other), identity: SlugSchema.parse("test-user") });
-    expect(standing).toMatchObject({ status: "ok", result: { state: "none", because: "claim-not-live", release: null } });
+    expect(standing).toMatchObject({ status: "ok", result: { state: "none", because: "ended", release: null } });
   }, 240_000);
 });
