@@ -55,7 +55,7 @@ cost test names every read that grows with finished logs.
 - _Goal:_ Whoever may merge to the base branch decides whether a merge can be given ahead, what it never takes and how
   large it may be, and every clone reads the same answer.
 
-    - `[ ]` **1.3.a Add the three settings and their checks**
+    - `[x]` **1.3.a Add the three settings and their checks**
         - The three settings are in `ARC_CONFIG_FIELDS`, both settings files and `arc config validate`, and ship off. The
           path list is a field of its own (`pathListField`), whose default is the empty string, for a list nobody named.
           It also refuses two bracketed forms that would turn the step on with a pattern that names no path: quotes or
