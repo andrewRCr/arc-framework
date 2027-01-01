@@ -9,7 +9,7 @@ import type { Slug } from "../kernel/schema/slug.js";
 import { GRANT_ACTS, type AutonomyGrant } from "../store/kinds/autonomy/index.js";
 import { decideAutonomyRelease, describeAutonomyLevel, type LevelRuleFacts } from "./level-rule.js";
 import { quoteBlock, quoteLine } from "./quoted.js";
-import { GRANT_TERMS, SUSPENDING_TERMS, type EntryGrantTerms, type ErrandGrantTerms, type GrantTermName } from "./terms.js";
+import { GRANT_TERMS, SUSPENDING_TERMS, type AutonomyCoordinate, type EntryGrantTerms, type ErrandGrantTerms, type GrantTermName } from "./terms.js";
 
 /** an inbox entry as the person is shown it */
 export interface ShownEntry { readonly entry: string; readonly version: string; readonly title: string; /** the whole entry as stored */ readonly text: string }
@@ -26,8 +26,20 @@ export interface ErrandToConfirm {
   readonly plan: string | null;
   /** whether its record says that a change request is open. no record gives the number */
   readonly changeRequestOpen: boolean;
-  /** the grant that stands on it, which a yes replaces */
-  readonly standing: { readonly generation: string; /** whether a sync left two versions of it */ readonly inConflict: boolean } | null;
+  readonly standing: GrantToReplace | null;
+}
+
+/** the grant that stands on an Errand, which a yes replaces */
+export interface GrantToReplace {
+  readonly generation: string;
+  /** whether a sync left two versions of it */
+  readonly inConflict: boolean;
+  /** what it was given for */
+  readonly given: Pick<AutonomyGrant, "source" | "coordinates">;
+  /** which of those, or of the project's settings, are not as they were */
+  readonly changed: readonly AutonomyCoordinate[];
+  /** the clone that has the run and the one a yes moves it to, or null where the run stays */
+  readonly move: { readonly from: string; readonly to: string } | null;
 }
 
 /** queue entries that a run is asked for, each of which starts as an Errand of its own */
@@ -86,14 +98,14 @@ function confirm(grants: readonly Terms[], shown: Shown, generation: string | nu
   const text = [
     openingWords(shown),
     ...GRANT_TERMS.map(({ name }) => { const { label, words } = TERM_WORDS[name]; return `**${label}.** ${words(grants, shown)}`; }),
-    suspensionWords(), interlockWords(shown), STILL_ASKED, TRADE, ...replacementWords(shown), ...questionWords(shown),
+    suspensionWords(), interlockWords(shown), STILL_ASKED, TRADE, ...changeWords(shown), ...moveWords(shown), ...replacementWords(shown), ...questionWords(shown),
   ].join("\n\n");
   const terms = grants.map(grant => Object.fromEntries(GRANT_TERMS.map(({ name, read }) => [name, read(grant)])));
   return { id: canonicalDigest({ text, terms, generation }), text };
 }
 
 function openingWords({ work, run: { settings } }: Shown): string {
-  const asked = work.kind === "errand" ? `a run of Errand \`${work.slug}\` to its merge ask`
+  const asked = work.kind === "errand" ? `${isMove(work) ? `moving the run of Errand \`${work.slug}\` to this clone, and on` : `a run of Errand \`${work.slug}\``} to its merge ask`
     : `a run of ${count(work.entries.length, "queued entry", "queued entries")}, each to its merge ask`;
   return `**For you to approve: ${asked}**\n\nLevel: ${describeAutonomyLevel({ ...settings, level: "merge-ready" })}.`;
 }
@@ -205,6 +217,40 @@ function interlockWords({ run: { settings } }: Shown): string {
 const STILL_ASKED = "**What still comes to you.** Review findings, any reply on the host, and the merge. So do a design call, a check the run can't get to pass, and anything that reaches past this text.";
 const TRADE = "**What you trade.** You no longer see each step as it lands. Small undecided points are settled for now and shown to you at the next stop. A fact that only you know is caught there, after the commit.";
 
+function isMove({ standing }: ErrandToConfirm): boolean { return standing !== null && standing.move !== null; }
+
+/** what a grant that no longer fits was given for, by each thing that has changed. the parts above show what each is now */
+const CHANGED_WORDS: Readonly<Record<AutonomyCoordinate, (given: GrantToReplace["given"], work: ErrandToConfirm) => readonly string[]>> = {
+  owner: ({ coordinates: { owner } }) => [`The owner was \`${owner}\`.`],
+  concern: ({ source, coordinates: { concern } }, { intent, description }) => [
+    ...concern.description.flatMap(({ entry, version }) => {
+      const now = description.find(other => other.entry === entry);
+      if (now === undefined) return [`Entry \`${entry}\` has left its description.`];
+      return now.version === version ? [] : [`Entry \`${entry}\` has been edited. You approved it at version \`${version}\`.`];
+    }),
+    ...description.filter(({ entry }) => !concern.description.some(other => other.entry === entry)).map(({ entry }) => `Entry \`${entry}\` has been added to its description.`),
+    // a grant that came with an entry keeps that entry's text here, which the Errand never stated
+    ...source !== null || concern.text === intent ? [] : [`The Errand states its concern in other words now. You approved these:\n\n${quoteBlock(concern.text)}`],
+  ],
+  publication: ({ coordinates: { publication: { repository, baseBranch } } }) => [`It published to \`${repository}\`, into ${quoteLine(baseBranch)}.`],
+  "review-sources": ({ coordinates: { reviewSources } }) => [reviewSources.length === 0 ? "Nobody was to review it, since review was switched off."
+    : `It was reviewed by ${reviewSources.map(quoteLine).join(", ")}.`],
+  ceiling: () => ["The project has lowered its `autonomy.ceiling`."],
+  protection: () => ["The project's `branch.protection` is no longer `full`."],
+};
+
+function changeWords({ work }: Shown): string[] {
+  if (work.kind === "entries" || work.standing === null || work.standing.changed.length === 0) return [];
+  const { given, changed } = work.standing, lines = changed.flatMap(name => CHANGED_WORDS[name](given, work));
+  return [`**What has changed.** These are not as they were when the run was approved, and it holds until you answer:\n\n${lines.map(line => `- ${line}`).join("\n")}`];
+}
+
+function moveWords({ work }: Shown): string[] {
+  const move = work.kind === "errand" ? work.standing?.move ?? null : null;
+  return move === null ? [] : [`**The move.** The run goes from the clone \`${move.from}\` to this one, \`${move.to}\`. A yes takes the first to be finished with, so nobody is to go on with the run there. `
+    + "What that clone has not synced can't be known here: a commit, a stop or a decision of the run may be missing. Whatever still arrives is kept, and a stop or a decision among it waits for your answer as any other does."];
+}
+
 function replacementWords({ work }: Shown): string[] {
   if (work.kind === "entries" || work.standing === null) return [];
   return [`**What this replaces.** ${work.standing.inConflict ? "Two versions of a grant stand on this Errand, since two clones changed it between syncs. A yes settles that, and puts this one in their place."
@@ -214,9 +260,10 @@ function replacementWords({ work }: Shown): string[] {
 /** the alternative to a yes, and then the one question */
 function questionWords({ work }: Shown): string[] {
   if (work.kind === "entries") return ["A no gives no grant, and the entries stay in the queue.", `**Do you approve ${work.entries.length === 1 ? "this run" : "these runs"} to the merge ask?**`];
-  const stands = work.standing !== null;
+  const stands = work.standing !== null, [run, on, through] = isMove(work) ? [`moving the run of \`${work.slug}\` to this clone,`, "and on to", "to follow it to"]
+    : [`a run of \`${work.slug}\``, "to", "on it to"];
   return work.plan === null
-    ? [stands ? "A no leaves what stands as it is." : "A no gives no grant, and the Errand keeps the stops it has now.", `**Do you approve a run of \`${work.slug}\` to its merge ask?**`]
+    ? [stands ? "A no leaves what stands as it is." : "A no gives no grant, and the Errand keeps the stops it has now.", `**Do you approve ${run} ${on} its merge ask?**`]
     : [`You can also approve the plan alone. ${stands ? "That gives no new grant and leaves the one that stands as it is." : "That gives no grant, and the Errand keeps the stops it has without one."}`,
-      `**Do you approve this plan, and a run of \`${work.slug}\` on it to the merge ask?**`];
+      `**Do you approve this plan, and ${run} ${through} the merge ask?**`];
 }

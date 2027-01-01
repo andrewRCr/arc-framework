@@ -1,9 +1,10 @@
 /** read and replace the grant of one Errand's work through the store */
+import { WholeRecordConflictSchema } from "../../conflict.js";
 import type { Store } from "../../contract.js";
 import { recordReferences, type OwnerIdentity, type RecordReference, type RecordVersion } from "../../identity.js";
 import type { CallerProvenance } from "../../links.js";
 import type { StoreRefusal, StoreResult } from "../../refusal.js";
-import type { RecordObservation } from "../../write.js";
+import type { Mutation, RecordObservation } from "../../write.js";
 import { readAutonomyGrant, writeAutonomyGrant, type AutonomyGrantReading } from "./grant-codec.js";
 import type { AutonomyGrant } from "./grant-schema.js";
 
@@ -29,20 +30,35 @@ export interface StandingGrantRecords { readonly grant: StoredAutonomyGrant; rea
 /** what a write names of a record to be sure that it is still as it was read */
 interface RecordState { readonly version: RecordVersion; readonly conflicts: readonly RecordReference[] }
 
+/** a change to a grant, always with the entry in the log that says so */
+export interface GrantWrite {
+  /** the grant as it is to stand, or null where the log alone says what became of it and the stored grant stays as it is */
+  readonly grant: AutonomyGrant | null;
+  /** the whole log with its new entries */
+  readonly log: string;
+  /** the two records as the caller read them */
+  readonly standing: StandingGrantRecords;
+}
+
 /**
- * store a grant together with the log that holds the entry its generation names, and settle each conflict that the grant
- * had when it was read. nothing is written where either record or its conflicts have changed since. a write that lost
- * that race is never made again here, since a grant hands over authority and the answer was about what stood before
- * @param change - the grant, the whole log with its new entries, and the two records as the caller read them
+ * plan a change to a grant, for a caller with a batch of its own. both records are observed, so the batch applies nothing
+ * where either or its conflicts have changed since they were read. a grant written settles each conflict it had then
  */
-export async function replaceAutonomyGrant(store: Pick<Store, "read" | "batch">, owner: OwnerIdentity,
-  change: { grant: AutonomyGrant; log: string; standing: StandingGrantRecords }, provenance: CallerProvenance): Promise<AutonomyGrantChange> {
-  const grant = recordReferences["work-item/autonomy-grant"](owner), log = recordReferences["work-item/autonomy-log"](owner);
-  const before = change.standing.grant.status === "none" ? null : change.standing.grant, logBefore = change.standing.log;
-  const written = await store.batch({ provenance, writes: [
-    { action: "put", reference: grant, content: writeAutonomyGrant(change.grant), expected: before?.version ?? null, resolves: [...before?.conflicts ?? []] },
-    { action: "put", reference: log, content: change.log, expected: logBefore?.version ?? null },
-  ], observations: [observe(grant, before), observe(log, logBefore)] });
+export function planAutonomyGrantWrite(owner: OwnerIdentity, { grant, log, standing }: GrantWrite): { writes: Mutation[]; observations: RecordObservation[] } {
+  const grantRecord = recordReferences["work-item/autonomy-grant"](owner), logRecord = recordReferences["work-item/autonomy-log"](owner);
+  const before = standing.grant.status === "none" ? null : standing.grant;
+  return { writes: [
+    ...grant === null ? [] : [{ action: "put" as const, reference: grantRecord, content: writeAutonomyGrant(grant), expected: before?.version ?? null, resolves: [...before?.conflicts ?? []] }],
+    { action: "put", reference: logRecord, content: log, expected: standing.log?.version ?? null },
+  ], observations: [observe(grantRecord, before), observe(logRecord, standing.log)] };
+}
+
+/**
+ * make a change to a grant, or to the log alone, in one batch. a write that lost a race is never made again here, since a
+ * grant hands over authority and the answer was about what stood before, and an act was admitted by what the two said then
+ */
+export async function replaceAutonomyGrant(store: Pick<Store, "read" | "batch">, owner: OwnerIdentity, change: GrantWrite, provenance: CallerProvenance): Promise<AutonomyGrantChange> {
+  const written = await store.batch({ provenance, ...planAutonomyGrantWrite(owner, change) });
   if (written.status === "ok") return { status: "written" };
   if (written.refusal.code !== "version-conflict") return written;
   const found = await readStoredAutonomyGrant(store, owner);
@@ -54,20 +70,22 @@ function observe(reference: RecordReference, read: RecordState | null): RecordOb
   return { reference, expected: read === null ? null : { version: read.version, conflicts: [...read.conflicts] } };
 }
 
-/** what became of an entry added to the log. one that lost a race wrote nothing */
-export type AutonomyLogChange = { status: "written" | "moved-on" } | { status: "refused"; refusal: StoreRefusal };
-
 /**
- * store the log with its new entries, and nothing else, only while the grant and the log are both as they were read. an act
- * is admitted by what the two said, and the store would otherwise merge its entry into a log that has since said stop
- * @param change - the whole log with its new entries, and the two records as the caller read them
+ * read each grant that a sync kept beside the stored one. a version that is gone, or that this build can't read whole,
+ * is left out
  */
-export async function addToAutonomyLog(store: Pick<Store, "batch">, owner: OwnerIdentity, change: { log: string; standing: StandingGrantRecords },
-  provenance: CallerProvenance): Promise<AutonomyLogChange> {
-  const grant = recordReferences["work-item/autonomy-grant"](owner), log = recordReferences["work-item/autonomy-log"](owner), { standing } = change;
-  const written = await store.batch({ provenance,
-    writes: [{ action: "put", reference: log, content: change.log, expected: standing.log?.version ?? null }],
-    observations: [observe(grant, standing.grant.status === "none" ? null : standing.grant), observe(log, standing.log)] });
-  if (written.status === "ok") return { status: "written" };
-  return written.refusal.code === "version-conflict" ? { status: "moved-on" } : written;
+export async function readClashingGrants(store: Pick<Store, "read">, stored: StoredAutonomyGrant): Promise<AutonomyGrant[]> {
+  const kept = stored.status === "none" ? [] : await Promise.all(stored.conflicts.map(reference => store.read({ reference })));
+  return kept.flatMap(read => read.status === "ok" ? grantsIn(read.result.content) : []);
+}
+
+/** both sides of a conflict, since the stored grant can be another again by now */
+function grantsIn(conflict: string): AutonomyGrant[] {
+  let value: unknown;
+  try { value = JSON.parse(conflict); } catch { return []; }
+  const parsed = WholeRecordConflictSchema.safeParse(value);
+  return !parsed.success ? [] : [parsed.data.current, parsed.data.incoming].flatMap(({ value: side }) => {
+    const reading = side === null ? null : readAutonomyGrant(side.content);
+    return reading?.status === "whole" ? [reading.grant] : [];
+  });
 }

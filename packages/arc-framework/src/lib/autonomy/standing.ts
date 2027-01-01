@@ -57,7 +57,9 @@ export function settleByRecords(grant: StoredAutonomyGrant, owed: AutonomyLogRea
   if (grant.status === "none") return { state: "none", because: "no-record" };
   if (grant.status === "unreadable") return { state: "unreadable", condition: grant.condition, remedy: grant.remedy };
   if (grant.conflicts.length > 0) return { state: "in-conflict", condition: "Two versions of the autonomy grant stand, since two clones changed it between syncs.",
-    remedy: { text: "Run arc autonomy set merge-ready to approve the run again, or arc autonomy set task to end it. Either one settles the conflict." } };
+    // one clone can take a new approval as it is, and any other has to ask for the run to come to it
+    remedy: { text: `To approve the run again, run arc autonomy set merge-ready in the clone ${grant.grant.clone}, or arc autonomy set merge-ready --move in another. `
+      + "To end it, run arc autonomy set task in any clone. Each of them settles the conflict." } };
   return knownFacts(owed).endedGrants.includes(grant.grant.id) ? { state: "none", because: "ended" } : { state: "undecided", grant: grant.grant };
 }
 
@@ -75,5 +77,8 @@ function compareLive(grant: AutonomyGrant, owed: AutonomyLogReading, live: LiveE
   return changed.length === 0 && logged.length === 0 ? { state: "in-force" } : { state: "suspended", changed, logged };
 }
 
-// an entry this build does not know could end the grant too, so what the others say only ever takes away
-function knownFacts(owed: AutonomyLogReading): AutonomyLogFacts { return owed.status === "whole" ? owed : owed.known; }
+/**
+ * what the entries this build knows say, whatever else the log holds. an entry it does not know could end the grant too, so
+ * a caller may only take away by these, or say what is owed
+ */
+export function knownFacts(owed: AutonomyLogReading): AutonomyLogFacts { return owed.status === "whole" ? owed : owed.known; }

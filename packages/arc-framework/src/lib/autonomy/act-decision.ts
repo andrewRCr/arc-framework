@@ -5,6 +5,7 @@ import type { Remedy, StoreRefusal } from "../store/refusal.js";
 import { unreadRecordRemedy } from "../store/unread-record-remedy.js";
 import { decideAutonomyRelease, type LevelRuleFacts, type RELEASE_COMMANDS_ALWAYS_ON, type SettingHold } from "./level-rule.js";
 import type { AutonomyLogFacts } from "./log-reading.js";
+import { BRING_THE_RUN_HERE } from "./run-refusal.js";
 import type { AutonomyStanding } from "./standing.js";
 
 type UnderGrant<Entry> = Entry extends { readonly type: "act"; readonly generation: string } ? Omit<Entry, "type" | "namedBy" | "generation"> : never;
@@ -127,12 +128,16 @@ function settleStanding({ act, generation }: ActRequest, { standing, grant }: Ac
 /** refuse under a grant that stands and releases nothing here. another clone's comes first, since only that clone can go on with it */
 function refuseUnusable(act: AutonomyAct, standing: Exclude<AutonomyStanding, { state: "none" }>): ActRefusal {
   if (standing.run?.here === false) return refuseAct(act, "other-clone", `The grant on this Errand runs in the clone ${standing.run.clone}, and not in this one.`,
-    { text: "Go on with the run in that clone, or move it here with arc autonomy set merge-ready --move." });
+    { text: `Go on with the run in that clone. ${BRING_THE_RUN_HERE}` });
   if (standing.state === "in-conflict" || standing.state === "unreadable") return refuseAct(act, `grant-${standing.state}`, standing.condition, standing.remedy);
   if (standing.state !== "suspended") throw new Error("A grant in force in this clone gave no generation");
   const { changed, logged } = standing;
-  return refuseAct(act, "grant-suspended", changed.length > 0 ? `The grant is suspended, since these changed: ${changed.join(", ")}.`
-    : `The grant is still suspended in its log, by ${logged.map(({ id }) => id).join(", ")}.`, { text: "Ask the boundary, which gives the person the choice to resume the grant, replace it or end it." });
+  const asks = "Ask the boundary, which asks the person. They can";
+  return changed.length > 0
+    ? refuseAct(act, "grant-suspended", `The grant is suspended, since these changed: ${changed.join(", ")}.`,
+      { text: `${asks} have that put back, approve the run as things are now with arc autonomy set merge-ready, or end it with arc autonomy set task.` })
+    : refuseAct(act, "grant-suspended", `The grant is still suspended in its log, by ${logged.map(({ id }) => id).join(", ")}.`,
+      { text: `${asks} let the same run go on with arc autonomy set merge-ready, or end it with arc autonomy set task.` });
 }
 
 /**

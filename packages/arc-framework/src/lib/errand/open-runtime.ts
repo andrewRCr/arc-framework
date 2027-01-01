@@ -10,6 +10,7 @@ import { provisionTransientLocus } from "../locus/provisioning.js";
 import { createNodeProvisioningDependencies } from "../locus/provisioning-runtime.js";
 import { runDerivedLocusStateProbe } from "../../handlers/derived-locus-state-probe.js";
 import type { GitExec } from "../git/exec.js";
+import { planGrantCarry } from "../autonomy/carry.js";
 import { normalizeGitRejection } from "../git/process-error.js";
 import { plannedErrandOwnerUid, transformStoreErrand, type ErrandStoreOptions } from "./store-runtime.js";
 import { classifyFailedUndo, rollbackOpenClaim, type CapturedOpenEntry, type OpenReturnPlanner } from "./open-rollback.js";
@@ -17,6 +18,7 @@ import {
   provePauseHead,
   rollbackOrdinaryErrandResumeTransform,
   type OrdinaryErrandRecord,
+  type OrdinaryErrandTransition,
 } from "./identity-transitions.js";
 import type { TransientIdentityRecord } from "./identity-record.js";
 import { transactTransientIdentities } from "./identity-transaction.js";
@@ -25,6 +27,7 @@ import {
   type OpenOrdinaryErrandDependencies,
   type OpenOrdinaryErrandExecution,
   type ResumeAuthorizationResult,
+  type ResumeResult,
 } from "./open.js";
 import {
   createGhChangeRequestLifecyclePort,
@@ -150,17 +153,7 @@ export async function openOrdinaryErrandAtRuntimeWithDisposition(
           ? claimed
           : { kind: "error", message: claimed.message };
       },
-      resume: async (record, authorization, updatedAt) => {
-        const resumed = await transitionRuntimeErrand({ ...options, ...planned }, options, { kind: "resume", previous: record, authorization, updatedAt },
-          `arc: resume errand ${record.slug}`);
-        if (resumed.kind === "applied" || resumed.kind === "idempotent") {
-          if (resumed.value === null) return { kind: "error" as const, message: "Resume returned no identity" };
-          return { kind: resumed.kind, record: resumed.value };
-        }
-        return resumed.kind === "refused"
-          ? { kind: "refused" as const, reason: resumed.reason }
-          : { kind: "error" as const, message: resumed.message };
-      },
+      resume: (record, authorization, updatedAt) => resumeWithGrant({ ...options, ...planned }, { kind: "resume", previous: record, authorization, updatedAt }),
       rollbackClaim: (record) => rollbackOpenClaim(options, record),
       rollbackResume: async (previous, resumed) => {
         const rollback = options.store?.capabilities.stateOffBranch
@@ -200,6 +193,31 @@ export async function openOrdinaryErrandAtRuntimeWithDisposition(
     },
   });
   return spawnLock === undefined ? execution : { ...execution, spawnLock };
+}
+
+/** resume an Errand that was left, and take its grant to this clone in the same batch where one stands */
+async function resumeWithGrant(options: OpenOrdinaryErrandRuntimeOptions & Pick<ErrandRuntimeStorageOptions, "plannedGeneration">,
+  request: Extract<OrdinaryErrandTransition, { kind: "resume" }>): Promise<ResumeResult> {
+  const { store } = options, { slug, claimId } = request.previous;
+  // the last attempt's is the one that was written
+  const notes: (string | null)[] = [];
+  const planResume: ErrandStoreOptions["planResume"] = store === undefined ? undefined : async ({ reference: { owner } }) => {
+    const { plan, note } = await planGrantCarry({ store, owner, claimId, checkoutRoot: options.cwd, identity: options.identity, verb: resumingCommand(options),
+      now: () => new Date(request.updatedAt), random: Math.random });
+    notes.push(note);
+    return plan;
+  };
+  const resumed = await transitionRuntimeErrand({ ...options, planResume }, options, request, `arc: resume errand ${slug}`);
+  if (resumed.kind === "refused") return { kind: "refused", reason: resumed.reason };
+  if (resumed.kind === "error") return { kind: "error", message: resumed.message };
+  const advisory = notes.at(-1) ?? undefined;
+  return resumed.value === null ? { kind: "error", message: "Resume returned no identity" } : { kind: resumed.kind, record: resumed.value, advisory };
+}
+
+/** the command that resumes, by what only it asks of a resume */
+function resumingCommand({ promotionReentry, expectedResumeGeneration }: OpenOrdinaryErrandRuntimeOptions): string {
+  if (promotionReentry !== undefined) return "arc errand promote";
+  return expectedResumeGeneration === undefined ? "arc errand open" : "arc errand materialize";
 }
 
 function trackQueueDrop(plan: ErrandStoreOptions["planCompanions"], onDrop: (dropped: boolean) => void): ErrandStoreOptions["planCompanions"] {

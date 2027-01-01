@@ -21,6 +21,9 @@ import type { EntryRefusal, EntryVerdict } from "../inbox/left-entry.js";
 import { fillingListWarnings } from "../store/filling-lists.js";
 import type { IdentityTransactionOutcome } from "./identity-transaction.js";
 
+/** what a resume writes beside the Errand's record, or null where that record is all there is to write */
+export type PlanResume = (primary: StoreRecord) => Promise<ErrandEntryPlan | null>;
+
 /** shared invocation ports; companions join the primary's atomic batch */
 export interface ErrandStoreOptions {
   store: Store;
@@ -35,6 +38,9 @@ export interface ErrandStoreOptions {
   companionWrites?: readonly Mutation[];
   /** replan entry companions inside this transition without repeating identity or provisioning steps */
   planCompanions?: (primary: StoreRecord | null) => Promise<EntryVerdict<ErrandEntryPlan>>;
+  /** plan what else a resume writes in its own batch, from what this transaction reads. it is asked again on each attempt,
+   * and null adds nothing. a resume takes no other companion, and no other transition asks this. */
+  planResume?: PlanResume;
   landingCommit?: NonNullable<Links["landingCommit"]>;
   /** whether the read serves `arc errand open`, which may take a slug that only completed work items hold */
   opening?: boolean;
@@ -92,9 +98,16 @@ export async function transitionStoreErrand(options: ErrandStoreOptions, request
   }
   return result;
 }
-function transitionStorage(options: ErrandStoreOptions, request: OrdinaryErrandTransition): ErrandStoreOptions & { promotionPull?: PromotionPull } {
+/** what one transition writes with: the companions planned for it alone, which are absent where its plan adds nothing */
+type TransitionStorage = Omit<ErrandStoreOptions, "planCompanions"> & { promotionPull?: PromotionPull;
+  planCompanions?: (primary: StoreRecord | null) => Promise<EntryVerdict<ErrandEntryPlan> | undefined> };
+function transitionStorage(options: ErrandStoreOptions, request: OrdinaryErrandTransition): TransitionStorage {
   if (request.kind !== "resume") return options;
-  return { ...options, companionWrites: [], planCompanions: undefined,
+  const { planResume } = options;
+  return { ...options, companionWrites: [], planCompanions: planResume === undefined ? undefined : async primary => {
+    const plan = primary === null ? null : await planResume(primary);
+    return plan === null ? undefined : { status: "ok", result: plan };
+  },
     ...(isPromotionReentryEvidence(request.authorization) ? {
       provenanceVerb: "errand-promote-reenter", promotionPull: request.authorization.pull,
     } : {}) };
@@ -160,7 +173,7 @@ function decodeBasis(saved: StoreRecord, slug: string, identity: string, complet
   if (record.owner !== identity) return { kind: "refused", reason: `Errand ${slug} is owned by ${record.owner}. Choose another slug for a new Errand.` };
   return { kind: "ready", saved, record };
 }
-async function applyTransform(options: ErrandStoreOptions & { promotionPull?: PromotionPull }, slug: string, basis: Extract<Basis, { kind: "ready" }>,
+async function applyTransform(options: TransitionStorage, slug: string, basis: Extract<Basis, { kind: "ready" }>,
   transform: OrdinaryErrandTransform, retirement?: OrdinaryErrandRecord, ownerUid?: string): Promise<IdentityTransactionOutcome<OrdinaryErrandRecord | null>> {
   const records = new Map<string, TransientIdentityRecord>(basis.record === null ? [] : [[slug, basis.record]]);
   const decision = transform(records);
@@ -176,7 +189,7 @@ type PreparedMutation = Extract<Awaited<ReturnType<typeof prepareMutation>>, { k
 
 type TransformOutcome = IdentityTransactionOutcome<OrdinaryErrandRecord | null>;
 
-async function writeTransform(options: ErrandStoreOptions & { promotionPull?: PromotionPull }, slug: string,
+async function writeTransform(options: TransitionStorage, slug: string,
   basis: Extract<Basis, { kind: "ready" }>, prepared: PreparedMutation, value: OrdinaryErrandRecord | null, retiring: boolean): Promise<TransformOutcome> {
   for (let attempt = 1; ; attempt += 1) {
     const written = await writeTransformAttempt(options, basis, prepared, value, retiring);
@@ -188,7 +201,7 @@ async function writeTransform(options: ErrandStoreOptions & { promotionPull?: Pr
   }
 }
 
-async function writeTransformAttempt(options: ErrandStoreOptions & { promotionPull?: PromotionPull }, basis: Extract<Basis, { kind: "ready" }>,
+async function writeTransformAttempt(options: TransitionStorage, basis: Extract<Basis, { kind: "ready" }>,
   { reference, mutation }: PreparedMutation, value: OrdinaryErrandRecord | null, retiring: boolean): Promise<TransformOutcome
     | { kind: "stale"; refusal: Extract<StoreRefusal, { code: "version-conflict" }>; retryable: boolean }> {
   const history = basis.history ?? [];
@@ -253,7 +266,7 @@ export function plannedErrandOwnerUid(slug: string, writes: readonly Mutation[] 
   return owner?.type === "work-item" ? owner.uid : undefined;
 }
 
-async function prepareMutation(options: ErrandStoreOptions, slug: string, saved: StoreRecord | null,
+async function prepareMutation(options: TransitionStorage, slug: string, saved: StoreRecord | null,
   computed: TransientIdentityRecord | undefined, retirement: OrdinaryErrandRecord | undefined, ownerUid: string | undefined) {
   const now = options.now?.() ?? new Date().toISOString();
   if (computed === undefined && retirement === undefined) return { kind: "refused" as const, reason: "Errand removal requires an exact retirement generation." };

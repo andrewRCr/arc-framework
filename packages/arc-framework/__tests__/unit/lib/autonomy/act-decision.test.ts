@@ -4,6 +4,7 @@ import { refuseByGrant, settleAct, type ActRefusal, type ActRequest, type Autono
 import type { LiveErrand } from "../../../../src/lib/autonomy/coordinates.js";
 import type { LevelRuleFacts } from "../../../../src/lib/autonomy/level-rule.js";
 import { readAutonomyLog } from "../../../../src/lib/autonomy/log-reading.js";
+import { BRING_THE_RUN_HERE } from "../../../../src/lib/autonomy/run-refusal.js";
 import { rankStanding } from "../../../../src/lib/autonomy/standing.js";
 import { RecordReferenceSchema, RecordVersionSchema } from "../../../../src/lib/store/index.js";
 import { readAutonomyGrant, type StoredAutonomyGrant } from "../../../../src/lib/store/kinds/autonomy/index.js";
@@ -108,6 +109,13 @@ describe("an act where no grant in force releases it", () => {
     ["run by another clone", { cloneId: "00000000-0000-4000-8000-00000000000b" }, "other-clone", clone],
   ])("is refused under a grant that is %s, with its generation or none", (_what, asked, reason, words) => {
     for (const act of ACTS) for (const each of [generation, null]) expect(ask(act, { ...asked, generation: each })).toMatchObject(refused(reason, holding(words)));
+  });
+  it("names the commands that put each right, as those commands themselves print them", () => {
+    const remedyOf = (asked: Case): string => { const answer = ask(COMMIT, asked); return answer.outcome === "refused" ? answer.remedy.text : ""; };
+    expect(remedyOf({ cloneId: "00000000-0000-4000-8000-00000000000b" })).toBe(`Go on with the run in that clone. ${BRING_THE_RUN_HERE}`);
+    expect(BRING_THE_RUN_HERE).toMatch(/arc autonomy set merge-ready in this checkout.*arc autonomy set merge-ready --move/u);
+    expect(remedyOf({ live: { ...live, owner: "sam" } })).toMatch(/put back, approve the run as things are now with arc autonomy set merge-ready, or end it with arc autonomy set task\./u);
+    expect(remedyOf({ log: logOf([FIRST, ENTRIES.suspended]) })).toMatch(/let the same run go on with arc autonomy set merge-ready, or end it with arc autonomy set task\./u);
   });
   it("names the other clone first where the grant is suspended too, since only that one can go on", () => {
     expect(ask(COMMIT, { cloneId: "00000000-0000-4000-8000-00000000000b", live: { ...live, owner: "sam" } })).toMatchObject({ ...refused("other-clone"), remedy: { text: holding("--move") } });

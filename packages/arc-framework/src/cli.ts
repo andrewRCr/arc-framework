@@ -1009,9 +1009,10 @@ const autonomy = program
 
 autonomy
   .command("set <level>")
-  .description("Ask for a run of this checkout's Errand, or give it on the exact answer (level: merge-ready)")
+  .description("Ask for a run of this checkout's Errand and give it on the exact answer, let it go on, move it here, or end it (level: merge-ready or task)")
   .option("--plan <file>", "Put this plan to the person with the run: a file, or - for stdin")
   .option("--review-source <id>", "Have this review source read the change first")
+  .option("--move", "Take the run over from the clone that has it, once the person says that clone is finished with it")
   .option("--confirm <id>", "Give the run: the ID of the text the person approved")
   .option("--json", "Emit one JSON result")
   .action(withInteractionContext(

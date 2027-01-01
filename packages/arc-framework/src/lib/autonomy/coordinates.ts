@@ -5,6 +5,12 @@ import { canonicalize } from "../kernel/canonical/canonical-json.js";
 import type { AutonomyGrant } from "../store/kinds/autonomy/index.js";
 import { SUSPENDING_SETTINGS, SUSPENDING_TERMS, type AutonomyCoordinate, type SuspendingTermName } from "./terms.js";
 
+/** each thing that can suspend a grant, in words that stand in a list */
+export const COORDINATE_NAMES: Readonly<Record<AutonomyCoordinate, string>> = {
+  owner: "the Errand's owner", concern: "its concern", publication: "where it publishes", "review-sources": "who reviews it",
+  ceiling: "the project's autonomy.ceiling", protection: "the project's branch.protection",
+};
+
 /** where a change is published. a remote that names no repository publishes to none */
 export interface PublicationPlace { readonly repository: string | null; readonly baseBranch: string }
 

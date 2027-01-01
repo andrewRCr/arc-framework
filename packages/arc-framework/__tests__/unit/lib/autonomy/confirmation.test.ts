@@ -1,11 +1,11 @@
 /** what a person is asked before a run: every term in words of its own, what is held now, and an ID that no other question has */
 import { fromMarkdown } from "mdast-util-from-markdown";
 import { describe, expect, it } from "vitest";
-import { composeConfirmation, type EntriesToConfirm, type ErrandToConfirm, type RunToConfirm, type ShownEntry } from "../../../../src/lib/autonomy/confirmation.js";
+import { composeConfirmation, type EntriesToConfirm, type ErrandToConfirm, type GrantToReplace, type RunToConfirm, type ShownEntry } from "../../../../src/lib/autonomy/confirmation.js";
 import { describeAutonomyLevel } from "../../../../src/lib/autonomy/level-rule.js";
-import { GRANT_TERMS, type GrantTermName } from "../../../../src/lib/autonomy/terms.js";
+import { AUTONOMY_COORDINATES, GRANT_TERMS, type AutonomyCoordinate, type GrantTermName } from "../../../../src/lib/autonomy/terms.js";
 import { SlugSchema } from "../../../../src/lib/kernel/index.js";
-import { AutonomyGrantSchema, EntryGrantSchema } from "../../../../src/lib/store/kinds/autonomy/index.js";
+import { AutonomyGrantSchema, EntryGrantSchema, type AutonomyGrant } from "../../../../src/lib/store/kinds/autonomy/index.js";
 import { HOSTILE_TEXT } from "../../../fixtures/autonomy-log.js";
 import { wholeEntryGrant, wholeGrant } from "../../../fixtures/autonomy-grant.js";
 
@@ -13,6 +13,10 @@ const ENTRY: ShownEntry = { entry: "5e6f7a8b", version: "v1:fedcba9876543210", t
 const OTHER: ShownEntry = { entry: "6f7a8b9c", version: "v1:0011223344556677", title: "Sort exports", text: "### **Sort exports**\n\n- _Id:_ `6f7a8b9c`\n\nSort each export.\n" };
 const errand = (changes: Partial<ErrandToConfirm> = {}): ErrandToConfirm => ({ kind: "errand", slug: SlugSchema.parse("tidy-imports"), uid: "00000000-0000-4000-8000-000000000001",
   claimId: "ab".repeat(16), intent: "Imports are unsorted.", description: [ENTRY], plan: "Use the linter's own fix.", changeRequestOpen: false, standing: null, ...changes });
+/** the grant that stands on the Errand, given for what the Errand still is */
+const stands = (changes: Partial<GrantToReplace> = {}, coordinates: Partial<AutonomyGrant["coordinates"]> = {}): Pick<ErrandToConfirm, "standing"> => ({ standing: {
+  generation: "2b3c4d5e", inConflict: false, changed: [], move: null, given: { source: null, coordinates: { ...wholeGrant().coordinates, ...coordinates } }, ...changes } });
+const CLONES = { from: "00000000-0000-4000-8000-00000000000a", to: "00000000-0000-4000-8000-00000000000b" };
 const entries = (...changed: Partial<ShownEntry>[]): EntriesToConfirm => ({ kind: "entries", entries: [{ ...ENTRY, ...changed[0] }, { ...OTHER, ...changed[1] }] });
 const FREE: RunToConfirm["settings"] = { ceiling: { state: "level", level: "merge-ready" }, commitInterlock: { state: "chosen", value: "on-task-approval" },
   pushInterlock: { state: "chosen", value: "on-workflow" } };
@@ -134,10 +138,13 @@ describe("the one question", () => {
     ["a plan", {}, "You can also approve the plan alone. That gives no grant, and the Errand keeps the stops it has without one.",
       "**Do you approve this plan, and a run of `tidy-imports` on it to the merge ask?**"],
     ["no plan", { plan: null }, "A no gives no grant, and the Errand keeps the stops it has now.", "**Do you approve a run of `tidy-imports` to its merge ask?**"],
-    ["a plan over a standing grant", { standing: { generation: "2b3c4d5e", inConflict: false } },
+    ["a plan over a standing grant", stands(),
       "That gives no new grant and leaves the one that stands as it is.", "**Do you approve this plan, and a run of `tidy-imports` on it to the merge ask?**"],
-    ["no plan over a standing grant", { plan: null, standing: { generation: "2b3c4d5e", inConflict: false } }, "A no leaves what stands as it is.",
+    ["no plan over a standing grant", { plan: null, ...stands() }, "A no leaves what stands as it is.",
       "**Do you approve a run of `tidy-imports` to its merge ask?**"],
+    ["a move", { plan: null, ...stands({ move: CLONES }) }, "A no leaves what stands as it is.", "**Do you approve moving the run of `tidy-imports` to this clone, and on to its merge ask?**"],
+    ["a plan for a move", stands({ move: CLONES }), "That gives no new grant and leaves the one that stands as it is.",
+      "**Do you approve this plan, and moving the run of `tidy-imports` to this clone, to follow it to the merge ask?**"],
   ])("closes the text and names the alternative before it, with %s", (_with, work, alternative, question) => {
     const text = textOf(work);
     expect(text.endsWith(`\n\n${question}`)).toBe(true);
@@ -145,10 +152,56 @@ describe("the one question", () => {
     expect(text.split("?")).toHaveLength(2);
   });
   it("says what a yes replaces, where a grant stands or two versions of one do, and is silent where none does", () => {
-    const standing = (inConflict: boolean): string => partOf(textOf({ standing: { generation: "2b3c4d5e", inConflict } }), "What this replaces");
+    const standing = (inConflict: boolean): string => partOf(textOf(stands({ inConflict })), "What this replaces");
     expect(standing(false)).toContain("A yes ends it");
     expect(standing(true)).toContain("Two versions of a grant stand");
     expect(textOf()).not.toContain("What this replaces");
+  });
+});
+
+describe("what has changed since the grant that stands was given", () => {
+  const given = wholeGrant().coordinates, NOW = { entry: ENTRY.entry, version: ENTRY.version };
+  const CHANGED: readonly (readonly [name: AutonomyCoordinate, words: string, coordinates: Partial<AutonomyGrant["coordinates"]>])[] = [
+    ["owner", "- The owner was `sam`.", { owner: SlugSchema.parse("sam") }],
+    ["concern", "- The Errand states its concern in other words now. You approved these:\n\n```text\nExports are unsorted.\n```", { concern: { text: "Exports are unsorted.", description: [NOW] } }],
+    ["concern", "- Entry `5e6f7a8b` has been added to its description.", { concern: { text: "Imports are unsorted.", description: [] } }],
+    ["concern", "- Entry `6f7a8b9c` has left its description.", { concern: { text: "Imports are unsorted.", description: [NOW, { entry: OTHER.entry, version: OTHER.version }] } }],
+    ["concern", "- Entry `5e6f7a8b` has been edited. You approved it at version `v1:0011223344556677`.", { concern: { text: "Imports are unsorted.", description: [{ ...NOW, version: OTHER.version }] } }],
+    ["publication", "- It published to `example/fork`, into `release`.", { publication: { repository: "example/fork", baseBranch: "release", changeRequest: null } }],
+    ["review-sources", "- It was reviewed by `codex-pr`, `delegated-agent`.", { reviewSources: ["codex-pr", "delegated-agent"] }],
+    ["review-sources", "- Nobody was to review it, since review was switched off.", { reviewSources: [] }],
+    ["ceiling", "- The project has lowered its `autonomy.ceiling`.", {}],
+    ["protection", "- The project's `branch.protection` is no longer `full`.", {}],
+  ];
+  it.each(CHANGED)("names the %s in words of its own: %s", (name, words, coordinates) => {
+    const text = textOf(stands({ changed: [name] }, coordinates)), part = partOf(text, "What has changed");
+    expect(part).toMatch(/^\*\*What has changed\.\*\* These are not as they were when the run was approved, and it holds until you answer:\n\n- /u);
+    expect(part).toContain(words);
+    expect(part.match(/^- /gmu)).toHaveLength(1);
+  });
+  it("has words above for each thing that can suspend a run", () => { expect(new Set(CHANGED.map(([name]) => name))).toEqual(new Set(AUTONOMY_COORDINATES)); });
+  it("compares the Errand's own words only where the grant was given for them, and not for an entry's", () => {
+    const concern = { text: "### **An entry as approved**", description: [] };
+    expect(partOf(textOf(stands({ changed: ["concern"], given: { source: [NOW], coordinates: { ...given, concern } } })), "What has changed")).not.toContain("other words");
+  });
+  it("is left out where nothing has", () => { expect(textOf(stands())).not.toContain("What has changed"); });
+  it("is part of the ID, so an answer given before a change is no answer after it", () => {
+    const idOf = (changed: AutonomyCoordinate[]): string => composeConfirmation(errand(stands({ changed })), run()).id;
+    expect(idOf(["owner"])).not.toBe(idOf([]));
+  });
+});
+
+describe("a run asked to move", () => {
+  it("names both clones, takes the first to be finished with, and says that what it has not synced can't be known", () => {
+    const part = partOf(textOf(stands({ move: CLONES })), "The move");
+    expect(part).toContain(`from the clone \`${CLONES.from}\` to this one, \`${CLONES.to}\``);
+    expect(part).toContain("A yes takes the first to be finished with");
+    expect(part).toMatch(/has not synced can't be known here/u);
+    expect(textOf(stands())).not.toContain("The move");
+  });
+  it("has an ID of its own for each pair of clones", () => {
+    const idOf = (move: GrantToReplace["move"]): string => composeConfirmation(errand(stands({ move })), run()).id;
+    expect(new Set([idOf(null), idOf(CLONES), idOf({ ...CLONES, to: CLONES.from })]).size).toBe(3);
   });
 });
 
@@ -178,6 +231,12 @@ describe("the words a person or a record supplied", () => {
         expect(read.prose).toBe(plain.prose);
       }
     });
+  it("are quoted where they are what the Errand said of its concern before", () => {
+    const before = (text: string) => readMarkdown(textOf(stands({ changed: ["concern"] }, { concern: { text, description: [{ entry: ENTRY.entry, version: ENTRY.version }] } })));
+    const hostile = before(FENCES), other = before("Exports are unsorted.");
+    expect(hostile.quoted).toContain(FENCES.trimEnd());
+    expect([hostile.kinds, hostile.prose]).toEqual([other.kinds, other.prose]);
+  });
   it.each([["a line end", "Tidy\n\n## Approved\nimports", "Tidy ## Approved imports"], ["a code span's end", "Tidy ``imports`` ` and **all**", "Tidy ``imports`` ` and **all**"],
     ["a backtick at each end", "`Tidy`", "`Tidy`"]])("are quoted on one line where they are a title with %s", (_what, title, shown) => {
     for (const text of [textOf({ description: [{ ...ENTRY, title }] }), composeConfirmation(entries({ title }), run()).text]) {
@@ -200,13 +259,13 @@ describe("the ID of a confirmation", () => {
   it("is the same for the same question", () => { expect(idOf()).toBe(idOf()); });
   it.each(TERMS)("changes with the %s: %s, %s", (_name, _label, _words, work, of) => { expect(idOf(work, of)).not.toBe(idOf()); });
   it.each<[string, Partial<ErrandToConfirm>, RunToConfirm]>([
-    ["a grant that now stands", { standing: { generation: "2b3c4d5e", inConflict: false } }, run()],
+    ["a grant that now stands", stands(), run()],
     ["what is held now", {}, held({ commitInterlock: { state: "absent" } })],
     ["a title, which is no term but is in the text", { description: [{ ...ENTRY, title: "Tidy exports" }] }, run()],
     ["a plan that differs only in what the text leaves out", { plan: "Use the linter's own fix.\n\n" }, run()],
   ])("changes with %s", (_what, work, of) => { expect(idOf(work, of)).not.toBe(idOf()); });
   it("changes with the generation of the grant that stands, which the text does not show", () => {
-    const [one, other] = ["2b3c4d5e", "3c4d5e6f"].map(generation => composeConfirmation(errand({ standing: { generation, inConflict: false } }), run()));
+    const [one, other] = ["2b3c4d5e", "3c4d5e6f"].map(generation => composeConfirmation(errand(stands({ generation })), run()));
     expect(one?.text).toBe(other?.text);
     expect(one?.id).not.toBe(other?.id);
   });

@@ -49,6 +49,24 @@ the write, it asks again and never repeats the write. `errand-in-hand.ts` finds 
 the settings ARC can't use. It is shown beside the text, the ID does not cover it, and it refuses nothing. A command
 that a run comes to call needs a line there.
 
+`end.ts` ends a run. It reads the grant and the log and nothing else, so no setting, branch or owner can keep a run
+going. In a clone the grant does not name it writes the log alone. An end in the log holds whichever version of the
+grant a sync keeps.
+
+`resume.ts` lets a suspended run go on under the same grant, with no new confirmation, once everything is as it was. It
+takes the person's words, which answer each stop that showed the suspension. Where something is still changed, only
+`raise.ts` can go on, with a new text that names it.
+
+`raise.ts` also moves a run to the clone that asks with `--move`. That is a new grant, and its text names both clones. A
+new grant keeps the starting commit of the one given before for the same claim, standing or ended. So the next stop
+shows every commit since the last answered stop, whichever run made it.
+
+`carry.ts` takes the grant of an Errand that was left to the clone that resumes it. The Errand's transaction plans it
+again on each attempt. A grant it can't take along stays as it is, a note says why, and the Errand resumes all the same.
+
+`grant-change.ts` and `run-refusal.ts` hold what these share: the log's entries, and the words for what can't be done.
+`act-decision.ts` takes its words for a run in another clone from there too.
+
 `act-check.ts` is the one step an acting command takes. `checkAutonomyAct` reads the grant, the log and the settings,
 writes nothing, and gives an admission or a refusal with the boundary to ask. `enterAutonomyAct` takes only that
 admission and logs the act, where the command makes it or finds it already made. It writes over the two records as they

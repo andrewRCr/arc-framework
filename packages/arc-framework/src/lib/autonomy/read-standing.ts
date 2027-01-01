@@ -18,7 +18,7 @@ import type { StoreRecord } from "../store/read.js";
 import type { StoreResult } from "../store/refusal.js";
 import { unreadRecordRemedy } from "../store/unread-record-remedy.js";
 import type { LiveErrand } from "./coordinates.js";
-import { readAutonomyLog } from "./log-reading.js";
+import { readAutonomyLog, type AutonomyLogReading } from "./log-reading.js";
 import { rankStanding, settleByRecords, type AutonomyStanding } from "./standing.js";
 
 /** the Errand asked about, and the clone it is asked in */
@@ -33,11 +33,10 @@ export interface AutonomyStandingInput {
   readonly identity: string | null;
 }
 
+/** what a write has to name or add to: each record's version and open conflicts, the log's text and the grant in whatever state it is */
+export interface AutonomyRecords { readonly grant: StoredAutonomyGrant; readonly log: StoreRecord | null }
 /** the answer, and the two records it was read from */
-export type ReadAutonomyStanding = AutonomyStanding & {
-  /** what a write has to name or add to: each record's version and open conflicts, the log's text and the grant in whatever state it is */
-  readonly records: { readonly grant: StoredAutonomyGrant; readonly log: StoreRecord | null };
-};
+export type ReadAutonomyStanding = AutonomyStanding & { readonly records: AutonomyRecords };
 
 /**
  * answer whether an Errand's grant is in force. nothing is written, and a clone with no ID of its own gets none. an Errand
@@ -45,15 +44,23 @@ export type ReadAutonomyStanding = AutonomyStanding & {
  * @returns the answer, or a refusal where a record it needs can't be read. a failure of Git or of a file is thrown
  */
 export async function readAutonomyStanding(input: AutonomyStandingInput): Promise<StoreResult<ReadAutonomyStanding>> {
-  const { store, owner } = input;
-  const read = await readTwo(store, recordReferences["work-item/autonomy-grant"](owner), recordReferences["work-item/autonomy-log"](owner));
+  const read = await readAutonomyRecords(input.store, input.owner);
   if (read.status === "refused") return read;
-  const [saved, log] = read.result, owed = readAutonomyLog(log?.content ?? null);
-  const grant: StoredAutonomyGrant = saved === null ? { status: "none" } : { ...readAutonomyGrant(saved.content), version: saved.version, conflicts: saved.conflicts };
+  const { records, owed } = read.result, { grant } = records;
   const undecided = settleByRecords(grant, owed).state === "undecided";
   const [live, cloneId] = await Promise.all([undecided ? readLiveErrand(input) : null, grant.status === "whole" ? readCloneId(input) : null]);
   if (live?.status === "refused") return live;
-  return { status: "ok", result: { ...rankStanding({ grant, owed, live: live?.result ?? null, cloneId }), records: { grant, log } } };
+  return { status: "ok", result: { ...rankStanding({ grant, owed, live: live?.result ?? null, cloneId }), records } };
+}
+
+/** read an Errand's grant and its log in one call, with what the log says. nothing around the Errand is looked at */
+export async function readAutonomyRecords(store: AutonomyStandingInput["store"], owner: OwnerIdentity):
+Promise<StoreResult<{ readonly records: AutonomyRecords; readonly owed: AutonomyLogReading }>> {
+  const read = await readTwo(store, recordReferences["work-item/autonomy-grant"](owner), recordReferences["work-item/autonomy-log"](owner));
+  if (read.status === "refused") return read;
+  const [saved, log] = read.result;
+  const grant: StoredAutonomyGrant = saved === null ? { status: "none" } : { ...readAutonomyGrant(saved.content), version: saved.version, conflicts: saved.conflicts };
+  return { status: "ok", result: { records: { grant, log }, owed: readAutonomyLog(log?.content ?? null) } };
 }
 
 /** read two records of one work item in one call, each null where the store has none */
@@ -113,7 +120,7 @@ function listedSources(setting: string): readonly string[] | null {
 }
 
 /** the ID this clone keeps for the identity, which its linked worktrees share. a clone without one is given none here */
-async function readCloneId({ checkoutRoot, identity }: AutonomyStandingInput): Promise<string | null> {
+export async function readCloneId({ checkoutRoot, identity }: Pick<AutonomyStandingInput, "checkoutRoot" | "identity">): Promise<string | null> {
   if (identity === null) return null;
   const fs = { lstat, realpath, readFile: (path: string) => readFile(path, "utf8") }, { commonDir } = await readGitDirectories(checkoutRoot, fs);
   return readMachineIdFile(fs, machineIdPath(commonDir, identity));

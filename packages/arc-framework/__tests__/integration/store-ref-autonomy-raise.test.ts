@@ -2,70 +2,21 @@
  * after the text was read */
 import { access, rm } from "node:fs/promises";
 import { describe, expect, it, vi } from "vitest";
-import { ENTRIES, strangeEntry, withEntry } from "../fixtures/autonomy-log.js";
+import { ENTRIES, strangeEntry } from "../fixtures/autonomy-log.js";
 import { wholeGrant } from "../fixtures/autonomy-grant.js";
-import type { RefSyncFixture } from "../helpers/store/ref-sync.js";
-import { CLONE_IDS, configure, configureClones, descriptionOf, errandRecord, machineIdFile, newerBuild, newerGrant, put, sharedErrand }
-  from "../helpers/store/shared-errand.js";
+import { asked, BRANCH, CLAIM, errandToRaise, hold, PLAN, type ErrandToRaise } from "../helpers/store/errand-to-raise.js";
+import { CLONE_IDS, configure, descriptionOf, errandRecord, machineIdFile, newerBuild, newerGrant, put } from "../helpers/store/shared-errand.js";
 import { success } from "../helpers/store/suite-tools.js";
-import { raiseErrandGrant, type RaiseInput, type RaiseResult } from "../../src/lib/autonomy/raise.js";
-import { readAutonomyStanding } from "../../src/lib/autonomy/read-standing.js";
+import type { RaiseInput } from "../../src/lib/autonomy/raise.js";
 import { GRANT_TERMS } from "../../src/lib/autonomy/terms.js";
-import { resolveWorktreeMarkerPath, writeWorktreeMarker, type WorktreeMarker } from "../../src/lib/git/worktree-marker.js";
+import { resolveWorktreeMarkerPath, type WorktreeMarker } from "../../src/lib/git/worktree-marker.js";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
-import { recordReferences, type Store } from "../../src/lib/store/index.js";
+import type { Store } from "../../src/lib/store/index.js";
 import { writeAutonomyGrant } from "../../src/lib/store/kinds/autonomy/index.js";
-import { parseAutonomyLog } from "../../src/lib/store/kinds/autonomy-log/index.js";
 
-type Client = RefSyncFixture["a"];
-const BRANCH = "chore/tidy-imports", CLAIM = "ab".repeat(16), OTHER_CLAIM = "cd".repeat(16);
+const OTHER_CLAIM = "cd".repeat(16);
 const WHERE = "A level applies to an open Errand, in a project with branch.protection: full and autonomy.ceiling: merge-ready.";
 const ACTIVE = { kind: "active" } as const;
-const PLAN = "Use the linter's own fix.";
-
-const hold = (root: string, createdFor: WorktreeMarker["createdFor"] = { kind: "errand", slug: SlugSchema.parse("tidy-imports"), claimId: CLAIM }): Promise<void> =>
-  writeWorktreeMarker(root, { spawnedByArc: false, spawningIdentity: "andrew", createdAt: new Date(0).toISOString(), createdFor,
-    ...(createdFor?.kind === "errand" ? { provisioning: "ready" } : {}) } as WorktreeMarker);
-
-/** an Errand that two clones share and each holds in its checkout, with a way to ask for a run in either */
-async function errandToRaise() {
-  const shared = await sharedErrand(), { h, owner } = shared, log = recordReferences["work-item/autonomy-log"](owner);
-  await configureClones(h);
-  for (const { root, exec } of [h.a, h.b]) {
-    await exec("git", ["checkout", "-q", "-b", BRANCH]);
-    await hold(root);
-  }
-  let drawn = 0;
-  const raise = ({ root, exec, store }: Client, changes: Partial<RaiseInput> = {}): Promise<RaiseResult> => raiseErrandGrant({ store, checkoutRoot: root, exec, identity: SlugSchema.parse("andrew"),
-    plan: PLAN, reviewSource: null, confirm: null, now: () => new Date("2026-12-24T12:00:00Z"), random: () => (drawn = (drawn + 0.137) % 1), ...changes });
-  /** ask for a run and give the ID of its text */
-  const idOf = async (client: Client, changes?: Partial<RaiseInput>): Promise<string> => asked(await raise(client, changes)).confirmation.id;
-  /** ask, and answer the text as it is */
-  const give = async (client: Client, changes: Partial<RaiseInput> = {}) => {
-    const given = await raise(client, { ...changes, confirm: await idOf(client, changes) });
-    if (given.outcome !== "applied") throw new Error(`No run was given: ${JSON.stringify(given)}`);
-    return given;
-  };
-  const standing = async ({ root, exec, store }: Client) => success(await readAutonomyStanding({ store, owner, checkoutRoot: root, exec, identity: "andrew" }));
-  /** both records as they are stored, to see that nothing was written */
-  const stored = async ({ store }: Client) => Promise.all([shared.grant, log].map(async reference => {
-    const read = await store.read({ reference });
-    return read.status === "ok" ? { content: read.result.content, version: read.result.version, conflicts: read.result.conflicts } : null;
-  }));
-  const add = async ({ store }: Client, id: string, entry: Parameters<typeof withEntry>[2]): Promise<void> => {
-    const before = await store.read({ reference: log });
-    await put(store, log, withEntry(before.status === "ok" ? before.result.content : null, id, entry));
-  };
-  return { ...shared, log, raise, idOf, give, standing, stored, add };
-}
-type ErrandToRaise = Awaited<ReturnType<typeof errandToRaise>>;
-
-function asked(result: RaiseResult): Extract<RaiseResult, { outcome: "confirmation-required" }> {
-  if (result.outcome !== "confirmation-required") throw new Error(`No text was given: ${JSON.stringify(result)}`);
-  return result;
-}
-/** the log's entries in their order, each with its ID */
-const entriesOf = async ({ stored }: ErrandToRaise, client: Client) => parseAutonomyLog((await stored(client))[1]?.content ?? null).entries;
 
 describe("a run asked for and answered", () => {
   it("is given by the same call with the ID, which stores the grant and the entry its generation names", async () => {
@@ -75,7 +26,7 @@ describe("a run asked for and answered", () => {
     expect(await errand.stored(a)).toEqual([null, null]);
 
     const given = await raise(a, { confirm: first.confirmation.id });
-    const entries = await entriesOf(errand, a);
+    const entries = await errand.entries(a);
     expect(given).toMatchObject({ outcome: "applied", replaced: null, grant: { giver: { identity: "andrew", at: "2026-12-24T12:00:00.000Z", relayed: true }, level: "merge-ready",
       confirmation: first.confirmation, spanStart: head, clone: CLONE_IDS[0], plan: PLAN, source: null, passCeiling: 2, chosenReviewSource: null, acts: ["publish", "review"],
       generation: entries[0]?.id, subject: { claimId: CLAIM }, coordinates: { publication: { repository: "example/project", baseBranch: "main", changeRequest: null } } } });
@@ -171,7 +122,7 @@ describe("a run given over what already stands", () => {
     expect(batch.mock.calls.map(([{ writes }]) => writes.map(({ reference }) => reference.kind))).toEqual([["work-item/autonomy-grant", "work-item/autonomy-log"]]);
     expect(second).toMatchObject({ replaced: first.grant.id, owed: { unansweredStops: [{ id: "aaaaaaaa" }] } });
     expect(second.grant.confirmation.text).toContain("A yes ends it and puts this one in its place.");
-    expect((await entriesOf(errand, a)).slice(2)).toEqual([
+    expect((await errand.entries(a)).slice(2)).toEqual([
       { id: expect.any(String) as string, type: "change", kind: "ended", grant: first.grant.id, verb: "arc autonomy set", reason: `A new grant replaces it: ${second.grant.id}.` },
       expect.objectContaining({ id: second.grant.generation, kind: "given", grant: second.grant.id })]);
     expect(await errand.standing(a)).toMatchObject({ state: "in-force", release: { generation: second.grant.generation }, owed: { unansweredStops: [{ id: "aaaaaaaa" }] } });
@@ -182,7 +133,7 @@ describe("a run given over what already stands", () => {
     const second = await errand.give(a);
     expect(second).toMatchObject({ replaced: null });
     expect(second.grant.confirmation.text).not.toContain("What this replaces");
-    expect((await entriesOf(errand, a)).filter(entry => entry.type === "change").map(({ kind }) => kind)).toEqual(["given", "ended", "given"]);
+    expect((await errand.entries(a)).filter(entry => entry.type === "change").map(({ kind }) => kind)).toEqual(["given", "ended", "given"]);
   });
 });
 
@@ -214,7 +165,7 @@ describe("one clone's answer and another's change", () => {
     const answered = await raise({ ...b, store: hearing(b.store, () => sync(errand)) }, { confirm });
     expect(answered).toMatchObject({ outcome: "refused", reason: "other-clone", condition: expect.stringContaining(CLONE_IDS[0]) });
     expect(await errand.standing(b)).toMatchObject({ run: { clone: CLONE_IDS[0], here: false }, records: { grant: { grant: { id: grant.id }, conflicts: [] } } });
-    expect(await entriesOf(errand, b)).toHaveLength(1);
+    expect(await errand.entries(b)).toHaveLength(1);
   });
   it("writes nothing where only the log changes before the write, and asks again", async () => {
     const errand = await errandToRaise(), { h: { a, b }, raise } = errand;
@@ -226,7 +177,7 @@ describe("one clone's answer and another's change", () => {
     // the text is the same, since the log is no part of it, and only the write was held
     expect(answered).toMatchObject({ because: "records-changed", confirmation: { id: confirm } });
     expect(await errand.stored(b)).toMatchObject([null, { conflicts: [] }]);
-    expect(await entriesOf(errand, b)).toHaveLength(2);
+    expect(await errand.entries(b)).toHaveLength(2);
     expect(await raise(b, { confirm })).toMatchObject({ outcome: "applied", grant: { clone: CLONE_IDS[1] }, owed: { unansweredStops: [{ id: "bbbbbbbb" }] } });
   });
   it("settles two grants given apart only in the clone that the standing one runs in", async () => {

@@ -347,14 +347,17 @@ export const COMMAND_HELP: Readonly<Record<string, HelpPage>> = {
   "autonomy": { summary: COMMAND_SUMMARIES["autonomy"], notes: [["Related:", "arc autonomy set --help"]] },
   "autonomy set": {
     summary: COMMAND_SUMMARIES["autonomy set"],
-    purpose: "Hand over the run of the Errand this checkout holds, once a person has approved the exact text this prints.",
+    purpose: "Hand over the run of the Errand this checkout holds, once a person has approved the exact text this prints, and end it at any time.",
     examples: [
       ["arc autonomy set merge-ready", "Print the text to approve and its ID, and write nothing"],
       ["arc autonomy set merge-ready --plan plan.md", "Ask for the plan and the run together"],
       ["arc autonomy set merge-ready --plan plan.md --confirm <id>", "Give the run once the person has said yes to that text"],
+      ["arc autonomy set merge-ready --move", "Print the text that moves the run here from another clone"],
+      ["arc autonomy set task", "End the run, in any clone and with no confirmation"],
     ],
     notes: [["Example context:", "Run it in the checkout of an open Errand. plan.md holds the plan, and --plan - reads it from stdin. "
-      + "Where anything the text shows has changed, the ID no longer matches and the new text is printed instead."]],
+      + "Where anything the text shows has changed, the ID no longer matches and the new text is printed instead. "
+      + "A suspended run goes on with a bare arc autonomy set merge-ready, once everything it was given for is as it was."]],
   },
   "errand next": {
     summary: COMMAND_SUMMARIES["errand next"],

@@ -1,9 +1,9 @@
 /** Store migration behavior through production store and runtime boundaries. */
 import { SlugSchema, ArchiveQuarterSchema } from "../../../src/lib/kernel/index.js";
-import { expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createLifecycleHarness, lifecycleSuccess } from "../../helpers/store/lifecycle-harness.js";
 import { readStoreErrand, transitionStoreErrand, transformStoreErrand } from "../../../src/lib/errand/store-runtime.js";
-import { ordinaryErrandTransform } from "../../../src/lib/errand/identity-transitions.js";
+import { ordinaryErrandTransform, type PauseHeadEvidence } from "../../../src/lib/errand/identity-transitions.js";
 import { createMemoryRemote } from "../../helpers/store/sync.js";
 import { ReferenceBackend } from "../../helpers/store/reference-backend.js";
 import { TransientIdentityRecordV3Schema } from "../../../src/lib/errand/identity-record.js";
@@ -191,6 +191,62 @@ it("keeps create-only description companions out of the actual awaiting-merge re
   expect(await transitionStoreErrand({ store: h.store, identity: "alice", companionWrites: [companion] },
     { kind: "resume", previous, authorization: authorization.authorization, updatedAt: "2026-10-17T00:00:00Z" })).toMatchObject({ kind: "applied", value: { state: "open", claimId: previous.claimId } });
   expect(lifecycleSuccess(await h.store.read({ reference: description.reference }))).toEqual(description);
+});
+
+describe("what a resume writes beside the Errand's record", () => {
+  const head = "b".repeat(40);
+  /** an Errand that was left, with a second record that its resume can change, and a log of the batches that reach the store */
+  async function leftErrand() {
+    const h = createLifecycleHarness();
+    const previous = { ...record(), owner: SlugSchema.parse("alice"), state: "paused" as const, savedHead: head, changeRequest: null };
+    const primary = await h.seed(recordReferences["work-item/record"](OwnerIdentitySchema.parse({ type: "work-item", name: "fix-it" })), JSON.stringify(previous), { kind: "active" });
+    const beside = await h.seed(recordReferences["work-item/description"](primary.reference.owner), "## Description\n\n### **Original concern**\n- _Id:_ `12345678`\n");
+    const read = async () => lifecycleSuccess(await h.store.read({ reference: beside.reference }));
+    const edit = async (content: string) => lifecycleSuccess(await h.store.write({ action: "put", reference: beside.reference, expected: (await read()).version, content, provenance: { verb: "test", lifecycleAction: "update" } }));
+    /** change the second record over what it holds now */
+    const plan = async () => { const { version, content, conflicts } = await read();
+      return { writes: [{ action: "put" as const, reference: beside.reference, expected: version, content: `${content}\nResumed.\n` }], observations: [{ reference: beside.reference, expected: { version, conflicts } }] }; };
+    const resume = (options: Partial<Parameters<typeof transitionStoreErrand>[0]>) => transitionStoreErrand({ store: h.store, identity: "alice", ...options },
+      { kind: "resume", previous, authorization: { terminalHead: head, remoteBranchTip: head, savedHeadIsAncestor: true } as PauseHeadEvidence, updatedAt: "2026-10-17T00:00:00Z" });
+    return { ...h, primary, read, edit, plan, resume, batch: vi.spyOn(h.store, "batch") };
+  }
+  const RESUMED = { kind: "applied", value: { state: "open" } };
+
+  it("joins its one batch, planned from the record as the transaction read it", async () => {
+    const left = await leftErrand(), asked: string[] = [];
+    expect(await left.resume({ planResume: async primary => { asked.push(primary.version); return left.plan(); } })).toMatchObject(RESUMED);
+    expect(asked).toEqual([left.primary.version]);
+    expect(left.batch).toHaveBeenCalledTimes(1);
+    expect(left.batch.mock.calls[0]?.[0].writes.map(({ reference }) => reference.kind)).toEqual(["work-item/record", "work-item/description"]);
+    expect((await left.read()).content).toContain("Resumed.");
+  });
+  it("is planned again where only that other record changed meanwhile, over what it holds then", async () => {
+    const left = await leftErrand();
+    let edits = 0;
+    const planned = await left.resume({ planResume: async () => { const plan = await left.plan(); if (edits++ === 0) await left.edit("## Description\n\n### **A late concern**\n- _Id:_ `87654321`\n"); return plan; } });
+    expect(planned).toMatchObject(RESUMED);
+    expect(edits).toBe(2);
+    expect((await left.read()).content).toMatch(/A late concern[^]*Resumed\./u);
+  });
+  it("leaves the batch as it is without one, where it plans nothing", async () => {
+    const [with_, without] = await Promise.all([leftErrand(), leftErrand()]);
+    expect(await with_.resume({ planResume: async () => Promise.resolve(null) })).toMatchObject(RESUMED);
+    expect(await without.resume({})).toMatchObject(RESUMED);
+    const sent = (left: typeof with_) => left.batch.mock.calls.map(([{ writes, ...rest }]) => ({ ...rest, writes: writes.map(write => ({ ...write, reference: write.reference.kind, expected: null })) }));
+    expect(sent(with_)).toEqual(sent(without));
+    expect(sent(with_)[0]).not.toHaveProperty("observations");
+  });
+  it("is asked for by no other transition, nor by the undoing of a resume", async () => {
+    const left = await leftErrand(), planResume = vi.fn(left.plan);
+    const resumed = await left.resume({});
+    if (resumed.kind !== "applied" || resumed.value === null) throw new Error("Expected a resume");
+    expect(await transformStoreErrand({ store: left.store, identity: "alice", planResume }, resumed.value,
+      records => ({ kind: "applied", records: new Map([...records, ["fix-it", { ...record(), owner: SlugSchema.parse("alice"), updatedAt: "2026-10-18T00:00:00Z" }]]), value: null }))).toMatchObject({ kind: "applied" });
+    const open = await readStoreErrand({ store: left.store, identity: "alice" }, "fix-it");
+    if (open.kind !== "ready" || open.record?.kind !== "errand" || open.record.purpose !== "errand") throw new Error("Expected an open Errand");
+    expect(await transitionStoreErrand({ store: left.store, identity: "alice", planResume }, { kind: "retire", previous: open.record, reason: "abandon", authorization: "local" })).toMatchObject({ kind: "applied" });
+    expect(planResume).not.toHaveBeenCalled();
+  });
 });
 
 it("withholds Errand authority after an incomplete pull and continues after repair", async () => {

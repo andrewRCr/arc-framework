@@ -50,6 +50,9 @@ type ClaimResult =
   | { kind: "refused"; reason: string; entryRefusal?: EntryRefusal }
   | { kind: "error"; message: string };
 
+/** a resume that went ahead can have more to say in the open's own result */
+export type ResumeResult = (Extract<ClaimResult, { record: OrdinaryErrandRecord }> & { readonly advisory?: string | undefined }) | Exclude<ClaimResult, { record: OrdinaryErrandRecord }>;
+
 export type ResumeAuthorization = PauseHeadEvidence | ChangeRequestLifecycleEvidence;
 type IdentityReadResult =
   | { kind: "ready"; record: TransientIdentityRecord | null }
@@ -90,7 +93,7 @@ export interface OpenOrdinaryErrandDependencies {
     record: OrdinaryErrandRecord,
     authorization: ResumeAuthorization,
     updatedAt: string,
-  ): Promise<ClaimResult>;
+  ): Promise<ResumeResult>;
   capturedEntry?: () => CapturedOpenEntry | undefined;
   rollbackClaim(record: OrdinaryErrandRecord): Promise<OpenClaimRollback>;
   rollbackResume?: (
@@ -216,7 +219,7 @@ export async function openOrdinaryErrand(
           );
         }
         if (authorized.kind === "error") return openError("locus.errand-open.resume-proof", authorized.message);
-        let resumed: ClaimResult;
+        let resumed: ResumeResult;
         try {
           resumed = await options.dependencies.resume(existing, authorized.authorization, options.createdAt);
         } catch (error) {
@@ -225,7 +228,7 @@ export async function openOrdinaryErrand(
         if (resumed.kind === "refused") return openRefusal("identity-conflict", resumed.reason);
         if (resumed.kind === "error") return openError("locus.errand-open.identity", resumed.message);
         previousRecord = existing;
-        resumeAdvisory = authorized.advisory ?? null;
+        resumeAdvisory = [authorized.advisory, resumed.advisory].filter(Boolean).join(" ") || null;
         expectedBranchHead = authorized.expectedBranchHead ?? resumeHead(existing);
         record = resumed.record;
         claimKind = resumed.kind;

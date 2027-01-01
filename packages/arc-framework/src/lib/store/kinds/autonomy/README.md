@@ -16,7 +16,11 @@ codecs and the version-checked access; the registrations install the parsers beh
 - `replaceAutonomyGrant` is the one way to write an Errand's grant. It writes the grant and the run's log in one batch,
   since the grant's generation is the ID of the log entry that gave it. It takes both records as the caller read them and
   settles the conflicts the grant had then. Where either record or its conflicts have changed since, it applies nothing
-  and returns the grant that stands. The caller composes the log's text, and decides whether to ask again.
+  and returns the grant that stands. The caller composes the log's text, and decides whether to ask again. Given no
+  grant, it writes the log alone and the stored grant stays as it is. An act is logged that way, over what its check read.
+- `planAutonomyGrantWrite` gives the same writes and observations to a caller with a batch of its own, as the resume of
+  an Errand has.
+- `readClashingGrants` reads the grants a sync kept beside the stored one. It leaves out a version this build can't read.
 
 `entry-access.ts` holds the access to an entry's grant:
 

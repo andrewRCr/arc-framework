@@ -4,7 +4,7 @@ import { readCommitInterlockChoice, readPushInterlockChoice } from "../config/re
 import type { GitExec } from "../git/exec.js";
 import type { Store } from "../store/contract.js";
 import type { CallerProvenance } from "../store/links.js";
-import { addToAutonomyLog, type StandingGrantRecords } from "../store/kinds/autonomy/index.js";
+import { replaceAutonomyGrant, type StandingGrantRecords } from "../store/kinds/autonomy/index.js";
 import { addAutonomyEntry, type AutonomyEntry } from "../store/kinds/autonomy-log/index.js";
 import type { StoreRefusal } from "../store/refusal.js";
 import { refuseAct, refuseByGrant, settleAct, type ActRefusal, type ActRequest, type AutonomyAct, type CommitApproval, type LoggedAct, type ReviewAct,
@@ -94,7 +94,7 @@ export async function enterAutonomyAct(entering: ActToEnter, { store, provenance
     ({ log } = added);
   }
   if (log === null || log === held) return { outcome: "entered", ...entered };
-  const written = await addToAutonomyLog(store, input.owner, { log, standing: records }, provenance);
+  const written = await replaceAutonomyGrant(store, input.owner, { grant: null, log, standing: records }, provenance);
   if (written.status === "written") return { outcome: "entered", ...entered };
   if (written.status === "refused") return refuseForStore(request, written.refusal);
   const again = await checkAutonomyAct<AutonomyAct>({ ...input, store }, request, alwaysOn);

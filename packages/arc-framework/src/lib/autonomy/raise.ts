@@ -1,5 +1,7 @@
-/** give an open Errand's grant once a person has answered for its exact text: read what the text needs, compare the ID, and write */
-import { lstat, readFile, realpath } from "node:fs/promises";
+/**
+ * give an open Errand's grant once a person has answered for its exact text, in the clone that has the run or in one that
+ * takes it over: read what the text needs, compare the ID, and write
+ */
 import { REVIEW_SOURCE_CAPABILITIES } from "../../scripts/review-gate/policy/review-source-eligibility.js";
 import { readAutonomyCeiling } from "../config/autonomy-ceiling.js";
 import { readGitConfigChoice, type GitConfigChoice } from "../config/resolve-override.js";
@@ -7,22 +9,21 @@ import { DEFAULT_COMMIT_INTERLOCK, DEFAULT_PUSH_INTERLOCK, readCommitInterlockCh
   type ReleaseOptedIn } from "../config/resolved-settings.js";
 import { getArcConfigField, type ConfigSettings } from "../config/schema.js";
 import { readConfigSettings } from "../config/status-reader.js";
-import { readGitDirectories } from "../git/directories.js";
 import type { GitExec } from "../git/exec.js";
 import type { Slug } from "../kernel/schema/slug.js";
 import { resolveReleaseRouting } from "../release/routing.js";
 import type { Store } from "../store/contract.js";
 import { AutonomyGrantSchema, replaceAutonomyGrant, type AutonomyGrant } from "../store/kinds/autonomy/index.js";
-import { addAutonomyEntry, type AutonomyEntry } from "../store/kinds/autonomy-log/index.js";
 import { drawEntryId, matchInboxEntryTitle } from "../store/kinds/entry-fields.js";
-import { getOrCreateMachineId } from "../store/machine-id.js";
-import type { Remedy, StoreRefusal } from "../store/refusal.js";
-import { unreadRecordRemedy } from "../store/unread-record-remedy.js";
-import { composeConfirmation, type Confirmation, type ErrandToConfirm, type RunToConfirm, type ShownEntry } from "./confirmation.js";
-import { readErrandInHand, type ErrandInHand } from "./errand-in-hand.js";
+import { composeConfirmation, type Confirmation, type ErrandToConfirm, type GrantToReplace, type RunToConfirm, type ShownEntry } from "./confirmation.js";
+import { readErrandInHand, type HeldErrand } from "./errand-in-hand.js";
+import { logEnds, logEntry, ownCloneId, readGrantsBeside } from "./grant-change.js";
 import type { AutonomyLogFacts } from "./log-reading.js";
 import { composePreflight, type Preflight, type UnusableSetting } from "./preflight.js";
 import { readAutonomyStanding, readLiveErrand, type DescribedErrand, type ReadAutonomyStanding } from "./read-standing.js";
+import { canResume, resumeErrandGrant, type PersonsWords, type ResumedRun } from "./resume.js";
+import { refuse, refuseChanged, refuseElsewhere, refuseForStore, refuseMoveWithoutErrand, refuseUnreadable, refuseWithoutErrand, WHERE_LEVELS_APPLY as WHERE,
+  type RunRefusal } from "./run-refusal.js";
 import type { ErrandGrantTerms } from "./terms.js";
 
 /** what a run is asked for with, and where */
@@ -35,18 +36,16 @@ export interface RaiseInput {
   readonly plan: string | null;
   /** the review source the person chose for this Errand alone, or null */
   readonly reviewSource: string | null;
+  /** whether the run is to come here from the clone that has it, which the person says is finished with it */
+  readonly move: boolean;
   /** the ID of the text the person answered, or null to be given the text */
   readonly confirm: string | null;
   readonly now: () => Date;
   readonly random: () => number;
 }
 
-type HeldErrand = Extract<ErrandInHand, { status: "held" }>;
-/** why no run can be given here, and how to go on */
-export interface RaiseRefusal { readonly outcome: "refused"; readonly reason: string; readonly condition: string; readonly remedy: Remedy; readonly errand: HeldErrand | null }
-
 /** what came of asking for a run */
-export type RaiseResult = RaiseRefusal
+export type RaiseResult = RunRefusal | ResumedRun
   | {
     readonly outcome: "confirmation-required";
     /** no answer was given, the one given is for another text, or a record changed between its check and the write */
@@ -61,94 +60,97 @@ export type RaiseResult = RaiseRefusal
     readonly grant: AutonomyGrant;
     /** the ID of the grant this one replaced, or null */
     readonly replaced: string | null;
+    /** the clone that had the run where this moved it, or null */
+    readonly movedFrom: string | null;
     /** what is still owed an answer, which a new grant settles none of */
     readonly owed: AutonomyLogFacts;
   };
 
-/** where a level applies, which each refusal to give one says */
-const WHERE = "A level applies to an open Errand, in a project with branch.protection: full and autonomy.ceiling: merge-ready.";
 /** the command a log entry names as its cause */
 const VERB = "arc autonomy set";
 
+/** the answer a bare call logs. it brings no words of the person's, so this says only what was done */
+const GO_ON: PersonsWords = { text: "Resumed with arc autonomy set merge-ready.", changedDirection: false, surprise: null };
+
 /**
  * ask for a run of the Errand this checkout holds, or give it on an answer to the exact text. nothing is written but on
- * an answer that still matches, and then the grant and its log entries land together or not at all
- * @returns the text and its ID, the grant given, or why none can be. a failure of Git or of a file is thrown
+ * an answer that still matches, and then the grant and its log entries land together or not at all. a call that brings
+ * nothing of its own lets a suspended run go on instead, where everything is as it was
+ * @returns the text and its ID, the grant given or resumed, or why none can be. a failure of Git or of a file is thrown
  */
 export async function raiseErrandGrant(input: RaiseInput): Promise<RaiseResult> {
   const bound: RaiseInput = { ...input, exec: (command, args, options) => input.exec(command, args, { ...options, cwd: input.checkoutRoot }) };
   const asked = await readQuestion(bound);
   if (asked.outcome === "refused") return asked;
+  if (asked.outcome === "resumable") return resumeErrandGrant(asked, GO_ON, { ...bound, verb: VERB });
   if (input.confirm !== asked.confirmation.id) return ask(asked, input.confirm === null ? "not-answered" : "text-changed");
   const given = await give(asked, bound);
   if (given !== "records-changed") return given;
   // the answer was about what stood before, so what stands now is asked about and never written over
   const now = await readQuestion(bound);
-  return now.outcome === "refused" ? now : ask(now, "records-changed");
+  return now.outcome === "question" ? ask(now, "records-changed") : now.outcome === "refused" ? now : refuseChanged(now.errand);
 }
 
 interface Question {
   readonly outcome: "question";
   readonly errand: HeldErrand;
   readonly standing: ReadAutonomyStanding & { readonly owed: { readonly status: "whole" } };
+  readonly move: GrantToReplace["move"];
   readonly confirmation: Confirmation<ErrandGrantTerms>;
   readonly preflight: Preflight;
 }
+type Resumable = { readonly outcome: "resumable" } & Pick<Question, "errand" | "standing">;
 
 function ask({ errand, confirmation: { id, text }, preflight }: Question, because: Extract<RaiseResult, { outcome: "confirmation-required" }>["because"]): RaiseResult {
   return { outcome: "confirmation-required", because, errand, confirmation: { id, text }, preflight };
 }
 
-/** read everything the text shows, refusing wherever no answer could give a run */
-async function readQuestion(input: RaiseInput): Promise<Question | RaiseRefusal> {
+/** read everything the text shows, refusing wherever no answer could give a run, and asking nothing where none is needed */
+async function readQuestion(input: RaiseInput): Promise<Question | Resumable | RunRefusal> {
   const ceiling = await readAutonomyCeiling(input.checkoutRoot), { settings } = await readConfigSettings(input.checkoutRoot);
   if (ceiling.state === "no-grant") return refuse("ceiling-unusable", `${ceiling.reason}.`, `Repair it, then retry. ${WHERE}`);
   if (ceiling.level !== "merge-ready") return refuse("ceiling", `This project's autonomy.ceiling is ${ceiling.level}, so it gives no run.`, `${WHERE} Work here keeps the stops it has.`);
   if (settings["branch.protection"] !== "full") return refuse("full-protection-required", `This project's branch.protection is ${settings["branch.protection"]}, so it gives no run.`,
     `${WHERE} Work here keeps the stops it has.`);
   const errand = await readErrandInHand(input);
-  if (errand.status === "none") return refuse(errand.because, errand.condition, `${WHERE} ${IN_HAND[errand.because]}`);
-  const standing = await readStanding(input, errand);
+  if (errand.status === "none") return (input.move ? refuseMoveWithoutErrand : refuseWithoutErrand)(errand);
+  const standing = await readStanding(input, errand, settings["branch.base"]);
   if (standing.outcome === "refused") return standing;
+  if (bringsNothing(input) && canResume(standing.read)) return { outcome: "resumable", errand, standing: standing.read };
   const live = await readLiveErrand({ ...input, owner: errand.owner });
   if (live.status === "refused") return refuseForStore(live.refusal, errand);
-  if (live.result === null) return refuse("no-errand", `Errand ${errand.record.slug} is not open.`, `${WHERE} ${IN_HAND["no-errand"]}`);
+  if (live.result === null) return refuse("no-errand", `Errand ${errand.record.slug} is not open.`, `${WHERE} Run this from the checkout of an open Errand, which arc errand open gives.`);
   const run = await readRun(input, { errand, live: live.result, settings, ceiling });
   if ("outcome" in run) return run;
-  const work = workOf(errand, live.result, input.plan, standing.read);
-  return { outcome: "question", errand, standing: standing.read, confirmation: composeConfirmation(work, run), preflight: await readPreflight(input.exec, run, settings) };
+  const { move } = standing, work = workOf(errand, live.result, input.plan, { standing: standing.read, move });
+  return { outcome: "question", errand, standing: standing.read, move, confirmation: composeConfirmation(work, run), preflight: await readPreflight(input.exec, run, settings) };
 }
 
-const IN_HAND = {
-  "design-unit": "A design unit keeps the stops it has.",
-  "no-errand": "Run this from the checkout of an open Errand, which arc errand open gives.",
-  "other-owner": "Only the Errand's owner can hand over its run.",
-  "other-branch": "Check out the Errand's branch, then retry.",
-} as const;
-
-function refuse(reason: string, condition: string, remedy: string, errand: HeldErrand | null = null): RaiseRefusal {
-  return { outcome: "refused", reason, condition, remedy: { text: remedy }, errand };
-}
-function refuseForStore({ code, condition, remedy }: StoreRefusal, errand: HeldErrand): RaiseRefusal { return { outcome: "refused", reason: code, condition, remedy, errand }; }
+/** whether a call asks only for the run that stands. an ID with it is an answer to some text, and no such request */
+function bringsNothing({ plan, reviewSource, move, confirm }: RaiseInput): boolean { return plan === null && reviewSource === null && !move && confirm === null; }
 
 /** read the grant and the log that a new grant would be written over, refusing where either can't be built on here */
-async function readStanding(input: RaiseInput, errand: HeldErrand): Promise<RaiseRefusal | { readonly outcome: "read"; readonly read: Question["standing"] }> {
+async function readStanding(input: RaiseInput, errand: HeldErrand, baseBranch: string): Promise<RunRefusal | { readonly outcome: "read"; readonly read: Question["standing"]; readonly move: Question["move"] }> {
   const read = await readAutonomyStanding({ ...input, owner: errand.owner });
   if (read.status === "refused") return refuseForStore(read.refusal, errand);
-  const standing = read.result, { owed, run } = standing;
-  if (standing.state === "unreadable") return { outcome: "refused", reason: "grant-unreadable", condition: standing.condition, remedy: standing.remedy, errand };
-  if (owed.status === "holds-unknown") return refuse("log-unreadable", `The autonomy log of Errand ${errand.record.slug} holds ${owed.unknown.length === 1 ? "an entry" : `${owed.unknown.length} entries`} `
-    + `that this version of ARC does not know: ${owed.unknown.map(({ id }) => id ?? "one with no ID").join(", ")}.`, unreadRecordRemedy("the autonomy log"), errand);
-  if (run !== null && !run.here) return refuse("other-clone", `A grant stands on Errand ${errand.record.slug}, and it runs in the clone ${run.clone} and not in this one.`,
-    "Go on with the run in that clone, or ask for a new one there.", errand);
-  return { outcome: "read", read: { ...standing, owed } };
+  const standing = read.result, { owed, run } = standing, unreadable = refuseUnreadable(standing, errand);
+  if (unreadable !== null) return unreadable;
+  if (owed.status !== "whole") throw new Error("A log that holds an unknown entry was taken for whole");
+  if (!input.move) return run === null || run.here ? { outcome: "read", read: { ...standing, owed }, move: null } : refuseElsewhere(errand, run.clone, { exec: input.exec, baseBranch });
+  const { slug } = errand.record;
+  if (run === null) return refuse("no-grant", `No grant stands on Errand ${slug}, so there is no run to move.`, "Ask for one here with arc autonomy set merge-ready.", errand);
+  if (run.here) return refuse("runs-here", `The run of Errand ${slug} is in this clone already.`, "Ask for a new one with arc autonomy set merge-ready, with no --move.", errand);
+  // the text names this clone, so it has to have an ID before anyone answers
+  return { outcome: "read", read: { ...standing, owed }, move: { from: run.clone, to: await ownCloneId(input.checkoutRoot, input.identity) } };
 }
 
 /** the Errand as the text shows it, with the grant that a yes would replace */
-function workOf({ uid, record }: HeldErrand, live: DescribedErrand, plan: string | null, { state, records: { grant } }: ReadAutonomyStanding): ErrandToConfirm {
+function workOf({ uid, record }: HeldErrand, live: DescribedErrand, plan: string | null, { standing, move }: Pick<Question, "standing" | "move">): ErrandToConfirm {
+  const { state, records: { grant } } = standing;
   return { kind: "errand", slug: record.slug, uid, claimId: live.claimId, intent: live.intent, description: live.description.map(showEntry), plan,
     changeRequestOpen: live.changeRequest !== null,
-    standing: state === "none" || grant.status !== "whole" ? null : { generation: grant.grant.generation, inConflict: state === "in-conflict" } };
+    standing: state === "none" || grant.status !== "whole" ? null : { generation: grant.grant.generation, inConflict: state === "in-conflict", given: grant.grant,
+      changed: state === "suspended" ? standing.changed : [], move } };
 }
 
 function showEntry({ entry, version, text }: DescribedErrand["description"][number]): ShownEntry {
@@ -160,8 +162,8 @@ function showEntry({ entry, version, text }: DescribedErrand["description"][numb
 type Ceiling = RunToConfirm["settings"]["ceiling"];
 /** read what the project and this machine say of a run. a term the settings give no value for can't be shown, and so can't be given */
 async function readRun({ exec, identity, reviewSource }: RaiseInput, { errand, live, settings, ceiling }:
-  { errand: HeldErrand; live: DescribedErrand; settings: ConfigSettings; ceiling: Ceiling }): Promise<RunToConfirm | RaiseRefusal> {
-  const { publication, reviewSources: sourcesSchema } = AutonomyGrantSchema.shape.coordinates.shape, cannot = (setting: keyof ConfigSettings, what: string): RaiseRefusal =>
+  { errand: HeldErrand; live: DescribedErrand; settings: ConfigSettings; ceiling: Ceiling }): Promise<RunToConfirm | RunRefusal> {
+  const { publication, reviewSources: sourcesSchema } = AutonomyGrantSchema.shape.coordinates.shape, cannot = (setting: keyof ConfigSettings, what: string): RunRefusal =>
     refuse("setting-unusable", `${describeUnusable(setting, settings[setting])}, so the text can't say ${what}.`, `Set ${setting} in arc-config.yml, then retry.`, errand);
   const baseBranch = live.settings?.baseBranch ?? "";
   if (baseBranch === "") return cannot("branch.base", "where the run publishes");
@@ -180,7 +182,7 @@ async function readRun({ exec, identity, reviewSource }: RaiseInput, { errand, l
 }
 
 /** refuse a chosen source that this build does not know, or that review would turn down since the project does not list it */
-function refuseSource(source: string, configured: readonly string[], errand: HeldErrand): RaiseRefusal | null {
+function refuseSource(source: string, configured: readonly string[], errand: HeldErrand): RunRefusal | null {
   const known = Object.keys(REVIEW_SOURCE_CAPABILITIES);
   if (!known.includes(source)) return refuse("unknown-review-source", `This version of ARC knows no review source called ${source}.`, `Choose one of ${known.join(", ")}.`, errand);
   if (configured.includes(source)) return null;
@@ -207,29 +209,30 @@ async function readPreflight(exec: GitExec, { reviewSources, settings: { commitI
 function chosenOr<Value extends string>(choice: GitConfigChoice<Value>, fallback: Value): Value { return choice.state === "chosen" ? choice.value : fallback; }
 function describeUnusable(setting: string, value: string): string { return value.trim() === "" ? `${setting} is set but empty` : `${setting}: '${value}' is not valid`; }
 
-/** write the grant with its entry, and with the end of the one it replaces */
-async function give({ errand, standing, confirmation: { id, text, terms } }: Question, input: RaiseInput): Promise<RaiseResult | "records-changed"> {
-  const { store, checkoutRoot, exec, identity, now, random } = input, at = now(), { grant: stored, log } = standing.records;
+/** write the grant with its entry, and with the end of each one it replaces */
+async function give({ errand, standing, move, confirmation: { id, text, terms } }: Question, input: RaiseInput): Promise<RaiseResult | "records-changed"> {
+  const { store, checkoutRoot, exec, identity, now, random } = input, at = now(), draw = { at, random }, { owed, records: { grant: stored, log } } = standing;
   const before = stored.status === "whole" ? stored.grant : null, replaced = standing.state === "none" ? null : before;
-  const fs = { lstat, realpath, readFile: (path: string) => readFile(path, "utf8") };
-  const [{ stdout: head }, { commonDir }] = await Promise.all([exec("git", ["rev-parse", "--verify", "HEAD^{commit}"]), readGitDirectories(checkoutRoot, fs)]);
-  const clone = await getOrCreateMachineId({ commonGitDir: commonDir, identity, fs });
-  const taken = new Set([...standing.owed.endedGrants, ...before === null ? [] : [before.id]]), grantId = drawEntryId(taken, random);
-  const draw = { at, random }, held = log?.content ?? null;
+  const [spanStart, clone, beside] = await Promise.all([findSpanStart(exec, before, errand), ownCloneId(checkoutRoot, identity),
+    replaced === null || stored.status !== "whole" ? [] : readGrantsBeside(store, stored, owed)]);
+  const grantId = drawEntryId(new Set([...owed.endedGrants, ...beside, ...before === null ? [] : [before.id]]), random);
   // a grant that a sync left in two versions can have its end in the log already
-  const ended = replaced === null || standing.owed.endedGrants.includes(replaced.id) ? held
-    : addChange(held, { type: "change", kind: "ended", grant: replaced.id, verb: VERB, reason: `A new grant replaces it: ${grantId}.` }, draw).log;
-  const given = addChange(ended, { type: "change", kind: "given", grant: grantId, verb: VERB, reason: `A person answered the text ${id}.` }, draw);
+  const ends = [...beside, ...replaced === null || owed.endedGrants.includes(replaced.id) ? [] : [replaced.id]];
+  const reason = move === null ? `A new grant replaces it: ${grantId}.` : `The run moved to the clone ${move.to}, under a new grant: ${grantId}.`;
+  const given = logEntry(logEnds(log?.content ?? null, ends, { verb: VERB, reason }, draw), { type: "change", kind: "given", grant: grantId, verb: VERB, reason: `A person answered the text ${id}.` }, draw);
   const grant = AutonomyGrantSchema.parse({ ...terms, formatVersion: 1, id: grantId, giver: { identity, at: at.toISOString(), relayed: true }, level: "merge-ready",
-    confirmation: { id, text }, spanStart: head.trim(), clone, generation: given.id } satisfies AutonomyGrant);
+    confirmation: { id, text }, spanStart, clone, generation: given.id } satisfies AutonomyGrant);
   const written = await replaceAutonomyGrant(store, errand.owner, { grant, log: given.log, standing: standing.records }, { verb: "autonomy-set", lifecycleAction: "raise" });
   if (written.status === "moved-on") return "records-changed";
   if (written.status === "refused") return refuseForStore(written.refusal, errand);
-  return { outcome: "applied", errand, grant, replaced: replaced?.id ?? null, owed: standing.owed };
+  return { outcome: "applied", errand, grant, replaced: replaced?.id ?? null, movedFrom: move?.from ?? null, owed };
 }
 
-function addChange(log: string | null, entry: AutonomyEntry, draw: { at: Date; random: () => number }): { id: string; log: string } {
-  const added = addAutonomyEntry(log, entry, draw);
-  if (added.status === "refused") throw new Error(added.condition);
-  return added;
+/**
+ * find where the next stop's report starts. a grant given before for the same claim keeps its own start, also once it has
+ * ended, so that what was committed since is shown whoever made it. an answered stop after that start still comes first
+ */
+async function findSpanStart(exec: GitExec, before: AutonomyGrant | null, { record: { claimId } }: HeldErrand): Promise<string | null> {
+  if (before?.subject.claimId === claimId) return before.spanStart;
+  return (await exec("git", ["rev-parse", "--verify", "HEAD^{commit}"])).stdout.trim();
 }
