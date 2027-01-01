@@ -6,7 +6,7 @@ import { createReviewDecisionPort } from "../../../lib/store/kinds/review/decisi
 import { reviewDecisionKey } from "../../../lib/store/kinds/review/decision/key.js";
 import { readHeldAdditionalPass } from "../../../lib/store/kinds/review/decision/held-additional-pass.js";
 import { projectAcceptedReviewRisk, readAcceptedStopPair } from "../../../lib/store/kinds/review/decision/accepted-stop.js";
-import { AcceptedStopDecisionSchema, type ReviewDecision } from "../../../lib/store/kinds/review/decision/schema.js";
+import { AcceptedStopDecisionSchema, stopNamesFixOnce, type ReviewDecision } from "../../../lib/store/kinds/review/decision/schema.js";
 import { acceptedStopDisclosure, AcceptedStopOfferSchema, type AcceptedStopOffer, type AcceptedStopTerms } from
   "../../../lib/store/kinds/review/decision/accepted-stop-schema.js";
 import { ReviewOwnerSelectionError } from "../../../lib/store/kinds/review/errors.js";
@@ -125,6 +125,13 @@ async function requireUnaskedAnswers(input: StopCheckout, offer: AcceptedStopOff
     + "answers in judgment.postPublicationFixes, as { fixId, shippedOutcomeChanged, addsDeferral }.");
 }
 
+function requireNamedAnswers(offer: AcceptedStopOffer, given: readonly { fixId: string }[] = []): void {
+  const unnamed = given.filter(({ fixId }) => !stopNamesFixOnce(offer, fixId)).map(({ fixId }) => fixId);
+  if (unnamed.length > 0) throw stopRefusal(`The judgment answers for ${unnamed.join(", ")}, and the stop does not name exactly one such fix.`,
+    "Accept the same offer again without those answers in judgment.postPublicationFixes. To record them too, make a new offer that names "
+    + "each fix once.");
+}
+
 async function requireOfferedHeldPass(input: StopCheckout, terms: AcceptedStopTerms): Promise<void> {
   const decisions = createReviewDecisionPort(input.store, input.owner);
   const { heldPass, ...rest } = terms;
@@ -230,9 +237,10 @@ function unaskedFixTerms({ fixes, unaskedFixes = [] }: AcceptedStopOffer): strin
   // a stop that names a finding's fix leaves the earlier marks standing, for every fix it names
   const marks = fixes.length === 0 ? "The author's marks are still owed at the head that lands."
     : "It names a finding's fix too, so the author's earlier marks stand unconfirmed for all of them.";
-  return `The stop also ends the criteria read of ${unaskedFixes.join(", ")}, so no reader confirms the criteria after that. ${marks} A read `
-    + "that a changed design or criterion owes as well stays owed. If the read has already returned, record its result before "
-    + "accepting, since ARC cannot tell it from one that never ran.";
+  return `The stop also ends a criteria read asked for only because of ${unaskedFixes.join(", ")}, so no reader confirms the criteria after `
+    + `that. ${marks} A criteria read owed for another reason stays owed: the unit's first, one for a changed design or criterion, or one `
+    + "for a fix this stop doesn't name. If the read has already returned, record its result before accepting, since ARC cannot tell it "
+    + "from one that never ran.";
 }
 
 /** bind the observed stop coordinates and exact fix terms for acceptance */
@@ -254,6 +262,7 @@ async function acceptStop(input: StopCheckout, request: Extract<ReviewStopReques
   if (!ownOffer) {
     throw changedOffer(`The offer names ${offer.owner.name} in repository ${offer.repositoryId}, not this checkout's owner.`, offer);
   }
+  requireNamedAnswers(offer, postPublicationFixes);
   const { headSha } = offer.pair;
   const choice = { kind: "accepted-stop" as const, offer, pair: offer.pair, ...answer };
   const decision: ReviewDecision = { schemaVersion: 1, lane: "standard",

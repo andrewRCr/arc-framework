@@ -78,7 +78,7 @@ it.each(["before", "after"] as const)("ends the criteria read of a fix the stop 
 
   const offered = await offer(d, { unaskedFixes: [fixId] });
   const { fixTerms } = offered.disclosure as { fixTerms: string };
-  expect(offered).toMatchObject({ state: "offered", disclosure: { fixTerms: expect.stringContaining(`criteria read of ${fixId}`) } });
+  expect(offered).toMatchObject({ state: "offered", disclosure: { fixTerms: expect.stringContaining(`only because of ${fixId}`) } });
   if (order === "before") {
     const reading = await d.cli(["review", "stop", "-"], { schemaVersion: 1, action: "offer", terms: { fixes: [], withdrawals: [], unaskedFixes: [fixId] } });
     expect(reading.stdout).toContain(fixTerms);
@@ -107,6 +107,9 @@ it.each(["before", "after"] as const)("ends the criteria read of a fix the stop 
 it("records the two answers of a fix that no launch follows, and still owes the author's marks", async () => {
   const { f, d } = await publishedUnit();
   await commitFix(f);
+  const misnamed = await d.next(await offer(d, { unaskedFixes: [fixId] }),
+    { ...words, "judgment.postPublicationFixes": [answerTo(fixId), answerTo("other-fix")] }, 1);
+  expect(misnamed).toMatchObject({ error: { code: "invalid-input", message: expect.stringContaining("answers for other-fix") } });
   await accept(d, [fixId]);
   expect(await d.enter(f.prePublication)).toMatchObject({ state: "act-ready", nextAction: "push" });
   await f.git("push", "origin", "HEAD");
@@ -140,6 +143,33 @@ it.each(["before", "after"] as const)("leaves the read a changed design owes, ac
   const blockers = blockersOf(await d.enter(f.prePublication, undefined, 1));
   expect(blockers).toEqual([unfinished(launch.id)]);
   expect(blockers[0]?.remedy).not.toContain("unaskedFixes");
+}, testTimeout);
+
+it.each(["before", "after"] as const)("leaves the read a changed criterion owes once the author alone marked it again, accepted %s the launch", async (order) => {
+  const { f, d } = await publishedUnit();
+  const identity = SlugSchema.parse("test-user"), reference = recordReferences["work-item/task-list"](f.owner);
+  const list = await readStoreRecord(f.cwd, identity, reference);
+  await seedStore(f.cwd, identity, [{ reference, expected: list.version,
+    content: list.content.replace("Land the content.", "Land the content twice.") }]);
+  const { sizedAt: previousSizing } = await d.launch(marks);
+  await commitFix(f);
+  await d.enter(["review", "launch", "-"], { ...await d.launch(marks, { purpose: "marks-only" }), previousSizing });
+  if (order === "before") await accept(d, [fixId]);
+  const launch = await launchFor(d, [fixId]);
+  expect(launch).toHaveProperty("criteriaRead");
+  if (order === "after") await accept(d, [fixId]);
+  expect(blockersOf(await d.enter(f.prePublication, undefined, 1))).toContainEqual(unfinished(launch.id));
+}, testTimeout);
+
+it("keeps the read of a criteria fix the stop doesn't name, where its launch also holds one the stop ends", async () => {
+  const { f, d } = await publishedUnit();
+  const { pass, findingIds } = await approvedCriteriaFix(d, "empty-case");
+  await commitFix(f);
+  await accept(d, [fixId]);
+  const launched = await d.enter(["review", "launch", "-"], { ...await d.launch(marks, { purpose: "follow-up" }),
+    criteriaFixWitness: { pass, findingIds }, postPublicationFixes: [answerTo(fixId)] });
+  expect(launched).toMatchObject({ payload: { launch: { skippedReads: [{ read: "criteria", reason: "owner-accepted" }] } } });
+  expect(blockersOf(await d.enter(f.prePublication, undefined, 1))).toEqual([expect.objectContaining({ kind: "criteria-fix-read-owed", findingIds })]);
 }, testTimeout);
 
 it("keeps a finding's fix and a fix no finding asked for to their own terms", async () => {

@@ -32,11 +32,14 @@ function amendmentRead(launch: SingletonLaunch): boolean {
   return launch.codeRead === undefined && launch.criteriaFixWitness === undefined && launch.criteriaRead?.fixesOf === undefined;
 }
 
+function asksOrSkipsCriteriaRead(launch: ReviewLaunch): boolean {
+  return "artifacts" in launch && ((launch.criteriaRead !== undefined && launch.criteriaRead.fixesOf === undefined)
+    || launch.skippedReads?.some(skip => skip.read === "criteria") === true);
+}
+
 /** find the first full read or skip in order, since a bounded amendment read requires one before it */
 export function firstCriteriaReadOrSkip(launches: readonly ReviewLaunch[]): number {
-  return launches.findIndex(launch => "artifacts" in launch && (
-    (launch.criteriaRead !== undefined && launch.criteriaRead.fixesOf === undefined)
-    || launch.skippedReads?.some(skip => skip.read === "criteria")));
+  return launches.findIndex(asksOrSkipsCriteriaRead);
 }
 
 function criterionIdentity({ locus, headingPath, ordinal, digest }: ReviewLaunchCriterion): ReviewLaunchCriterionIdentity {
@@ -158,11 +161,11 @@ export async function isCriteriaReadStopped(input: Omit<LaunchOwner, "headSha">,
   return (await readStoppedCriteriaReads(input, fixOnly)).has(launchId);
 }
 
-/** whether an independent read or its skip came before, and the latest of these walks covered the same design and criteria */
+/** whether the latest independent read or skip among these walks covered the same design and criteria */
 export async function walkedUnchanged(store: Store, owner: OwnerIdentity, artifacts: ReviewLaunchArtifacts,
   earlier: readonly SingletonLaunch[]): Promise<boolean> {
-  const previous = earlier.at(-1);
-  return previous !== undefined && firstCriteriaReadOrSkip(earlier) !== -1 && criteriaStandSince(store, owner, artifacts)(previous);
+  const previous = earlier.filter(asksOrSkipsCriteriaRead).at(-1);
+  return previous !== undefined && criteriaStandSince(store, owner, artifacts)(previous);
 }
 
 function marksMatchCriteria(launch: SingletonLaunch, content: string): boolean {

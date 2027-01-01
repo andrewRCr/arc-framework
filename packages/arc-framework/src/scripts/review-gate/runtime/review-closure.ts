@@ -128,7 +128,9 @@ async function criteriaFixBlockers(input: ClosureInput, launches: readonly Revie
       const witness = launch.criteriaFixWitness;
       if (witness?.pass !== key.number || witness.readHeadSha !== pass.codeHead) continue;
       for (const id of witness.findingIds) performed.add(id);
-      if (launch.skippedReads?.some(skip => skip.read === "criteria")
+      // a stop that ended this launch's read over another fix leaves this one's read owed
+      if (launch.skippedReads?.some(skip => skip.read === "criteria" && (skip.reason !== "owner-accepted"
+        || launch.criteriaMarking === "accepted-unconfirmed"))
         || await fixedHeadWasRead(input, launch.binding.singleton.headSha, boundedHeads)) {
         for (const id of witness.findingIds) read.add(id);
       }
