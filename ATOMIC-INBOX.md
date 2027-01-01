@@ -5239,3 +5239,24 @@ their fresh approval, although ARC's instructions say that it can.
 - _Approach:_ first reproduce it with a test. Then let the fresh approval replace the held pass whose launch was
   cancelled, or have the refusal name the stop-and-new-pass route and correct the method's sentence.
 - _Captured during:_ `saved-state-archive-reads`.
+
+### `[ ]` **Let a wrongly recorded local review result be corrected**
+
+- _Kind:_ `Fix`
+- _Area:_ `Review`
+- _Created:_ `2026-12-31`
+- _Captured by:_ `andrew`
+- _Id:_ `d3518e72`
+
+A session that records the wrong result for a local review can't correct it, so the store keeps a false result that later
+steps trust.
+
+- _Observation:_ a caller's script misread a fix read's report and sent `arc review local attest` a result of `clean`,
+  though the report named one major and one minor finding. ARC recorded it. `attest` replays the same result and refuses a
+  different one ("already has a terminal receipt"), and no other command replaces or voids it. From then on
+  `arc review resolve` treated that head as read and clean, and the two findings could have no recorded dispositions. The
+  session noticed before the push, and had the findings approved outside the record.
+- _Approach:_ let a recorded result be replaced on the Owner's word, keeping the first one and the reason, and let the next
+  step rest on the replacement. Cheaper, and worth weighing beside it: have `attest` take the report itself and refuse a
+  result whose finding count disagrees with the report's.
+- _Captured during:_ `worktree-failure-reason`'s review (pull request #1695)
