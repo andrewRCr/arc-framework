@@ -1074,89 +1074,89 @@ behavior under test and their Git process starts counted, and each fix found is 
 
 ## Success Criteria
 
-- `[ ]` The landing dispatch, a `full-portability.yml` dispatch at the verified head at attempt 1, is green under the
+- `[x]` The landing dispatch, a `full-portability.yml` dispatch at the verified head at attempt 1, is green under the
   known-failures check; the Windows and macOS timing jobs pass; the Linux leg's reports are present without setting the
   conclusion; and no Windows or macOS case ends at a time limit unless the list at that head holds a valid entry whose
   `text` its error's message, or one along its cause chain, contains.
 
-- `[ ]` Every declared limit under `__tests__/` and in `vitest.config.ts` names a class, apart from a limit a test
+- `[x]` Every declared limit under `__tests__/` and in `vitest.config.ts` names a class, apart from a limit a test
   checks, which carries the lint rule's disable comment and its reason; the rule's tests pass and the lint run is clean;
   `typecheck:test` holds every helper's limit parameter to `TimeLimit`; the project-defaults unit test and the metadata
   test pass.
 
-- `[ ]` The table holds the derived classes, factors, hook class, named settings, wrapper list, floors, reviewed inputs
+- `[x]` The table holds the derived classes, factors, hook class, named settings, wrapper list, floors, reviewed inputs
   with their revisions and the derivation record, and no interim class or `nestedRunLimit` remains.
 
-- `[ ]` Given the prior table and the reviewed inputs, source revision and runs the table records, the derivation script
+- `[x]` Given the prior table and the reviewed inputs, source revision and runs the table records, the derivation script
   reproduces the checked-in table and the class named at each declaration, apart from session edits that their
   reviewed diffs name.
 
-- `[ ]` The landing dispatch lists its near-limit cases as a file and in its summary.
+- `[x]` The landing dispatch lists its near-limit cases as a file and in its summary.
 
-- `[ ]` The workflow contract tests pin the Linux leg, its `continue-on-error`, `--includeTaskLocation` and the
+- `[x]` The workflow contract tests pin the Linux leg, its `continue-on-error`, `--includeTaskLocation` and the
   near-limit step.
 
-- `[ ]` The lifted run's plan, run IDs and each case's outcome are recorded in
+- `[x]` The lifted run's plan, run IDs and each case's outcome are recorded in
   `notes-test-suite-contention-hardening.md`, and every unresolved case and suite hook is routed as a suspected hang.
 
-- `[ ]` The top store-suite families are profiled, and each fix found is captured as an Errand.
+- `[x]` The top store-suite families are profiled, and each fix found is captured as an Errand.
 
-- `[ ]` The technical overview's Runners line, the project's test rules, the ESLint rules README and the limit-model ADR
+- `[x]` The technical overview's Runners line, the project's test rules, the ESLint rules README and the limit-model ADR
   state the change.
 
-- `[ ]` The files § 15 names follow its three mechanisms at every place 5.R.a lists, each mechanism's
+- `[x]` The files § 15 names follow its three mechanisms at every place 5.R.a lists, each mechanism's
   controlled-overlap test passes, and the count on 5.5.a's and the derived limits' first dispatch is recorded for
   Windows and macOS in `notes-test-suite-contention-hardening.md`, each failure it traces to a cut case fixed at its
   mechanism or brought to the amendment gate, each unresolved one recorded as unresolved, and a platform whose records
   do not show its cases ran recorded as not counted (A3).
 
-- `[ ]` Each case a selected suite hook hid in both lifted runs, that hook ending at its capped lifted limit each time,
+- `[x]` Each case a selected suite hook hid in both lifted runs, that hook ending at its capped lifted limit each time,
   is recorded by name as hidden behind it, and the hook is routed as a suspected hang (A4).
 
-- `[ ]` The derivation script's tests hold each factor to the nearest-rank percentile of its platform's per-case ratios,
+- `[x]` The derivation script's tests hold each factor to the nearest-rank percentile of its platform's per-case ratios,
   stored rounded up to two decimal places; each class's value to a whole millisecond; each class, apart from a
   declaration too slow for the ceiling, to an effective limit at least its slowest sample times the margin; and each
   case stop to the limit its message names (A5).
 
-- `[ ]` The derived table writes a declaration too slow for the ceiling at the highest class it allows on every platform
+- `[x]` The derived table writes a declaration too slow for the ceiling at the highest class it allows on every platform
   and lists it as too slow to fit, and no effective limit exceeds the ceiling (A6).
 
-- `[ ]` The table records every ordered pair, and in the derived table each pair's effective values keep their order on
+- `[x]` The table records every ordered pair, and in the derived table each pair's effective values keep their order on
   every platform its test runs (A7).
 
-- `[ ]` A row maps through its locating run's row of the same file and full name, a row that run lacks or cannot place
+- `[x]` A row maps through its locating run's row of the same file and full name, a row that run lacks or cannot place
   is listed, a one-limit wrapper maps its unlocated rows, and a table reference that resolves to no declaration or to
   more than one stops the change it guards (A8).
 
-- `[ ]` From a clean checkout of the recorded source revision, the derivation script given the record's reports, each
+- `[x]` From a clean checkout of the recorded source revision, the derivation script given the record's reports, each
   matched to its digest, and its settings and reviewed inputs produces output, the table, each class it writes and its
   lists, that matches the output digest the record holds, and a missing, expired or changed report stops it before it
   writes (A9).
 
-- `[ ]` Each reference the table records resolves to exactly one declaration at the source revision it records; no
+- `[x]` Each reference the table records resolves to exactly one declaration at the source revision it records; no
   `vi.waitFor`, `vi.waitUntil` or `expect.poll` call under `__tests__/` waits on a deadline no class sets, and the lint
   rule rejects one given no timeout; and no watchdog timer uses a bare value (A10).
 
-- `[ ]` In the first derivation's diff no effective limit on any platform is below the one it replaces, and no factor is
+- `[x]` In the first derivation's diff no effective limit on any platform is below the one it replaces, and no factor is
   below 1 (A11).
 
-- `[ ]` The script's tests cover each condition of § 8.4's first item for a declaration, a default and a factor, among
+- `[x]` The script's tests cover each condition of § 8.4's first item for a declaration, a default and a factor, among
   them a case the known-failures list hides, each lowering tested alone from the value the run leaves, and the floors
   and ordered pairs (A13).
 
-- `[ ]` Until the known-failures check counts time limits, the list holds an entry for each suspected hang with no pass
+- `[x]` Until the known-failures check counts time limits, the list holds an entry for each suspected hang with no pass
   on its platform among the runs read, and none for one that passed there, which its capture alone holds (A14).
 
-- `[ ]` `local-vitest-related.test.ts`, `local-vitest-entry.test.ts` and `markdown-file-lint.test.ts` write
+- `[x]` `local-vitest-related.test.ts`, `local-vitest-entry.test.ts` and `markdown-file-lint.test.ts` write
   `node_modules` to the temporary repository's `.git/info/exclude` before they stage, and their cases pass on hosted
   Windows with no known-failures entry for what the staging caused (A15).
 
-- `[ ]` `time-limits:derive` has a run that prints every list § 8.4 names and writes no file, and § 10's drain reads its
+- `[x]` `time-limits:derive` has a run that prints every list § 8.4 names and writes no file, and § 10's drain reads its
   suspects from it (A18).
 
-- `[ ]` The known-failures list holds no entry for a Windows or macOS case that passed in each of 5.6's three dispatches
+- `[x]` The known-failures list holds no entry for a Windows or macOS case that passed in each of 5.6's three dispatches
   (A19).
 
-- `[ ]` All quality gates pass (tests, linting, type checking)
+- `[x]` All quality gates pass (tests, linting, type checking)
 
-- `[ ]` Ready for integration
+- `[x]` Ready for integration
