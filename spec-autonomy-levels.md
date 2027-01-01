@@ -813,15 +813,28 @@ A finished Errand's grant and log archive with it, and no command's own work rea
 The archive reads that would still meet them are the prerequisites' to narrow.
 
 **It is measured before anything is archived.** The build's first task seeds finished Errands that each carry a grant
-and a log, and measures every command the rule names with those records and without them, for one set of Errands and for
-twice as many, a refresh after one more close and a full rebuild included. It counts the processes started and the
+and a log, and measures every command the rule names with those records and without them, for one set of Errands and
+for twice as many, a refresh after one more close and a full rebuild included. It counts the processes started and the
 objects and bytes read, since a fixed number of processes can hide a growing read. Whatever grows with the number of
-finished Errands is removed in that task, except the two saved-state reads the prerequisites name, which the measurement
-lists as its only known growth. Both are gone, and the measurement passes with no exception, before a grant is written
-outside a test store. No approval takes the place of that. What remains is two file names and two format entries for
-each one, in the listings and folder metadata those commands already read: about 250 bytes, or 45 KB for the 184 Errands
-of the quarter to 2026-12-23. That is an accepted exception to the rule, and the only one. A fixed rise in an exact row
-of `storeLatencyBounds` takes the person's approval, with both counts and the reason.
+finished Errands is removed in that task, except the two saved-state reads the prerequisites name, which the
+measurement lists as its only known growth. Both are gone, and the measurement passes with no exception, before a grant
+is written outside a test store. No approval takes the place of that. A fixed rise in an exact row of
+`storeLatencyBounds` takes the person's approval, with both counts and the reason.
+
+**What remains is one accepted exception to the rule, and the only one:** two file names and two format entries for
+each finished Errand, in the listings and folder metadata those commands already read. That is about 250 bytes each, or
+45 KB for the 184 Errands of the quarter to 2026-12-23. An Errand that never had a grant, and whose log holds a merge
+word or an ending, archives its log alone, at about half of that (A24). The exception covers no third name and no read
+of a grant or a log.
+
+**A sync lists those names more than once, as it does today, and the exception covers that as well (A24):**
+
+- once for each of the two copies it compares (`readPendingArchiveHistories`), which grows with the finished work;
+- again for each item closed elsewhere since the last sync, in every archive quarter the clone holds
+  (`readSyncHistoryQuarters`), which grows with the finished work times those closes.
+
+The measurement runs that sync with one such close and with ten. Where the names add more than about 50 ms to it with
+ten, the person decides before it is accepted.
 
 #### D2.11 — Four stated limits
 
@@ -1700,5 +1713,7 @@ None blocks the build. Each is implementation detail this design leaves open.
 - **A23** — 2026-12-31 — design: a merge given ahead follows its first step's settled spec. _Supersedes:_ §
   Prerequisites; D2.4; D2.5; D3.11; D3.12; D4.5. _Trigger:_ door. _Work:_ generate-tasks. _Revalidated:_ pending →
   verify-design-unit.
+- **A24** — 2026-12-31 — design: a sync may list a finished Errand's file names more than once. _Supersedes:_ D2.10.
+  _Trigger:_ door. _Work:_ generate-tasks. _Revalidated:_ pending → verify-design-unit.
 
 ---
