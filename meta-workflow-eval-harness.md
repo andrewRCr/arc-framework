@@ -1,8 +1,8 @@
 # Metadata: workflow-eval-harness
 
-| **State** | **Owner** | **Branch**                   | **Class** | **Priority** |
-| --------- | --------- | ---------------------------- | --------- | ------------ |
-| `Active`  | `andrew`  | `feat/workflow-eval-harness` | `Heavy`   | `P2`         |
+| **State**     | **Owner** | **Branch**                   | **Class** | **Priority** |
+| ------------- | --------- | ---------------------------- | --------- | ------------ |
+| `Integrating` | `andrew`  | `feat/workflow-eval-harness` | `Heavy`   | `P2`         |
 
 - **Cohort:** [none]
 - **Depends On:** [none]
@@ -11,12 +11,12 @@
 - **Design:** `spec-workflow-eval-harness.md`
 - **Task List:** `tasks-workflow-eval-harness.md`
 
-- **Current Workflow:** `process-task-loop`
+- **Current Workflow:** `integrate-work-unit`
 - **Last Completed:** Planned stub created from the release-gates behavioral-evaluation capture.
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** process-task-loop — Task 1.1, lay out `evals/` and lock the runner's whole tool set
+- **Next Action:** Check the reviews against the base again, then push the published head and open or resume its change request.
 
 - **State at Handoff:** `4fe4c5ce63120b4b73b1f633f4eba58cd78fd433`
 - **Commit at Handoff:** `74a6dc28ca56d37767edc65d5f633bb6552bbf4e`
