@@ -36,6 +36,8 @@ const DORMANT_EMITTED_COMMANDS = [
   "lib/user-surface-migration.ts:111: arc user status",
   "lib/work-unit/lifecycle-executor.ts:778: arc user close",
   "lib/work-unit/verbs/archive.ts:255: arc user close",
+  // no command makes this check yet, so nobody is sent to the boundary before it is there
+  "lib/autonomy/act-decision.ts:68: arc autonomy boundary",
 ];
 
 const BOUNDARY_ACTION_SOURCE = "scripts/review-gate/policy/integration-boundary-locus-shared.ts";
