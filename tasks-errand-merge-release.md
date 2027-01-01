@@ -50,7 +50,7 @@ cost test names every read that grows with finished logs.
         - a log with an unknown entry, a malformed one or a listed ending that is missing gives no verdict, and says
           whether a word for this head is still possible
 
-### `[ ]` **1.3 Read the three settings from the base branch's copy — D2**
+### `[x]` **1.3 Read the three settings from the base branch's copy — D2**
 
 - _Goal:_ Whoever may merge to the base branch decides whether a merge can be given ahead, what it never takes and how
   large it may be, and every clone reads the same answer.
@@ -61,7 +61,7 @@ cost test names every read that grows with finished logs.
           It also refuses two bracketed forms that would turn the step on with a pattern that names no path: quotes or
           backticks around one pattern, and a note after the list that ends in a bracket.
 
-    - `[ ]` **1.3.b Read them at a commit, with a digest of what was shown**
+    - `[x]` **1.3.b Read them at a commit, with a digest of what was shown**
         - `readGivenAheadSettings` in `src/lib/merge-given-ahead/settings.ts` takes a commit and gives on, off or unread. It
           fetches nothing, and a file that is not UTF-8 is unread. The folder knows nothing of a stored word, since both
           ways to give a merge ahead use it. `matchesGlob` is exported and escapes `?`.
