@@ -1,5 +1,5 @@
 /** Bind a classified adoption target to the exact work item held by its checkout. */
-import { ArcLayoutAddressSchema, identifyArcFileAddress } from "../../layout/index.js";
+import { ArcLayoutAddressSchema, identifyArcFileAddress, type ArcLayoutAddress } from "../../layout/index.js";
 import { OwnerIdentitySchema, RecordReferenceSchema, type OwnerIdentity, type RecordReference } from "../identity.js";
 import { classifyStoreAddress } from "../target-classification.js";
 import type { ClassifiedStoreTarget } from "../target-classification.js";
@@ -31,10 +31,10 @@ export async function resolveLocatedAdoption(root: ProjectionSelectionContext, i
   if (target?.identity !== undefined) return bindReference(target, OwnerIdentitySchema.parse({ type: "person", name: target.identity }));
   if (target?.workItem === undefined) return misplaced(path);
   if (address === null || !("placement" in address)) return misplaced(path);
-  const own = address.placement.kind === "active" && address.placement.scope.kind === "project"
-    && address.placement.scope.location?.kind === "own";
-  if (own) return resolveCurrentReference(root, target);
+  const location = activeLocation(address.placement);
+  if (location?.kind === "own") return resolveCurrentReference(root, target);
   if (address.kind === "errand-description") return resolveErrandAdoption(root, path, address);
+  if (address.kind === "work-unit-inbound" && location?.item === "errand") return errandTakesNoList(path, address.slug);
   const container = ArcLayoutAddressSchema.parse({ kind: "work-unit-container", slug: target.workItem, placement: address.placement });
   if (container.kind !== "work-unit-container") return misplaced(path);
   const established = await resolveEstablishedContainer({ checkout: root.checkout, store: root.store,
@@ -51,6 +51,16 @@ async function resolveCurrentReference(root: ProjectionSelectionContext, target:
 function bindReference(target: Pick<ClassifiedStoreTarget, "kind" | "key">, owner: OwnerIdentity): AdoptionReference {
   return { kind: "reference", reference: RecordReferenceSchema.parse({ kind: target.kind, owner,
     ...(target.key === undefined ? {} : { key: target.key }) }) };
+}
+
+function activeLocation(placement: Extract<ArcLayoutAddress, { placement: unknown }>["placement"]) {
+  return placement.kind === "active" && placement.scope.kind === "project" ? placement.scope.location : undefined;
+}
+
+// an Errand's entries belong in its description, which is the list the inbox commands read
+function errandTakesNoList(path: string, slug: string): Extract<AdoptionReference, { kind: "refused" }> {
+  return { kind: "refused", mark: { reason: `${path} was not saved: an Errand keeps its entries in its description.`,
+    remedy: { text: `Add each entry with arc route --to ${slug}, giving the entry on standard input, then delete the file.` } } };
 }
 
 function misplaced(path: string): Extract<AdoptionReference, { kind: "refused" }> {
