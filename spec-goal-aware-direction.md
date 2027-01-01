@@ -198,7 +198,7 @@ this, anyone who can read the place it publishes to can read it, earlier version
 | `Order confirmed` | The top    | A date, or `unconfirmed`, in backticks                    | § D1.5           |
 
 - **Only a title is required.** An item without `Why here` is shown with no reason.
-- **A field's line starts with any bullet,** `-`, `*` or `+`, with any space after it. A line in another form is other
+- **A field's line starts with any bullet,** `-`, `*` or `+`, and then a space or more. A line in another form is other
   text, which § D6.2 looks at before ARC removes the entry.
 - **A value that does not fit its field** is refused at the write, as in the other entry lists (`parseEntry`). The
   refusal names the item, the field and the value.
@@ -728,8 +728,11 @@ A person writes these documents. ARC changes one by itself in three cases and no
 - **It lands only while the records it was decided from still stand** (A6). ARC reads the document as it stands then,
   and what the change rests on beside it: which units are open, and what a name means. The write names the state of the
   store at that moment. The store compares it under its own lock and refuses the write when the document or any other
-  record has changed since. ARC then looks and decides again, three times in all (`runDecision`). Looking again reads
-  open units only (`openWork`), and by its UID a unit that was open before, so it never grows with finished work.
+  record has changed since. ARC then looks and decides again, three times in all (`runDecision`). A landing and
+  `arc direction tidy` then list every unit again, shipped ones included. A rename and a split read the open units
+  (`openWork`), and by its UID one that is open no more. Each costs more the more work is finished (A8, § Cost).
+- **It puts no name on an entry that would mean two units** (A8). When another open unit has the name that a rename or a
+  split would put in, the entry stays as it is, and the result says why.
 - **When it cannot make the change, the act's result says so** in one line: which document, why, and the command that
   repairs it. That line goes in the archive's `warnings`, the rename's `advisories` and the split's `notices`. The act
   still succeeds, and nothing tries again by itself.
@@ -765,6 +768,8 @@ Whichever is stored second finds both shipped and removes the entry.
   that an open unit has or had, or that cannot be settled, holds the entry back, and the result quotes the name and says
   what to do. A person can write a second `Work` line in more ways than any list of spellings holds, and each one that
   ARC does not read is such text. Titles and reasons name other units as a matter of course, so they do not count.
+- **A limit** (A9). ARC finds a name there as units are named. One with a Markdown escape in it, such as `open\-unit`,
+  passes for other text, and the entry leaves.
 - An outcome is never removed this way.
 - Repeating the archive of a unit that has already landed reads a new listing and runs this again. It finds nothing to
   do, or finishes what an interrupted run missed.
@@ -850,6 +855,8 @@ what changed: added, removed, moved, its text or a field, with the text before a
   a person moved.
 - **A removal** made with a kind and a reason shows both.
 - It reports what the store recorded and guesses at nobody's intent.
+- **A limit** (A9). Several blank lines count as one, also in a code block, so a change that only adds or removes more of
+  them is not reported.
 
 A read of the store's history can ask for more about each version. It can ask who recorded it and when, which ARC reads
 for a single commit today (`readStoredMergeLabel`). It can also ask for the version's own commit and those it was made
@@ -1008,7 +1015,7 @@ By the project's rule, a change must not add work that grows with a project's hi
 - **The count test.** `store-cli-counts.e2e.test.ts` holds these commands to exact numbers of reads. If a row must move,
   the build brings both counts and the reason to the maintainer first.
 
-**One exception to that rule is accepted.** Each document is one more stored record. Whatever the store does for every
+**Two exceptions to that rule are accepted.** The first: each document is one more stored record. Whatever the store does for every
 record, refresh, write, sync or publish it does for these two as well, and some of that grows with a project's history,
 as it does for the project inbox. That sentence decides what counts, and this design adds no such reading of its own.
 Three cases are worth naming, and they are not a full list:
@@ -1021,6 +1028,12 @@ Three cases are worth naming, and they are not a full list:
 - **The short list at session start** looks through the full listing in memory, finished units included, for the units
   the entries name. It reads nothing more. Such a scan took about 0.1 ms for 1,000 units. `arc status --project` already
   makes one.
+
+**The second is the repeated look of a change that ARC makes by itself** (A8). When another save lands while ARC follows
+up a landing, a rename or a split, it looks again, and that look reads shipped units too: all of them after a landing,
+and one that is open no more after a rename or a split, which the store finds among all the others. Listing all 346
+units of this repository again took 0.3 seconds. Without such a save there is no second look. What ARC decided from the
+older listing would rest on a shipped unit that can have another name by then.
 
 The project inbox shows what a record's own history costs: it gathered 318 versions in four weeks, and reading every one
 took 0.07 seconds.
@@ -1156,5 +1169,9 @@ brings that to the maintainer if it does.
   _Supersedes:_ § D6.1 ¶2. _Trigger:_ pass-3-F3 review. _Work:_ review-fix. _Revalidated:_ review-fix.
 - **A7** — 2027-01-01 — spec-depth: ARC never removes an entry itself while its other text names an open unit.
   _Supersedes:_ none. _Trigger:_ pass-3-F1 review. _Work:_ review-fix. _Revalidated:_ review-fix.
+- **A8** — 2027-01-01 — design: a second look at the units reads shipped ones too, a named exception to criterion 17.
+  _Supersedes:_ § D6.1 ¶2. _Trigger:_ fix check. _Work:_ review-fix. _Revalidated:_ review-fix.
+- **A9** — 2027-01-01 — spec-depth: two limits are named, of a unit's name in an entry's text and of blank lines.
+  _Supersedes:_ none. _Trigger:_ fix check. _Work:_ review-fix. _Revalidated:_ review-fix.
 
 ---
