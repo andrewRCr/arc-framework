@@ -11,7 +11,7 @@ import { expandStoredPath, type StoredRecordHome } from "../stored-path.js";
 import { matchesFamilyRef } from "./codec.js";
 import { refPrototype } from "./read.js";
 import { RecordReferenceSchema, type RecordReference } from "../identity.js";
-import { archiveOwnerTrees, isArchiveRef } from "./archive-read.js";
+import { archiveMetadataObjects, archiveOwnerTrees, isArchiveRef } from "./archive-read.js";
 import { rootFamily } from "./path-decode.js";
 
 /** A ref's immutable entries, optionally overlaid with prepared metadata. */
@@ -22,16 +22,18 @@ export interface RefViewState { refs: ReadonlyMap<string, RefViewGroup>; objects
 const REGISTRY_REF = "refs/arc/project/registry";
 
 /**
- * Read only the caller's captured tips, retaining unavailable refs for diagnostics.
- * @param options - `identityOnly` takes from the registry only the project's identity, for a reader of records kept elsewhere
+ * read only the caller's captured tips, retaining unavailable refs for diagnostics. a finished item's folder metadata is
+ * loaded and its records are not, since they grow with every item that ends; a listing loads the ones it takes.
+ * @param options - `identityOnly` takes from the registry only the project's identity, for a reader of records kept elsewhere.
+ *   `archivedRecords` loads every finished item's records too, for a reader that takes them from the state itself
  */
 export async function captureRefViewState(context: RefBackendContext, tips: ReadonlyMap<string, string>,
-  options: { identityOnly?: boolean } = {}): Promise<RefViewState> {
+  options: { identityOnly?: boolean; archivedRecords?: boolean } = {}): Promise<RefViewState> {
   const selected = new Map([...tips].filter(([ref]) => isManifestRef(ref)));
   const whole = options.identityOnly ? withoutRegistry(selected) : selected;
   const trees = whole.size ? await readRefTrees(context, whole) : new Map<string, RefTreeEntry[]>();
   if (options.identityOnly) await addProjectIdentity(context, selected, trees);
-  return stateFromTrees(context, selected, trees);
+  return stateFromTrees(context, selected, trees, options.archivedRecords !== true);
 }
 
 function withoutRegistry(tips: ReadonlyMap<string, string>): Map<string, string> {
@@ -94,8 +96,10 @@ async function readScopedPointTree(context: RefBackendContext, reference: Record
 }
 
 async function stateFromTrees(context: RefBackendContext, selected: ReadonlyMap<string, string>,
-  trees: ReadonlyMap<string, RefTreeEntry[]>): Promise<RefViewState> {
-  const objects = await readBatchObjects(context, [...new Set([...trees.values()].flatMap((entries) => entries.map(({ oid }) => oid)))]);
+  trees: ReadonlyMap<string, RefTreeEntry[]>, archiveMetadataOnly = false): Promise<RefViewState> {
+  const wanted = [...trees].flatMap(([ref, entries]) => archiveMetadataOnly && isArchiveRef(ref)
+    ? archiveMetadataObjects([entries]) : entries.map(({ oid }) => oid));
+  const objects = await readBatchObjects(context, [...new Set(wanted)]);
   return { refs: new Map([...selected.keys()].map((ref) => [ref, { entries: trees.get(ref) }])), objects };
 }
 
