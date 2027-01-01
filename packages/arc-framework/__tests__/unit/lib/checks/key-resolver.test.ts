@@ -20,7 +20,7 @@ function boundary(fault?: string): CheckKeyIO {
   return {
     gitInput: scriptGitExecInput([{ match: ["mktree"], responses: [empty] }]).exec,
     git: scriptGitExec([{ match: { prefix: ["diff"] }, responses: [({ args }) => {
-      const coordinate = args[6];
+      const coordinate = args[7];
       const global = args.includes(":(glob)docs/b.md");
       const locus = coordinate === checked ? global ? "global" : "own" : coordinate === base ? "base" : "parent";
       if (locus === fault) return { failure: { exitCode: 128, stderr: "object unavailable" } };
@@ -80,7 +80,7 @@ it("keeps native probes before historical reads that those probes make available
     available = true;
     return { exitCode: 0, stdout: "history is available\n" };
   }, git: async (command, args, options) => {
-    if (args[6] === base && !available) throw new Error("Historical objects are unavailable before native preparation");
+    if (args[7] === base && !available) throw new Error("Historical objects are unavailable before native preparation");
     return original.git(command, args, options);
   } };
   expect(await resolveCheckKey(io, { ...context, definition: declared, check: declared.checks.files! })).toMatch(/^[0-9a-f]{64}$/u);
@@ -121,7 +121,7 @@ it.each([base, parent])("hashes unreceived own and global input content at %s", 
     const original = io.git;
     io.git = async (command, args, options) => {
       const result = await original(command, args, options);
-      if (args[6] !== coordinate) return result;
+      if (args[7] !== coordinate) return result;
       const path = args.includes(":(glob)docs/b.md") ? "docs/b.md" : "src/counterpart.ts";
       const blob = path === "docs/b.md" ? global : counterpart;
       return { stdout: result.stdout.replaceAll("e".repeat(40), path === "docs/b.md" ? blob.repeat(40) : "e".repeat(40))

@@ -159,6 +159,7 @@ export async function resolveChangeStats(
       "diff",
       "--numstat",
       "-z",
+      "--ignore-submodules=none",
       "-M",
       "-C",
       "--find-copies-harder",

@@ -374,7 +374,7 @@ async function readDiffPaths(
   throughRevision: string,
 ): Promise<string[]> {
   const result = await rawExec([
-    "diff", "--name-only", "-z", "--no-renames", fromRevision, throughRevision, "--",
+    "diff", "--name-only", "-z", "--no-renames", "--ignore-submodules=none", fromRevision, throughRevision, "--",
   ], { objectAccess: "local-only" });
   const output = new TextDecoder("utf-8", { fatal: true }).decode(result.stdout);
   if (output === "") return [];
@@ -1288,7 +1288,8 @@ export function createIntegrationCheckpointDependencies(options: ReviewInvocatio
       if (reviewRecordStore.capabilities.stateOffBranch) return { status: "none" };
       const boundaryPath = resolveSubmissionBoundaryPath(workUnit);
       const [stagedPaths, unstagedPaths, untrackedPaths] = await Promise.all([
-        readGitPaths(input.exec, input.cwd, ["diff", "--cached", "--name-only", "-z", "--"]),
+        readGitPaths(input.exec, input.cwd,
+          ["diff", "--cached", "--name-only", "--ignore-submodules=none", "-z", "--"]),
         readGitPaths(input.exec, input.cwd, ["diff", "--name-only", "-z", "--"]),
         readGitPaths(input.exec, input.cwd, ["ls-files", "--others", "--exclude-standard", "-z"]),
       ]);

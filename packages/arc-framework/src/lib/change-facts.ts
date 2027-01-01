@@ -210,6 +210,7 @@ export async function resolveChangeSet(
       "--raw",
       "-z",
       "--no-abbrev",
+      "--ignore-submodules=none",
       "-M",
       "-C",
       "--find-copies-harder",

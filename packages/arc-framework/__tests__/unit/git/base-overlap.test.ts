@@ -46,7 +46,7 @@ describe("base overlap evidence", () => {
     });
     expect(calls.map(({ args }) => args)).toContainEqual(["merge-base", "--all", HEAD, BASE]);
     expect(calls.map(({ args }) => args)).toContainEqual([
-      "diff", "--name-only", "-z", "--no-renames", `${MERGE_BASE}..${HEAD}`,
+      "diff", "--name-only", "-z", "--no-renames", "--ignore-submodules=none", `${MERGE_BASE}..${HEAD}`,
     ]);
   });
 

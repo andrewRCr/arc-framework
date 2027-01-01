@@ -328,6 +328,7 @@ async function committedMatches(
       "--name-only",
       "-z",
       "--no-renames",
+      "--ignore-submodules=none",
       "--",
       ...targetPaths,
     ], { preserveOutput: true });

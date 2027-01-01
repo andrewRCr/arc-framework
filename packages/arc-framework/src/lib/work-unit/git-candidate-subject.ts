@@ -229,8 +229,8 @@ export async function collectGitCandidateSubject(
   const changed = (await input.exec(
     "git",
     input.revision === undefined
-      ? ["diff", "--cached", "--name-only", "--no-renames", "-z", base, "--"]
-      : ["diff", "--name-only", "--no-renames", "-z", base, head, "--"],
+      ? ["diff", "--cached", "--name-only", "--no-renames", "--ignore-submodules=none", "-z", base, "--"]
+      : ["diff", "--name-only", "--no-renames", "--ignore-submodules=none", "-z", base, head, "--"],
     options,
   )).stdout.split("\0").filter((path) => path !== "");
   const paths = [...new Set(changed)].sort(compareUtf8);
