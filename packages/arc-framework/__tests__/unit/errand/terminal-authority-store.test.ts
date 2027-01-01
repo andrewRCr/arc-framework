@@ -2,9 +2,9 @@
 import type { WorktreeMarker } from "../../../src/lib/git/worktree-marker.js";
 import { ArchiveQuarterSchema } from "../../../src/lib/kernel/index.js";
 import { recordReferences, OwnerIdentitySchema } from "../../../src/lib/store/identity.js";
-import { currentStateVersion, recordKey } from "../../helpers/store/model.js";
+import { recordKey } from "../../helpers/store/model.js";
 import { expect, it, vi } from "vitest";
-import { terminalStoreFixture } from "../../helpers/store-terminal-authority.js";
+import { corruptStoredBytes, terminalStoreFixture } from "../../helpers/store-terminal-authority.js";
 import { authorizeErrandTerminal } from "../../../src/lib/errand/terminal-authority.js";
 import { selectCurrentErrandMergeIdentity } from "../../../src/scripts/integration/errand-merge-composition.js";
 it("admits a current ordinary Errand with authoritatively absent claims at terminal and merge gates", async () => {
@@ -69,15 +69,6 @@ it("refuses the subject's own missing owner while preserving the named record re
   expect(await authorizeErrandTerminal({ frame, store: h.store, operation: "close", subject: h.subject })).toMatchObject({ kind: "refused", message: expect.stringContaining("owner") });
   await expect(selectCurrentErrandMergeIdentity(frame, "repair", h.store)).rejects.toThrow("owner");
 });
-
-// Physical corruption is injected below write validation, in both current storage and its saved-state copy.
-function corruptStoredBytes(h: Awaited<ReturnType<typeof terminalStoreFixture>>, reference: typeof h.saved.reference, content: string) {
-  const key = recordKey(reference), current = h.store.state.records.get(key);
-  const snapshot = h.store.state.snapshots.get(currentStateVersion(h.store.state))?.get(key);
-  if (current === undefined || snapshot === undefined) throw new Error("Expected persisted record and snapshot");
-  const previous = current.content; current.content = content; snapshot.content = content;
-  return () => { current.content = previous; snapshot.content = previous; };
-}
 
 it("names diagnostic and repair when the exact subject lookup cannot resolve malformed stored bytes", async () => {
   const h = await terminalStoreFixture(); corruptStoredBytes(h, h.saved.reference, "not JSON");

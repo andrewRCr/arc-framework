@@ -2,7 +2,7 @@
 
 import { pullRequestRun } from "../helpers/github-published-checks.js";
 import { evaluatorDisclosure } from "../fixtures/evaluator-disclosure.js";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { writeFakeProgram } from "../helpers/fake-program.js";
 import { afterEach, describe, expect, it } from "vitest";
@@ -96,8 +96,12 @@ async function withHost<T>(hostPath: string, run: () => Promise<T>): Promise<T> 
   }
 }
 
+type CheckReport = "green" | "pending" | "failed" | "unavailable";
+const branchRulesRead = ".arc-fixture/branch-rules-read";
+
 async function installHost(root: string, headSha: string, remote: string, branch: string,
-  event: "pull_request" | "workflow_dispatch" | null = "pull_request", contexts: string[] = []): Promise<string> {
+  event: "pull_request" | "workflow_dispatch" | null = "pull_request", contexts: string[] = [],
+  report: CheckReport = "green", rulesUnavailable = false): Promise<string> {
   const bin = join(root, ".arc-fixture", "bin");
   await mkdir(bin, { recursive: true });
   const candidate = {
@@ -113,15 +117,30 @@ async function installHost(root: string, headSha: string, remote: string, branch
   } } } };
   const runs = event === null ? [] : [pullRequestRun({
     event, head_sha: headSha, pull_requests: [{ number: pullRequest, head: { sha: headSha }, base: { repo: { id: 49 } } }],
+    ...(report === "pending" ? { status: "in_progress", conclusion: null } : {}),
+    ...(report === "failed" ? { conclusion: "failure" } : {}),
   })];
+  const checkRows = event === null ? [] : contexts.map(name => ({
+    name, link: `https://github.com/${repository}/actions/runs/151/job/123`,
+    state: { green: "SUCCESS", pending: "IN_PROGRESS", failed: "FAILURE", unavailable: "SUCCESS" }[report],
+    bucket: { green: "pass", pending: "pending", failed: "fail", unavailable: "pass" }[report],
+  }));
+  const classicRules = { data: { repository: { mergeQueue: null, ref: {
+    branchProtectionRule: contexts.length === 0 ? null : {
+      requiresLinearHistory: false, requiresConversationResolution: false, requiresCommitSignatures: false, requiresDeployments: false,
+      lockBranch: false,
+    }, refUpdateRule: null,
+  } } } };
   const body = `const args = process.argv.slice(2);
 const command = args.slice(0, 2).join(" ");
 const print = value => console.log(JSON.stringify(value));
 if (command === "repo view") print({ nameWithOwner: ${JSON.stringify(repository)} });
 else if (command === "pr list") print(${JSON.stringify([candidate])});
 else if (command === "pr checks") {
-  console.error("no required checks reported");
-  process.exitCode = 1;
+  const rows = ${JSON.stringify(checkRows)};
+  if (${report === "unavailable"}) { console.error("HTTP 403"); process.exitCode = 1; }
+  else if (rows.length > 0) print(rows);
+  else { console.error("no required checks reported"); process.exitCode = 1; }
 }
 else if (command === "api repos/${repository}/pulls/${pullRequest}") {
   const pull = ${JSON.stringify(pull)};
@@ -129,9 +148,16 @@ else if (command === "api repos/${repository}/pulls/${pullRequest}") {
     ["--git-dir", ${JSON.stringify(remote)}, "rev-parse", "refs/heads/main"], { encoding: "utf8" }).trim();
   print({ ...pull, base: { ...pull.base, sha } });
 }
-else if (command === "api repos/${repository}/branches/main")
-  print(${JSON.stringify(contexts.length === 0 ? {} : { protection: { required_status_checks: { contexts } } })});
+else if (command === "api repos/${repository}/branches/main") {
+  if (${rulesUnavailable}) { console.error("HTTP 403"); process.exitCode = 1; }
+  else print(${JSON.stringify(contexts.length === 0 ? { name: "main", protected: false }
+    : { name: "main", protected: true, protection: { required_status_checks: { contexts, enforcement_level: "everyone" } } })});
+}
 else if (command === "api repos/${repository}") print({ allow_merge_commit: true, allow_squash_merge: false, allow_rebase_merge: false });
+else if (command === "api graphql" && args.some(arg => arg.startsWith("query=") && arg.includes("mergeQueue"))) {
+  require("node:fs").appendFileSync(${JSON.stringify(join(root, branchRulesRead))}, "read\\n");
+  print(${JSON.stringify(classicRules)});
+}
 else if (command === "api graphql") print(${JSON.stringify(hostReview)});
 else if (command === "api --paginate")
   print(args.some(arg => arg.includes("/actions/runs?")) ? ${JSON.stringify([{ workflow_runs: runs }])} : [[]]);
@@ -373,8 +399,9 @@ async function reviewedErrand(
       expect(result.exitCode, result.stdout + result.stderr).toBe(expectedExitCode);
       return JSON.parse(result.stdout) as unknown;
     }),
-    setHostRun: (event: "pull_request" | "workflow_dispatch" | null, contexts: string[] = []) =>
-      installHost(root, headSha, remote, branch, event, contexts) };
+    setHostRun: (event: "pull_request" | "workflow_dispatch" | null, contexts: string[] = [],
+      report: CheckReport = "green", rulesUnavailable = false) =>
+      installHost(root, headSha, remote, branch, event, contexts, report, rulesUnavailable) };
 }
 
 /** Publish one base-side edit to an existing file, leaving the checkout untouched. */
@@ -775,9 +802,8 @@ describe("Errand review carry across an approved base merge", () => {
 it.each([
   [null, [], "settled", "unreported"],
   ["workflow_dispatch", [], "settled", "unreported"],
-  [null, ["ci-ok"], "checks-pending", "pending"],
-  ["pull_request", [], "settled", "green"],
-] as const)("projects an Errand's merge ask from %s checks with %j configured", async (event, contexts, state, requiredChecks) => {
+  [null, ["ci-ok"], "settled", "pending"],
+] as const)("projects an Errand's review status from %s checks with %j configured", async (event, contexts, state, requiredChecks) => {
   const fixture = await reviewedErrand("hosted", "disjoint", { config: "review.checks_await_initial_poll_interval_seconds: 1\n" });
   await fixture.setHostRun(event, [...contexts]);
   await advanceBase({ cwd: fixture.root, paths: fixture.paths.base });
@@ -787,6 +813,42 @@ it.each([
     .toBe(requiredChecks === "unreported" ? unreported : undefined);
 });
 
+it.each([
+  ["pending", { state: "checks-pending", nextAction: "rerun-checkpoint" }],
+  ["failed", { state: "blocked", nextAction: "stop", reason: "checks-failed", detail: "One or more required checks failed." }],
+  ["unavailable", { state: "blocked", nextAction: "stop", reason: "status-unavailable", detail: "Required-check status is unavailable." }],
+] as const)("reports %s checks on settled review and only waits or stops when the branch names none", async (report, whenNone) => {
+  const fixture = await reviewedErrand("hosted", "disjoint");
+  const checksDetail = report === "unavailable" ? expect.stringContaining("Required-check evidence was unavailable") : undefined;
+
+  await fixture.setHostRun("pull_request", [], report);
+  const none = await fixture.status();
+  expect(none).toMatchObject({ ...whenNone, requiredChecks: report, routedObligation: { state: "settled" } });
+  expect("requiredChecksDetail" in none ? none.requiredChecksDetail : undefined).toEqual(checksDetail);
+
+  await fixture.setHostRun("pull_request", ["ci-ok"], report);
+  const named = await fixture.status();
+  expect(named).toMatchObject({ state: "settled", nextAction: "continue-reconcile", requiredChecks: report,
+    routedObligation: { state: "settled" } });
+  expect("requiredChecksDetail" in named ? named.requiredChecksDetail : undefined).toEqual(checksDetail);
+});
+
+it("reports unreadable branch rules while keeping the review and check evidence", async () => {
+  const fixture = await reviewedErrand("hosted", "disjoint");
+  await fixture.setHostRun("pull_request", [], "unavailable", true);
+  expect(await fixture.status()).toMatchObject({
+    state: "blocked", nextAction: "stop", reason: "status-unavailable",
+    detail: "The target branch's rules could not be read.",
+    requiredChecks: "unavailable", requiredChecksDetail: expect.stringContaining("Required-check evidence was unavailable"),
+    routedObligation: { state: "settled" }, currentBaseOid: fixture.base,
+  });
+});
+
+it("reports green checks without making a branch-rules read", async () => {
+  const fixture = await reviewedErrand("hosted", "disjoint");
+  expect(await fixture.status()).toMatchObject({ state: "settled", requiredChecks: "green" });
+  await expect(readFile(join(fixture.root, branchRulesRead), "utf8")).rejects.toMatchObject({ code: "ENOENT" });
+});
 
 it.each([
   [null, [], "unreported"], ["workflow_dispatch", [], "unreported"], [null, ["ci-ok"], "pending"], ["pull_request", [], "green"],

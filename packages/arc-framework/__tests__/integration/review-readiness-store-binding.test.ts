@@ -5,6 +5,7 @@ import { expect, it, onTestFinished, vi } from "vitest";
 import { createReviewRepositoryHarness } from "../helpers/store/review-differential.js";
 import { seedLocalReviewLaunch } from "../helpers/store/review-launch.js";
 import { localOutcome } from "../fixtures/review-outcome.js";
+import { allowingHost } from "../helpers/integration-checkpoint.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { lifecycleSuccess } from "../helpers/store/lifecycle-harness.js";
 import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/identity.js";
@@ -246,7 +247,7 @@ async function errandMergeAttempt({ cwd, exec, record, primary, store, target, d
   await seedLocalReviewLaunch(store, owner, outcome);
   const base = reviewed.diffBaseSha;
   const merge = (releaseLock = dependencies.releaseLock) => mergeErrand(request, {
-    ...dependencies, holdLock, mergePinned,
+    ...dependencies, holdLock, mergePinned, hostMerge: allowingHost,
     releaseLock,
     readMerged: async () => ({ merged: false, providerMergeId: null }),
     refreshTarget: async () => target,
@@ -328,7 +329,7 @@ it("re-holds the approved target and retries the same Errand merge after a late 
   expect(formatErrandMergeResult(refused, false).text).toContain("Resolve the named conflict records");
 }, 30_000);
 
-it("re-holds an Errand merge for a late ownerless conflict and requires fresh approval", async () => {
+it("re-holds an Errand merge for a late ownerless conflict and keeps its approval", async () => {
   const fixture = await errandLockFixture("integration", "chore/fix-thing-0a1b2c3d", false);
   const { primary, record, store, target, dependencies } = fixture;
   const { request, merge, holdLock, mergePinned } = await errandMergeAttempt(fixture);
@@ -348,6 +349,6 @@ it("re-holds an Errand merge for a late ownerless conflict and requires fresh ap
   const formatted = formatErrandMergeResult(refused, false);
   expect(formatted.text).toContain(JSON.stringify(conflict));
   expect(formatted.text).toMatch(/no owner.*restore.*owner/iu);
-  expect(refused).toMatchObject({ state: "operation-failed", reason: "lock-operation-failed", nextAction: "stop",
-    continuation: { kind: "terminal-explanation", terminalExplanation: expect.stringMatching(/fresh approval/iu) } });
+  expect(refused).toMatchObject({ state: "operation-failed", reason: "lock-operation-failed", nextAction: "retry",
+    continuation: { kind: "remedy", remedy: { argv: ["arc", "errand", "merge", record.slug, "-", "--json"], stdin: request } } });
 }, 30_000);

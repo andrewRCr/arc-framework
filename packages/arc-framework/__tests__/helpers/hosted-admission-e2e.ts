@@ -18,6 +18,7 @@ import { createRepositoryReviewResultReader } from "../../src/scripts/review-gat
 import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
 import { ReviewOutcomeSchema } from "../../src/lib/store/kinds/review/outcome/schema.js";
 import { localOutcome } from "../fixtures/review-outcome.js";
+import { githubBranchWithoutClassicRules } from "./github-branch-rules.js";
 import { createReviewLaunch, listReviewLaunches } from "../../src/lib/store/kinds/review/launch/access.js";
 import { recordLocalResultConfirmation } from "../../src/lib/store/kinds/review/launch/local-confirmation.js";
 import { reviewOutcomeLaunchRequestId } from "../../src/lib/store/kinds/review/launch/request-id.js";
@@ -357,7 +358,8 @@ export async function writeHostedBoundary(bin: string, headSha: string, baseSha:
     baseRefName: baseRef, headRefName: headRef, headRefOid: headSha };
   const pull = { number: pullRequest, state: "open", merged: false, draft: false,
     head: { ref: headRef, sha: headSha, repo: { full_name: repository } },
-    base: { ref: baseRef, sha: baseSha, repo: { full_name: repository } } };
+    base: { ref: baseRef, sha: baseSha, repo: { full_name: repository } },
+    merge_commit_sha: "a".repeat(40), mergeable: true, mergeable_state: "clean", rebaseable: true };
   const requestTime = completion?.requestTime ?? timestamp;
   const receiptTime = completion?.receiptTime ?? requestTime;
   const comment = { node_id: "request-comment", html_url: `${candidate.url}#issuecomment-123`, body: "@codex review",
@@ -392,7 +394,19 @@ else if (args[0] === "repo" && args[1] === "view") console.log(${JSON.stringify(
 else if (args[0] === "pr" && args[1] === "view" && args[2] === ${JSON.stringify(candidate.url)}) {
   console.log(${JSON.stringify(JSON.stringify({ ...candidate, isCrossRepository: false }))});
 }
+else if (args[0] === "pr" && args[1] === "checks") console.log('[{"name":"CI","state":"SUCCESS","bucket":"pass","link":""}]');
 else if (args[0] === "api" && args[1] === "user") console.log('{"id":123}');
+else if (args[0] === "api" && args[1] === ${JSON.stringify(`repos/${repository}/commits/${pull.merge_commit_sha}`)}) {
+  const { base, head } = require("node:fs").existsSync(${JSON.stringify(receiptSeen)})
+    ? ${JSON.stringify(completedPull)} : ${JSON.stringify(pull)};
+  console.log(JSON.stringify({ parents: [{ sha: base.sha }, { sha: head.sha }] }));
+}
+else if (args[0] === "api" && args[1] === ${JSON.stringify(`repos/${repository}/branches/${baseRef}`)}) console.log('{"protected":false}');
+else if (args[1] === "graphql" && args.includes(${JSON.stringify(`branch=${baseRef}`)})) {
+  console.log(${JSON.stringify(JSON.stringify(githubBranchWithoutClassicRules))});
+}
+else if (args[1] === "--paginate" && (args.includes(${JSON.stringify(`repos/${repository}/rules/branches/${baseRef}?per_page=100`)})
+  || args.some(arg => arg.includes("/actions/runs?")))) console.log("[[]]");
 else if (args[0] === "api" && args[1] === ${JSON.stringify(endpoint)}) {
   console.log(require("node:fs").existsSync(${JSON.stringify(receiptSeen)})
     ? ${JSON.stringify(JSON.stringify(completedPull))} : ${JSON.stringify(JSON.stringify(pull))});

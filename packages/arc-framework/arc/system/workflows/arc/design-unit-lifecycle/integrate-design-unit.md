@@ -169,8 +169,13 @@ approval's ask puts the same two questions for it. After the commit, request
 `arc check new-head --from <previous head> --json` and give the answers to the fix's follow-up launch as
 `postPublicationFixes: [{ fixId, shippedOutcomeChanged, addsDeferral }]`. Then continue as for an approved fix.
 
-**Checks** run on the published head, and Step 10 reads them. To wait for them here, run
-`arc review checks await --repository <owner/repo> --pull-request <number> --head-sha {head-sha} --json`. `green`,
+**Checks** run on the published head. To wait here on a singleton, run:
+
+```bash
+arc review checks await --repository <owner/repo> --pull-request <number> --head-sha {head-sha} --for-merge --json
+```
+
+On `settled / complete`, continue at Step 10 for the checkpoint. With a Delivery Plan, omit `--for-merge`. `green`,
 `not-required`, and `unreported` with its note are finished.
 
 ---
@@ -320,6 +325,14 @@ missing. Finish an open review, from Step 2's status where the text only names a
 1's push. Compose missing notes by Steps 4–6, which never archives. Do that also where `reviewFacts.landingFixes` lists
 a fix the notes do not cover yet. Then restart this step.
 
+On a singleton, clear the printed `host-rules-unmet` findings and run the checkpoint again. If unfinished checks are the
+only findings, use Step 2's `arc review checks await --for-merge` wait first, as where they are all that a
+`composition-unavailable` stop names. Obtain Owner direction before you dismiss a review that requested changes, request
+another review from its author, or settle a thread that is not ARC's own. The finding's `blockingReviews` holds each
+review for the dismissal request under `ready / request-approval` below. On `host-pending`, run the checkpoint again.
+For `host-state-unrecognized` or `rebase-unavailable`, follow the printed remedy. Only a person marks a pull request
+ready on GitHub: for `pull-request-draft`, or a check that waits for it, show the Owner the remedy and stop.
+
 `recompose-required / rerun-checkpoint` and `replan-required / rerun-checkpoint` invoke the supplied remedy and restart
 this step. Any other `blocked / stop` renders its supplied reason, detail, structured remedy, and any `reviewFacts`, then
 stops, except a base conflict, resolved by hand below. The delivery-native `queue-not-atomic` refusal remains a stop and
@@ -372,31 +385,29 @@ Advisory receipts are not merge authority.
 On `ready / request-approval`, render `payload.interlockSurface.machineEvidence.text` verbatim. No commit or push may
 occur after `ready`.
 
-Surface the host's own review verdict, `hostReview`, which the ready evidence does not clear. A singleton's checkpoint
-carries it in `payload.statusSummary`. With a Delivery Plan, re-enter status once over the checkpointed head, in Step
-2's status scope, to read it. `changes-requested` names each blocking review's author, ID, and reviewed commit; the host
-refuses the merge while one stands, so obtain Owner direction to dismiss it or request re-review before merge. To
-dismiss a review service's review on that direction, pass
-`{ "schemaVersion": 1, "target": <target>, "review": <blocking review> }` to `arc review hosted dismiss - --json`, with
-the exact `{ repository, pullRequest, headSha }` target and the blocking review unchanged. It refuses a person's review
-or one whose service still has an unresolved thread, and writes its own dismissal message. `approval-required` names a
-host approval still missing. On `unavailable` or a status refusal, surface the detail and inspect the PR's native review
-on the host.
+With a Delivery Plan, re-enter status once over the checkpointed head, in Step 2's status scope, to read `hostReview`.
+`changes-requested` names each blocking review's author, ID, and reviewed commit; the host refuses the merge while one
+stands, so obtain Owner direction to dismiss it or request re-review before merge. To dismiss a review service's review
+on that direction, pass `{ "schemaVersion": 1, "target": <target>, "review": <blocking review> }` to
+`arc review hosted dismiss - --json`, with the exact `{ repository, pullRequest, headSha }` target and the blocking
+review unchanged. It refuses a person's review or one whose service still has an unresolved thread, and writes its own
+dismissal message. `approval-required` names a host approval still missing. On `unavailable` or a status refusal,
+surface the detail and inspect the PR's native review on the host.
 
 > [!IMPORTANT]
-> `integration-interlock`: Stop after the ready evidence and `hostReview` read. Surface each, the candidate-tail diff
-> with the removed review copy named rather than diffed, the composed Release Notes entry and any Completion Notes, a
-> base merge or accepted stop not yet disclosed, and the Owner direction obtained for any `hostReview` blocker. On a
-> singleton, add `payload.landingReads`: each criterion's mark, whether every criterion is owed a new one, each read's
+> `integration-interlock`: Stop after the ready evidence and, with a Delivery Plan, the `hostReview` read. Surface the
+> ready evidence, the candidate-tail diff with the removed review copy named rather than diffed, the composed Release
+> Notes entry and any Completion Notes, and any base merge or accepted stop not yet disclosed. On a singleton, add
+> `payload.landingReads`: each criterion's mark, whether every criterion is owed a new one, each read's
 > result, state or reason for being skipped, and from `code.earlierDesign` any earlier design the standing code review
 > was given. Name each review `payload.closure` lists in `retired`, and each approved set of fixes in
-> `skippedCodeFixReads`, whose own read was skipped, with its reason. With a Delivery Plan, add Step 2's review
+> `skippedCodeFixReads`, whose own read was skipped, with its reason. With a Delivery Plan, surface `hostReview` and the
+> Owner direction obtained for any `hostReview` blocker. Add Step 2's review
 > applicability calls and targeted verification, the approved responses already performed there and the final
 > dispositions carried by the checkpointed settlement plan. State that completed responses are not re-approved at this
 > gate; approval executes the exact remaining plan, settles the review-response channel — hosted settlement already ran
 > at Step 2 — ends review, and authorizes merge of the checkpointed head and, under `with-integration`, the archive that
-> follows the confirmed merge. Approval authorizes that exact request; it does not satisfy required checks and is not an
-> instruction to invoke merge this turn while those checks are pending. Close with `Approve (or redirect)?`.
+> follows the confirmed merge. Close with `Approve (or redirect)?`.
 
 The Owner may take another complete pass here instead. On a singleton, record that choice as [verification's publication
 ask][verify-publish] does, then settle the pass by Step 2.
@@ -407,9 +418,9 @@ the requested correction into the meta, in place once it is archived, and save i
 never amend or rewrite the pushed head — then reruns affected gates and routing and pushes through the configured
 release route. Rebuild the checkpoint over the resulting head.
 
-Retain the authorized checkpoint until closeout and cleanup succeed. After approval, if the interlock surfaced required
-checks as not green, do not invoke merge this turn. Re-enter once they are green. `unreported` with its note counts as
-green. If required checks were green at the interlock, invoke:
+Retain the authorized checkpoint until closeout and cleanup succeed. On a singleton, invoke the merge after approval.
+With a Delivery Plan, if required checks at the interlock are still short of green, end the turn and re-enter once
+they are green. `unreported` with its note counts as green. Use:
 
 ```bash
 arc integrate merge {name} --checkpoint {payload.checkpointHandle} --json
@@ -433,20 +444,27 @@ withdrawn from there.
 reported condition, run its `continuation` unchanged, which finishes the effect without merging again. Continue at
 `merged / archive` or `merged / complete`.
 
-`awaiting-checks / retry` keeps the checkpoint and draft lock; surface `payload.observationKind`, `payload.checks`, any
-`payload.diagnosticFailures`, and `payload.detail` when present, then end the foreground attempt. Do not re-invoke
-recursively. A later retry invokes `payload.retry.argv` unchanged; the prior approval carries only while the approved
-target and lifecycle remain unchanged. `invalidated / checkpoint` returns to the checkpoint.
+With a Delivery Plan, `awaiting-checks / retry` keeps the checkpoint and draft lock. Surface `payload.observationKind`,
+`payload.checks`, any `payload.diagnosticFailures`, and `payload.detail` when present, then end the foreground attempt.
+A later retry invokes `payload.retry.argv` unchanged while the approved target and lifecycle hold.
+
+On a singleton, a merge `retry` keeps the approval and checkpoint handle. Clear the reported condition, then run the
+printed command. For `review-closure-open`, finish the review by Step 2 first. If the command is for the draft lock, run
+the merge again with the same handle after it, even if the lock command refuses. The exception is
+`base-reconcile-required`: its base merge, by the steps below, makes a new head that is asked for again.
+
+`invalidated / checkpoint` ends the approval. Follow the remedy back to the checkpoint and ask again. On a singleton, if
+the change it names is undone, such as a meta edit or a new target branch, run the merge again with the same handle
+instead.
+
 `invalidated / reconcile-base` and a `base-reconcile-required` retry invoke the supplied `remedy.argv` unchanged; it
 carries the planner-observed `--expected-base` and approved `--expected-head`, or returns a conflict in regenerable
 files to the checkpoint. When settlement reports `fix-not-performed`, complete the approved fix
 and submit its exact `verifiedFix` response at the approved verification scope before re-checkpointing the resulting
 head; the prior merge approval does not carry to a changed head. Dispatch the typed base-merge result through the result
 arms above, including the new-head check, push, checkpoint, and approval after `merged / run-quality-gates`.
-`blocked / retry` with reason `review-closure-open` waits for a review: finish it by Step 2, then run the `remedy`,
-which retries the merge under the same approval while the head holds. `blocked / stop` stops. Render the merge result's
-supplied `nextAction` and remedy or terminal explanation on every non-success arm rather than deriving a
-continuation from its evidence fields. The integration interlock is the sole merge authority.
+`blocked / stop` ends the attempt. For every non-success result, render its supplied `nextAction` and remedy or terminal
+explanation. The integration interlock is the sole merge authority.
 
 On a `merged-at-head` resume, confirm the landing-link result for the exact request and landed head before closeout. Use
 the retained `written` or `not-applicable` merge result for that target or replay the retained approved checkpoint with

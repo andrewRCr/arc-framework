@@ -130,7 +130,7 @@ const OWNER_PAUSES: Record<string, () => ReviewContinuation> = {
  * closure's read, launch, request or stop, and a recorded fix whose next look stands beside the stop offered for it
  */
 const KEEPS_RETURN = [
-  "review-resolve-envelope closure-open / finish-review",
+  "review-resolve-envelope closure-open / finish-review", "review-resolve-envelope merge-not-ready / await",
   "review-respond-envelope singleton-advanced / continue-review", "review-respond-envelope singleton-current / continue-review",
   "review-respond-envelope errand-advanced / continue-review", "review-respond-envelope errand-current / continue-review",
   "arc review pre-publication closure-open / finish-review",

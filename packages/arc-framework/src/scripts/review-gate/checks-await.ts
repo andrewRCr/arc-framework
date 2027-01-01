@@ -10,37 +10,24 @@ import {
 import { SpineRemedySchema } from "../integration/spine-refusal.js";
 import { AWAIT_POLL_INTERVAL_LIMIT_MS, AWAIT_TIMEOUT_LIMIT_MS } from "./await-timing.js";
 import { ReviewCommandDiagnosticSchema } from "./core/review-command-diagnostic.js";
+import { ReviewContinuationSchema } from "./core/review-continuation.js";
+import { HostHoldFindingSchema } from "./host-hold-finding.js";
+import { HostMergeVerdictSchema } from "./host-merge-verdict.js";
+import { RequiredCheckSchema, RequiredChecksObservationInputSchema, type RequiredCheck, type RequiredChecksObservationInput }
+  from "./required-check.js";
 
-export const RequiredChecksObservationInputSchema = z.strictObject({
-  repository: z.string().regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/u),
-  pullRequest: z.number().int().positive(),
-  headSha: GitObjectIdSchema,
-});
-export type RequiredChecksObservationInput = z.infer<typeof RequiredChecksObservationInputSchema>;
+export { RequiredCheckSchema, RequiredChecksObservationInputSchema };
+export type { RequiredCheck, RequiredChecksObservationInput };
 
 export const ChecksAwaitInputSchema = RequiredChecksObservationInputSchema.extend({
   timeoutMs: z.number().int().positive().max(AWAIT_TIMEOUT_LIMIT_MS),
   pollIntervalMs: z.number().int().positive().max(AWAIT_POLL_INTERVAL_LIMIT_MS),
+  /** wait for the merge the host would accept, rather than for the checks alone */
+  forMerge: z.literal(true).optional(),
 }).refine((value) => value.pollIntervalMs <= value.timeoutMs, {
   message: "pollIntervalMs must not exceed timeoutMs",
 });
 export type ChecksAwaitInput = z.infer<typeof ChecksAwaitInputSchema>;
-
-const PullRequestRunWitnessSchema = RequiredChecksObservationInputSchema.extend({
-  event: z.literal("pull_request"),
-  runId: z.number().int().positive(),
-  workflowId: z.number().int().positive(),
-  attempt: z.number().int().positive(),
-  /** the base revision the run's pull-request entry names, where the host names one */
-  baseSha: GitObjectIdSchema.optional(),
-});
-
-export const RequiredCheckSchema = z.strictObject({
-  name: z.string().trim().min(1),
-  state: z.enum(["pending", "green", "failed"]),
-  witness: PullRequestRunWitnessSchema.optional(),
-});
-export type RequiredCheck = z.infer<typeof RequiredCheckSchema>;
 
 export interface RequiredChecksPort {
   emptyRollupRequiresReport?: true;
@@ -132,17 +119,17 @@ export const HEAD_CHECKS_NOT_REPORTED = "This head's checks have not reported.";
 
 /**
  * what ARC read when, after the one reread, no required status check is configured and no run reports for the head.
- * it says what was read and never that nothing is required, since the host's other merge rules are not read.
+ * it says what was read and that the host decides the merge, never that nothing is required.
  */
 export const HEAD_CHECKS_UNREPORTED_NOTE = "ARC found no required status check in the base branch's protection or "
-  + "rulesets, and this head's checks have not reported. ARC reads no other merge rule, so the host still decides the merge.";
+  + "rulesets, and this head's checks have not reported. The host decides the merge.";
 
 function awaitsFirstReport(observation: RequiredChecksObservationResult): boolean {
   return observation.state === "pending" && observation.detail === HEAD_CHECKS_NOT_REPORTED;
 }
 
 /** note a head still unreported at its reread, so the ask and the merge go ahead rather than wait for a run that never comes */
-function noteUnreportedHead(observation: RequiredChecksObservationResult): RequiredChecksObservationResult {
+export function noteUnreportedHead(observation: RequiredChecksObservationResult): RequiredChecksObservationResult {
   if (!awaitsFirstReport(observation)) return observation;
   const { schemaVersion, mode, repository, pullRequest, headSha } = observation;
   return {
@@ -268,6 +255,20 @@ export const ChecksAwaitResultSchema = z.union([
     nextAction: z.literal("stop"),
     checks: z.array(RequiredCheckSchema),
     failureLogs: FailedCheckLogsResultSchema.optional(),
+    /** a wait for a merge adds the host's verdict, every other finding, what they say, and the command to wait again */
+    verdict: HostMergeVerdictSchema.optional(),
+    findings: z.array(HostHoldFindingSchema).optional(),
+    detail: z.string().min(1).optional(),
+    continuation: ReviewContinuationSchema.optional(),
+  }),
+  /** a wait for a merge ends here once nothing is left that waiting can clear, and the next command decides */
+  z.strictObject({
+    ...ChecksResultBaseShape,
+    state: z.literal("settled"),
+    nextAction: z.literal("complete"),
+    verdict: HostMergeVerdictSchema,
+    findings: z.array(HostHoldFindingSchema),
+    detail: z.string().min(1).optional(),
   }),
   z.strictObject({
     ...ChecksResultBaseShape,
@@ -370,7 +371,7 @@ function withAwaitTiming(
  * Bound for the one observation made after the wait's deadline. It spans several sequential host reads, so it is
  * sized for those reads rather than tied to the polling interval, which only paces the observations before it.
  */
-const FINAL_OBSERVATION_TIMEOUT_MS = 30_000;
+export const FINAL_OBSERVATION_TIMEOUT_MS = 30_000;
 
 /** Await required checks for one exact pull-request head. */
 export async function awaitRequiredChecks(

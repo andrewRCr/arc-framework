@@ -9,8 +9,10 @@
  * @module
  */
 import { resultOutputFormat } from "../lib/result-output-scope.js";
-import { renderRemedyArgument } from "../scripts/integration/spine-refusal.js";
+import { commandLine, renderRemedyArgument } from "../scripts/integration/spine-refusal.js";
 import { TERMINAL_NEXT_ACTIONS } from "../scripts/review-gate/core/review-continuation.js";
+
+export { commandLine };
 
 /** one result's reading and the stream it prints on */
 export interface CommandResultReading {
@@ -42,15 +44,6 @@ function record(value: unknown): Member | undefined {
 /** a member's text on one line: a pretty-printed message reads as one sentence run */
 function text(value: unknown): string | undefined {
   return typeof value === "string" && value.trim() !== "" ? value.replace(/\s+/gu, " ").trim() : undefined;
-}
-
-/** the command line a named command runs, its carried stdin piped in */
-export function commandLine(command: Pick<NamedCommand, "argv" | "stdin">): string {
-  const argv = (command.argv ?? []).map(renderRemedyArgument).join(" ");
-  if (command.stdin === undefined) return argv;
-  // the carried JSON is always quoted, so no shell expansion can touch it
-  const input = JSON.stringify(command.stdin).replaceAll("'", `'"'"'`);
-  return `printf '%s\\n' '${input}' | ${argv}`;
 }
 
 /** the command a result names next: its continuation, a refusal continuation's remedy, or its own remedy */

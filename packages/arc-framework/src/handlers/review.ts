@@ -53,7 +53,8 @@ import { hasDeliveryReviewPlan, olderReviewProducer, readAcceptedStopComparison,
 import type { ReviewIntegrationBoundary } from "../lib/store/kinds/review/integration-boundary/schema.js";
 import { launchOwedReadAt, type ReviewClosure } from "../scripts/review-gate/review-closure-schema.js";
 import { projectReviewResolveCommandResult, projectReviewTerms } from "../scripts/review-gate/review-resolve-envelope.js";
-import { resolveErrandActClosure } from "../scripts/review-gate/runtime/errand-act-closure.js";
+import { resolveErrandMergeAct, resolveErrandPushAct } from "../scripts/review-gate/runtime/errand-act-closure.js";
+import { createErrandMergeActReads, errandMergeActFacts } from "./errand-merge-act.js";
 import { allocateFreshReviewPass } from "../scripts/review-gate/core/review-pass-allocation.js";
 import { readResolveNextPassContext, readHostedErrandNextPassContext } from "./review-next-pass-context.js";
 import { createNativeMemberTerminusBindings } from "../scripts/review-gate/runtime/native-member-terminus.js";
@@ -351,7 +352,8 @@ import {
 } from "../scripts/review-gate/review-resolve-continuations.js";
 import { projectSingletonPrePublicationResult } from "../scripts/review-gate/policy/singleton-pre-publication-result.js";
 import {
-  ChangeRequestResolvePrintedResultSchema, ChecksAwaitPrintedResultSchema, continueChangeRequestResolve, continueChecksAwait,
+  ChangeRequestResolvePrintedResultSchema, ChecksAwaitPrintedResultSchema, checksAwaitRemedy, continueChangeRequestResolve,
+  continueChecksAwait, type ChecksAwaitChoices,
 } from "../scripts/review-gate/change-request-continuations.js";
 import {
   withLocalReaderJudgment, continueAfterHostedAwait, continueAfterHostedRequest, continueAfterHostedSettle, HostedAwaitPrintedResultSchema,
@@ -446,6 +448,9 @@ import {
   type ChecksAwaitResult,
 } from "../scripts/review-gate/checks-await.js";
 import { createGhRequiredChecksPort } from "../scripts/review-gate/hosts/github/checks-await.js";
+import { createGhHostHoldPorts } from "../scripts/review-gate/hosts/github/host-hold-ports.js";
+import type { BoundedWaitClock } from "../scripts/review-gate/bounded-wait.js";
+import { awaitHostMerge } from "../scripts/review-gate/host-merge-await.js";
 import {
   retrieveFailedCheckLogs,
   type FailedCheckLogsInput,
@@ -536,6 +541,7 @@ const reviewChecksAwaitInputRegistration: CommandInputRegistration = {
     "option.head-sha": "headSha",
     "option.timeout-ms": "timeoutMs",
     "option.poll-interval-ms": "pollIntervalMs",
+    "option.for-merge": "forMerge",
   },
 };
 
@@ -603,15 +609,16 @@ const reviewStatusInputRegistration: CommandInputRegistration = {
   },
 };
 
-/** Syntax-owned stack position for merge-method resolution. */
+/** the target branch and stack position for merge-method resolution */
 export const ReviewMergeMethodResolveInputSchema = z.strictObject({
+  base: z.string().min(1).optional(),
   stackPosition: MergeMethodStackPositionSchema.default("non-delivery"),
 });
 
 const reviewMergeMethodResolveInputRegistration: CommandInputRegistration = {
   commandPath: "review merge-method resolve",
   schema: ReviewMergeMethodResolveInputSchema,
-  schemaFields: { "option.stack-position": "stackPosition" },
+  schemaFields: { "option.base": "base", "option.stack-position": "stackPosition" },
 };
 
 /** Registry contributions owned by the review and merge-lock command adapters. */
@@ -732,44 +739,53 @@ export async function handleReviewChangeRequestResolve(
     continueChangeRequestResolve(ChangeRequestResolveResultSchema.parse(result))))}\n`);
 }
 
+/** options supplied with the merge-method resolver command */
 export interface ReviewMergeMethodResolveOptions {
+  base?: string;
   stackPosition?: string;
 }
 
+/** dependencies that read and report configured merge-method policy */
 export interface ReviewMergeMethodResolveHandlerDependencies {
   resolveRoot(cwd: string): string | null;
   readConfiguredMethod(cwd: string): Promise<"merge" | "rebase" | "squash">;
   resolve(
     method: "merge" | "rebase" | "squash",
     stackPosition: MergeMethodStackPosition,
+    baseRef?: string,
   ): Promise<MergeMethodResolveResult>;
   write(text: string): void;
   setExitCode(code: number): void;
 }
 
-/** Validate the configured merge method against live repository policy. */
+async function readConfiguredMergeMethod(cwd: string): Promise<z.infer<typeof MergeMethodSchema>> {
+  const config = await readConfigSettings(cwd);
+  if (config.warnings.length > 0) throw new Error(config.warnings.join("; "));
+  return MergeMethodSchema.parse(config.settings["merge.strategy"]);
+}
+
+/** validate the configured merge method against live host policy */
 export async function handleReviewMergeMethodResolve(
   options: ReviewMergeMethodResolveOptions,
   overrides: Partial<ReviewMergeMethodResolveHandlerDependencies> = {},
   suppliedContext?: InteractionContext,
 ): Promise<void> {
-  const port = createGhMergeMethodPolicyPort(hostedGhRunner);
   const dependencies: ReviewMergeMethodResolveHandlerDependencies = {
     resolveRoot: (cwd) => resolveArcRoot(cwd),
     readConfiguredMethod: async (cwd) => {
       await requireReviewRepository(createGitExec(suppliedContext?.subprocess), cwd);
-      const config = await readConfigSettings(cwd);
-      if (config.warnings.length > 0) throw new Error(config.warnings.join("; "));
-      return MergeMethodSchema.parse(config.settings["merge.strategy"]);
+      return readConfiguredMergeMethod(cwd);
     },
-    resolve: (method, stackPosition) => resolveMergeMethod(method, port, undefined, stackPosition),
+    resolve: (method, stackPosition, baseRef) => resolveMergeMethod(
+      method, createGhMergeMethodPolicyPort(hostedGhRunner, stackPosition), undefined, stackPosition, baseRef,
+    ),
     write: (text) => process.stdout.write(text),
     setExitCode: (code) => { process.exitCode = code; },
     ...overrides,
   };
   const parsedStackPosition = MergeMethodStackPositionSchema.safeParse(options.stackPosition ?? "non-delivery");
   const stackPosition = parsedStackPosition.success ? parsedStackPosition.data : "non-delivery";
-  if (!parsedStackPosition.success) {
+  if (!parsedStackPosition.success || options.base === "") {
     dependencies.write(`${JSON.stringify(MergeMethodResolveResultSchema.parse({
       schemaVersion: 1,
       mode: "review-merge-method-resolve",
@@ -780,9 +796,10 @@ export async function handleReviewMergeMethodResolve(
       reason: "invalid-input",
       configuredMethod: null,
       allowedMethods: [],
-      detail: "Stack position must be non-delivery, intermediate, or top.",
+      detail: parsedStackPosition.success ? "Supply a branch with --base." : "Stack position must be non-delivery, intermediate, or top.",
       remedy: spineRemedy(
-        "Merge-method resolution requires a known stack position.",
+        parsedStackPosition.success ? "Merge-method resolution requires a branch name with --base."
+          : "Merge-method resolution requires a known stack position.",
         "Review command usage",
         ["arc", "review", "merge-method", "resolve", "--help"],
       ),
@@ -795,7 +812,7 @@ export async function handleReviewMergeMethodResolve(
     if (root === null) throw new Error("Merge-method resolution must run inside an ARC project.");
     const configuredMethod = await dependencies.readConfiguredMethod(root);
     dependencies.write(`${JSON.stringify(MergeMethodResolveResultSchema.parse(
-      await dependencies.resolve(configuredMethod, stackPosition),
+      await dependencies.resolve(configuredMethod, stackPosition, options.base),
     ))}\n`);
   } catch (error) {
     dependencies.write(`${JSON.stringify(MergeMethodResolveResultSchema.parse({
@@ -812,19 +829,18 @@ export async function handleReviewMergeMethodResolve(
       remedy: spineRemedy(
         "The configured merge method must come from readable project and repository policy.",
         "Run from the target ARC project after repairing its configuration, then re-run",
-        mergeMethodResolveArgv(stackPosition),
+        mergeMethodResolveArgv(stackPosition, options.base),
       ),
     }))}\n`);
     dependencies.setExitCode(1);
   }
 }
 
-export interface ReviewChecksAwaitOptions {
+/** options supplied with the command that waits on checks or on a merge */
+export interface ReviewChecksAwaitOptions extends ChecksAwaitChoices {
   repository: string;
   pullRequest: string;
   headSha: string;
-  timeoutMs?: string;
-  pollIntervalMs?: string;
 }
 
 export interface ReviewStatusOptions {
@@ -968,7 +984,7 @@ export async function handleReviewStatus(
       await requireReviewRepository(exec, root);
       return resolveReviewStatusForWorkUnit({ ...invocationFor(root), cwd: root, ...request });
     },
-    write: (text) => { writeCommandResult(text); },
+    write: (text) => { writeCommandResult(text, settledStatusFacts); },
     setExitCode: (code) => { process.exitCode = code; },
     ...overrides,
   };
@@ -1273,17 +1289,35 @@ async function parseChecksAwaitInput(
     headSha: options.headSha,
     timeoutMs: timing.timeoutMs,
     pollIntervalMs: timing.pollIntervalMs,
+    forMerge: options.forMerge,
   });
   return parsed.success
     ? { success: true, data: parsed.data, diagnostics: timing.diagnostics }
     : { success: false, detail: parsed.error.issues.map((issue) => issue.message).join("; ") };
 }
 
-async function resolveChecksAwaitPort(input: z.infer<typeof ChecksAwaitInputSchema>, interaction?: InteractionContext) {
+async function resolveChecksAwaitCheckout(interaction?: InteractionContext) {
   const root = resolveArcRoot(process.cwd());
   const reads = root === null ? undefined : interaction?.reviewReads?.forCheckout(root);
   const exec = reads?.exec ?? createGitExec(interaction?.subprocess);
   if (root !== null) await requireReviewRepository(exec, root);
+  return { root, reads, exec };
+}
+
+/** wait on the merge of one published head using the project's configured lock and method */
+async function awaitPublishedMerge(input: z.infer<typeof ChecksAwaitInputSchema>, clock: BoundedWaitClock, interaction?: InteractionContext) {
+  const { root } = await resolveChecksAwaitCheckout(interaction);
+  const lock = root === null ? null
+    : await resolveMergeLock({ schemaVersion: 1, treeRoot: root }, { readMergeLock: readMergeLockSetting });
+  if (lock?.state === "blocked") throw new Error(lock.diagnostics.map(({ message }) => message).join(" "));
+  return awaitHostMerge(input, {
+    ports: createGhHostHoldPorts(hostedGhRunner, input.headSha), clock, mergeLock: lock?.state === "locked" ? "draft" : "none",
+    method: root === null ? null : await readConfiguredMergeMethod(root),
+  });
+}
+
+async function resolveChecksAwaitPort(input: z.infer<typeof ChecksAwaitInputSchema>, interaction?: InteractionContext) {
+  const { root, reads, exec } = await resolveChecksAwaitCheckout(interaction);
   const legacy = createGhRequiredChecksPort(hostedGhRunner);
   const member = await new RepositoryDeliveryMemberLookup({ cwd: root ?? process.cwd(), exec, reads, readOnly: true })
     .resolveMemberByHead(input.headSha);
@@ -1294,7 +1328,16 @@ async function resolveChecksAwaitPort(input: z.infer<typeof ChecksAwaitInputSche
   return createGhRequiredChecksPort(hostedGhRunner, input.headSha);
 }
 
-/** Await required checks on one exact pull-request head. */
+/** the head's checks beside a finished review, which its own text says nothing of */
+const settledStatusFacts: ReadingFacts = ({ state, deliveryCursor, requiredChecks, requiredChecksDetail }) => {
+  if (state !== "settled" || deliveryCursor !== undefined || requiredChecks === "green" || requiredChecks === "not-required") return [];
+  return [`Checks on this head: ${String(requiredChecks)}.${typeof requiredChecksDetail === "string" ? ` ${requiredChecksDetail}` : ""}`];
+};
+
+/** the host's verdict, which a wait for a merge carries */
+const hostVerdictFacts: ReadingFacts = ({ verdict }) => typeof verdict === "string" ? [`Host verdict: ${verdict}`] : [];
+
+/** wait on one exact pull-request head's required checks, or on its merge */
 export async function handleReviewChecksAwait(
   options: ReviewChecksAwaitOptions,
   overrides: Partial<ReviewChecksAwaitHandlerDependencies> = {},
@@ -1304,16 +1347,17 @@ export async function handleReviewChecksAwait(
   const failedCheckLogStore = createLocalFailedCheckLogStore();
   const dependencies: ReviewChecksAwaitHandlerDependencies = {
     readTimingSettings: async () => (await readConfigSettings(resolveArcRoot(process.cwd()) ?? process.cwd())).settings,
-    awaitChecks: async (input) => awaitRequiredChecks(input, {
-      port: await resolveChecksAwaitPort(input, suppliedContext),
-      clock: { now: () => Date.now(), sleep: (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)) },
-    }),
+    awaitChecks: async (input) => {
+      const clock = { now: () => Date.now(), sleep: (milliseconds: number) => new Promise<void>((resolve) => { setTimeout(resolve, milliseconds); }) };
+      return input.forMerge === true ? awaitPublishedMerge(input, clock, suppliedContext)
+        : awaitRequiredChecks(input, { port: await resolveChecksAwaitPort(input, suppliedContext), clock });
+    },
     retrieveFailureLogs: (input) => retrieveFailedCheckLogs(input, {
       port: failedCheckLogsPort,
       store: failedCheckLogStore,
       signal: AbortSignal.timeout(60_000),
     }),
-    write: (text) => { writeCommandResult(text); },
+    write: (text) => { writeCommandResult(text, hostVerdictFacts); },
     setExitCode: (code) => { process.exitCode = code; },
     ...overrides,
   };
@@ -1356,7 +1400,7 @@ export async function handleReviewChecksAwait(
     }
     const { diagnostics } = parsed;
     dependencies.write(`${JSON.stringify(ChecksAwaitPrintedResultSchema.parse(continueChecksAwait(ChecksAwaitCommandResultSchema.parse(
-      diagnostics.length === 0 ? result : { ...result, diagnostics }))))}\n`);
+      diagnostics.length === 0 ? result : { ...result, diagnostics }), options)))}\n`);
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
     dependencies.write(`${JSON.stringify(ChecksAwaitCommandResultSchema.parse({
@@ -1369,16 +1413,7 @@ export async function handleReviewChecksAwait(
       nextAction: "stop",
       reason: "checks-unavailable",
       detail,
-      remedy: spineRemedy(
-        "Required-check status must be readable for the exact target.",
-        "Resolve the host read failure, then re-run",
-        [
-          "arc", "review", "checks", "await",
-          "--repository", parsed.data.repository,
-          "--pull-request", String(parsed.data.pullRequest),
-          "--head-sha", parsed.data.headSha,
-        ],
-      ),
+      remedy: checksAwaitRemedy(parsed.data, options),
     }))}\n`);
     dependencies.setExitCode(1);
   }
@@ -1389,7 +1424,15 @@ export const reviewCommandInputPolicyDeclarations = [
   {
     commandPath: "review merge-method resolve",
     aliases: [],
-    sites: [declareCliOptionSite("stack-position", {
+    sites: [declareCliOptionSite("base", {
+      acquisition: "optional",
+      schemaOwnership: "owned",
+      schemaField: "base",
+      cancellation: "not-applicable",
+      automation: { noInput: "preserve-absent", flags: ["--base <branch>"], acceptedSyntax: ["--base <branch>"] },
+      mutationBoundary: "merge-method policy resolution",
+      subprocess: "none",
+    }), declareCliOptionSite("stack-position", {
       acquisition: "safe-default",
       schemaOwnership: "owned",
       schemaField: "stackPosition",
@@ -1466,13 +1509,16 @@ function defaultReviewResolveDependencies(exec: GitExec, invocation: ReviewInvoc
   const invocationFor = createReviewInvocationResolver(exec, invocation);
   return {
     ...defaultReviewHandlerBoundary(),
+    write: (text) => { writeCommandResult(text, errandMergeActFacts); },
     resolve: async (request, root) => {
       await requireReviewRepository(exec, root);
       const context = invocationFor(root);
       if (request.errandAct !== undefined) {
         if (request.terminus !== undefined) throw handComposedReviewStopError();
         const input = { ...context, cwd: root };
-        return resolveErrandActClosure({ ...input, ...resolveReviewInvocation(input, request) }, request, request.errandAct);
+        const bound = { ...input, ...resolveReviewInvocation(input, request) };
+        return request.errandAct === "push" ? resolveErrandPushAct(bound, request)
+          : resolveErrandMergeAct(bound, request, createErrandMergeActReads(bound));
       }
       const bound = await resolveReviewPolicyInvocation({ ...context, cwd: root }, request);
       return resolveConfiguredReviewPolicy(request, root, bound.exec, bound)

@@ -18,6 +18,7 @@ import {
   proposeDispositionSet,
 } from "../../../../src/scripts/review-gate/core/dispositions.js";
 import { createReviewTarget } from "../../../../src/scripts/review-gate/core/gate-contract-v2.js";
+import { RespondCommandError, SupersededResponseError } from "../../../../src/scripts/review-gate/runtime/respond-command.js";
 import {
   composeReviewResponseSettlementAction,
 } from "../../../../src/scripts/review-gate/core/response-plan.js";
@@ -252,5 +253,17 @@ describe("integration settlement execution", () => {
       dispositionId: action.dispositionId,
       completedActions: 0,
     });
+  });
+
+  it("names a response whose decision was corrected since as stale outside a delivery, and lets a delivery's fail", async () => {
+    const action = reviewResponseAction(), plan = composeCanonicalSettlementPlan([action]);
+    const refusing = (error: Error): SettlementExecutionDependencies => ({
+      settleHosted: () => Promise.reject(new Error("unexpected hosted settlement")), settleReviewResponse: () => Promise.reject(error) });
+    const corrected = refusing(new SupersededResponseError());
+    await expect(executeSettlementPlan(plan, corrected, { outsideDelivery: true })).resolves.toEqual({
+      state: "invalidated", reason: "stale", dispositionId: action.dispositionId, completedActions: 0 });
+    await expect(executeSettlementPlan(plan, corrected, { outsideDelivery: false })).rejects.toThrow(SupersededResponseError);
+    await expect(executeSettlementPlan(plan, refusing(new RespondCommandError("corrupt-state", "The record is unreadable.")), { outsideDelivery: true }))
+      .rejects.toThrow("The record is unreadable.");
   });
 });

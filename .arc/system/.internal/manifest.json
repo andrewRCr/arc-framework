@@ -62,11 +62,11 @@
     },
     "reference/strategies/arc/strategy-concurrent-work.md": {
       "classification": "Framework",
-      "pristine_hash": "841ba1472a2f52105536028c26b5202f7aae86a7916943c0159150d35621a5cd"
+      "pristine_hash": "08ffdfc431121961f2df3ffee0d488625df85dcfc42590a3a72b375e70f95dce"
     },
     "reference/strategies/arc/strategy-configurability-architecture.md": {
       "classification": "Framework",
-      "pristine_hash": "ff916fdedc0320ce5bf0ad6426c74cc890ca980d3e029527404af9d9726a7c5c"
+      "pristine_hash": "629b7f1f10a6226202d1d1f9c0503d461f04852a9a229a063488dc24900d103c"
     },
     "reference/strategies/arc/strategy-file-classification.md": {
       "classification": "Framework",
@@ -74,7 +74,7 @@
     },
     "reference/strategies/arc/strategy-integration.md": {
       "classification": "Framework",
-      "pristine_hash": "e69fe00c7d0908d24201fb2506931aebf4faaf1acf9e9040217836cb9f661011"
+      "pristine_hash": "0d464a48738890546f3079bc70602d979732de16671dee4c547a4d4f00dd42f9"
     },
     "reference/strategies/arc/strategy-interlock-release-wrappers.md": {
       "classification": "Framework",
@@ -386,7 +386,7 @@
     },
     "system/methods/code-review.md": {
       "classification": "Configurable",
-      "pristine_hash": "df2f16359d125f9ce6682fdfc85a866c9f9bcef168a23f2a444ba831872b408b"
+      "pristine_hash": "a49c709201818f2164f527d6c137593c7705d642b9dfbfedbe1991ee8e5ac40c"
     },
     "system/methods/commit-footer.md": {
       "classification": "Configurable",
@@ -490,7 +490,7 @@
     },
     "system/rules/DEV-RULES.ARC.md": {
       "classification": "Framework",
-      "pristine_hash": "4c897ff3bb04f0443f7455e4e338b4931f4c16c7441864db486ee64e1eb9a23e"
+      "pristine_hash": "50624732d601bf7e29e73e22d84888822507b76a9e085fa528245448fa9e5f66"
     },
     "system/rules/DEV-RULES.PROJECT.md": {
       "classification": "Configurable",
@@ -526,7 +526,7 @@
     },
     "system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md": {
       "classification": "Framework",
-      "pristine_hash": "7655810b200e55eb7a26dec6e77ebcf0cf0e31e7bf638fa266f9dd31b77c7a64"
+      "pristine_hash": "a1248d60f0ea1d864f068cf997e087c154102d4bb5035800a741c05504d76040"
     },
     "system/workflows/arc/design-unit-lifecycle/park-design-unit.md": {
       "classification": "Framework",
@@ -630,7 +630,7 @@
     },
     "system/workflows/arc/supplemental/run-errand.md": {
       "classification": "Framework",
-      "pristine_hash": "b27746dcb9cbfb9531b651910e399e82f2498514029481e8cc1bfd71eab30937"
+      "pristine_hash": "41d380500d0df3086c2f706530afe2ab51323dc77fe52b59cedd569744fde5d6"
     },
     "system/workflows/arc/supplemental/setup-release-wrapper.md": {
       "classification": "Framework",

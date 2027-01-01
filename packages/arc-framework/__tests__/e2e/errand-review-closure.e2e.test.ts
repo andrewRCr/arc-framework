@@ -7,6 +7,7 @@ import { HEAD_CHECKS_UNREPORTED_NOTE as unreported } from "../../src/scripts/rev
 import { nativeReviewInFlightRecordPrefix } from "../../src/scripts/review-gate/hosts/local/in-flight-state-store.js";
 import { terminalFlightLocation } from "../../src/scripts/review-gate/runtime/terminal-review-records.js";
 import { branch, createCrisscross, identity, pullRequest, repository, slug } from "../helpers/hosted-admission-e2e.js";
+import { mergeAfterLock } from "../helpers/approved-errand.js";
 import { makeGitExec } from "../helpers/integration.js";
 import { additionalRead, attestRead, moveReviewBase, prepareRead, readResult, revertAdoptedReview, saveDuringHostMerge }
   from "../helpers/review-closure-e2e.js";
@@ -55,6 +56,36 @@ it("passes on what the close it ran left behind", async () => {
   await writeFile(join(records, `${nativeReviewInFlightRecordPrefix(f.owner.uid)}damaged.json`), "{");
   const { close } = await finishMerge(f, approved, { close: { state: "closed", outcome: "applied" } });
   expect(close.notice).toContain(`Review cleanup left 1 clone-local review record(s) for ${slug}`);
+}, scenarioTimeout);
+
+it("ends an Errand's approval while the target branch forbids its method, and merges on it once that is undone", async () => {
+  const f = await errand(false, undefined, undefined, false, 8, { reviewOff: true });
+  const approved = await approval(f);
+  const result = readResult(await f.cli(mergeArgv, approved, { ARC_TEST_BRANCH_LINEAR_HISTORY: "1" }), 0);
+  expect(result, JSON.stringify(result)).toMatchObject({ state: "invalidated", nextAction: "request-approval", reason: "merge-method-moved",
+    continuation: { kind: "remedy", remedy: { argv: ["arc", "review", "merge-method", "resolve", "--base", "main"] } },
+    approvalAskedAgain: { value: 1, changed: ["method"] } });
+  expect(await f.host.merges()).toEqual([]);
+  expect(await finishMerge(f, approved)).toMatchObject({ approvalAskedAgain: { value: 0 } });
+}, scenarioTimeout);
+
+it("merges on the same request after a lock the host would not put back, by the commands it prints", async () => {
+  const f = await errand(false, undefined, undefined, false, 8, { reviewOff: true, extra: "merge.lock: draft\n" });
+  const approved = await approval(f);
+  await f.host.hold({ pull: { draft: true } }, { pull: { mergeable_state: "blocked" }, reviewRequired: true });
+  const leftOff = readResult(await f.cli(mergeArgv, approved, { ARC_TEST_HOST_REFUSE_HOLD: "1" }), 1);
+  expect(leftOff, JSON.stringify(leftOff)).toMatchObject({ state: "operation-failed", nextAction: "retry", reason: "lock-operation-failed",
+    detail: expect.stringMatching(/^The pull request may still be unlocked\..*A review is required\./u), approvalAskedAgain: { value: 0 },
+    continuation: { kind: "remedy", remedy: { argv: ["arc", "merge", "lock", "hold", "-"], stdin: { target: { repository, pullRequest, headSha: f.head } } } } });
+  expect(await f.host.attempts()).toEqual([]);
+
+  await f.host.hold({});
+  const { argv, stdin, text } = leftOff.continuation.remedy;
+  expect(readResult(await f.cli(argv.slice(1), stdin), 0)).toMatchObject({ state: "held", payload: { headSha: f.head } });
+  const afterLock = mergeAfterLock(text);
+  expect(afterLock).toEqual({ argv: ["arc", ...mergeArgv].join(" "), stdin: approved });
+  expect(readResult(await f.cli(afterLock.argv.split(" ").slice(1), afterLock.stdin), 0)).toMatchObject({ state: "merged", approvalAskedAgain: { value: 0 } });
+  expect(await f.host.merges()).toHaveLength(1);
 }, scenarioTimeout);
 
 it("reports the landing and closes the Errand when another session saves during the merge", async () => {
@@ -115,8 +146,12 @@ async function checksAtAsk(f: Fixture, headSha: string) {
   return { status: { requiredChecks: status.requiredChecks, requiredChecksDetail: status.requiredChecksDetail }, waited };
 }
 
+/** wait for the host to settle one approved merge, as a session does while a run is still going */
+const awaitForMerge = async (f: Fixture) => readResult(await f.cli(["review", "checks", "await", "--repository", repository,
+  "--pull-request", String(pullRequest), "--head-sha", f.head, "--for-merge", "--json"]), 0);
+
 it.each([
-  ["no run reports", "lands"], ["a failed run stops the approved merge", "fails"], ["a moved head needs a fresh ask", "moves"],
+  ["no run reports", "lands"], ["a failed run holds the approved merge until it passes", "fails"], ["a moved head needs a fresh ask", "moves"],
 ] as const)("merges an Errand head with no required status check where %s", async (_label, outcome) => {
   const f = await errand(false, undefined, undefined, false, 8, {
     reviewOff: true, extra: "review.checks_await_initial_poll_interval_seconds: 1\n",
@@ -126,25 +161,32 @@ it.each([
   expect(await checksAtAsk(f, f.head)).toEqual({ status: { requiredChecks: "unreported", requiredChecksDetail: unreported },
     waited: { schemaVersion: 1, mode: "review-checks-await", repository, pullRequest, headSha: f.head,
       state: "unreported", nextAction: "complete", checks: [], detail: unreported } });
-  if (outcome === "fails") await f.host.reportRuns([{ conclusion: "failure" }]);
+  if (outcome === "fails") {
+    await f.host.reportRuns([{ conclusion: "failure" }]);
+    expect(await awaitForMerge(f)).toMatchObject({ state: "failed", nextAction: "stop" });
+    const held = readResult(await merge(f, approved), 0);
+    expect(held, JSON.stringify(held)).toMatchObject({ state: "host-rules-unmet", nextAction: "retry", reason: "checks-failed", verdict: "allowed",
+      findings: [{ kind: "check-failed", check: { name: "CI", witness: { runId: 151 } } }], approvalAskedAgain: { value: 0 },
+      continuation: { kind: "remedy", remedy: { argv: ["arc", ...mergeArgv], stdin: approved, text: expect.stringContaining("CI failed in run 151, attempt 1.") } } });
+    expect(await f.host.attempts()).toEqual([]);
+    await f.host.reportRuns([{ conclusion: "success", run_attempt: 2 }]);
+    expect(await awaitForMerge(f)).toMatchObject({ state: "settled", verdict: "allowed" });
+    expect(await checksAtAsk(f, f.head)).toMatchObject({ status: { requiredChecks: "green" },
+      waited: { state: "green", checks: [{ witness: { headSha: f.head, runId: 151 } }] } });
+  }
   if (outcome === "moves") {
     await writeFile(join(f.cwd, "moved.ts"), "export const moved = true;\n");
     await f.git("add", "moved.ts");
     await f.git("commit", "-m", "Move the approved head");
     await f.git("push", "origin", "HEAD");
-  }
-  if (outcome !== "lands") {
     const stopped = readResult(await merge(f, approved), 0);
-    expect(stopped, JSON.stringify(stopped)).toMatchObject({ state: "invalidated", nextAction: "request-approval",
-      reason: outcome === "fails" ? "checks-failed" : "target-moved",
+    expect(stopped, JSON.stringify(stopped)).toMatchObject({ state: "invalidated", nextAction: "request-approval", reason: "target-moved",
       continuation: { kind: "terminal-explanation", terminalExplanation: expect.stringContaining("fresh approval") } });
     expect(await f.host.merges()).toEqual([]);
-    if (outcome === "fails") await f.host.reportRuns([{ conclusion: "success", run_attempt: 2 }]);
     const head = await f.git("rev-parse", "HEAD");
     approved = await approval(f, head);
-    expect(await checksAtAsk(f, head)).toMatchObject(outcome === "fails"
-      ? { status: { requiredChecks: "green" }, waited: { state: "green", checks: [{ witness: { headSha: head, runId: 151 } }] } }
-      : { status: { requiredChecks: "unreported", requiredChecksDetail: unreported }, waited: { state: "unreported" } });
+    expect(await checksAtAsk(f, head)).toMatchObject({ status: { requiredChecks: "unreported", requiredChecksDetail: unreported },
+      waited: { state: "unreported" } });
   }
   await finishMerge(f, approved);
 }, scenarioTimeout);

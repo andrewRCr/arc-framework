@@ -59,7 +59,7 @@ export function composeErrandFinalPlan(input: {
   readonly drift: Pick<
     BaseDriftResult,
     "verdict" | "baseOid" | "headOid" | "movement" | "integrationEvidence" | "overlap"
-  >;
+  > & Partial<Pick<BaseDriftResult, "behind">>;
   readonly target: IntegrationMergeTarget;
   readonly feasibility: GitMergeFeasibility;
   readonly admission: ChangeRequestMergeObservation;
@@ -91,6 +91,7 @@ export function composeErrandFinalPlan(input: {
     baseOid: input.drift.baseOid,
     observation,
     plan: composeCheckpointMovementPlan(observation),
+    ...(input.drift.behind === undefined ? {} : { headContainsBase: input.drift.behind === 0 }),
   };
 }
 
@@ -104,31 +105,39 @@ export function selectCurrentErrandMergeIdentity(frame: MergeIdentityFrame, slug
 export function selectCurrentErrandMergeIdentity(frame: MergeIdentityFrame, slug: string, store?: Store): CurrentErrandMergeIdentity | Promise<CurrentErrandMergeIdentity> {
   return store === undefined ? selectFromCheckout(frame, slug) : selectWithStore(frame, slug, store);
 }
+/** the row's own evidence could not be read, which says nothing of whether the checkout still holds the Errand */
+function evidenceUnread({ diagnostics }: MergeIdentityFrame["roster"][number], recordRead: boolean): boolean {
+  // a complete inventory with no entry for the claim shows that it is gone, unless the record itself was read
+  return diagnostics.some(({ code, source }) => code === "authority-evidence-unreadable" && (source !== "identity" || recordRead));
+}
+/** a binding error says that the approved Errand changed; a failed read is a plain error, which a retry can clear */
 async function selectWithStore(frame: MergeIdentityFrame, slug: string, store: Store): Promise<CurrentErrandMergeIdentity> {
   if (!store.capabilities.stateOffBranch) return selectFromCheckout(frame, slug);
-  if (frame.identityDiscovery.kind !== "store") throw new IntegrationBindingChangedError("identity", "Independent Store Errands and claims acquisitions are unavailable.");
+  if (frame.identityDiscovery.kind !== "store") throw new Error("Independent Store Errands and claims acquisitions are unavailable.");
   const inventory = storeTerminalAcquisitionRefusal(frame.identityDiscovery);
-  if (inventory !== null) throw new IntegrationBindingChangedError("identity", inventory);
+  if (inventory !== null) throw new Error(inventory);
   const row = frame.entering.kind === "selected" ? frame.entering.row : null;
   if (row?.subject?.kind !== "errand" || row.subject.key !== slug) {
     const unresolved = missingStoreTerminalSubject(slug, frame.identityDiscovery.errands.kind === "complete" ? frame.identityDiscovery.errands.diagnostics : []);
-    if (unresolved.kind === "refused") throw new IntegrationBindingChangedError("identity", unresolved.message);
-    return selectFromCheckout(frame, slug, true);
+    // a checkout that names another subject shows a change, whatever else the listing could not read
+    if (unresolved.kind === "refused" && (row?.subject ?? null) === null) throw new Error(unresolved.message);
+    return selectFromCheckout(frame, slug, { recordRead: false });
   }
   const basis = await readStoreTerminalBasis({ store, discovery: frame.identityDiscovery, subject: { slug, claimId: row.subject.claimId } });
-  if (basis.kind === "refused") throw new IntegrationBindingChangedError("identity", basis.message);
-  return selectFromCheckout(frame, slug, true);
+  if (basis.kind === "refused") throw basis.ended ? new IntegrationBindingChangedError("identity", basis.message) : new Error(basis.message);
+  return selectFromCheckout(frame, slug, { recordRead: basis.record !== null });
 }
-function selectFromCheckout(frame: MergeIdentityFrame, slug: string, storeBasis = false): CurrentErrandMergeIdentity {
+function selectFromCheckout(frame: MergeIdentityFrame, slug: string, storeBasis?: { recordRead: boolean }): CurrentErrandMergeIdentity {
   if (frame.entering.kind !== "selected") {
     throw new Error("The entering checkout does not resolve to one current Errand identity.");
   }
-  if (!storeBasis && (frame.identityDiscovery.kind !== "complete" || frame.identityDiscovery.diagnostics.length > 0)) {
-    throw new IntegrationBindingChangedError(
-      "identity", "The shared Errand identity basis is incomplete.",
-    );
+  if (storeBasis === undefined && (frame.identityDiscovery.kind !== "complete" || frame.identityDiscovery.diagnostics.length > 0)) {
+    throw new Error("The shared Errand identity basis is incomplete.");
   }
   const row = frame.entering.row;
+  if (evidenceUnread(row, storeBasis?.recordRead ?? false)) {
+    throw new Error(`The checkout's Errand could not be read. ${row.diagnostics.map(({ message }) => message).join(" ")}`);
+  }
   const record = row.identity;
   if (row.kind !== "transient" || row.subject.kind !== "errand"
     || row.subject.key !== slug || record === null
@@ -238,7 +247,8 @@ export function createErrandMergeDependencies(input: {
     refreshTarget: (target) => common.refreshTarget(target),
     observeChecks: (target) => common.observeChecks(target, false),
     observeHostRuns: (headSha, checks) => observeHostRunTrees({ exec: input.exec, cwd: input.cwd, headSha, checks }),
-    resolveMergeMethod: async (repository) => common.resolveMergeMethod(repository, "non-delivery"),
+    resolveMergeMethod: async (repository, baseRef) => common.resolveMergeMethod(repository, "non-delivery", baseRef),
+    hostMerge: common.hostMerge,
     readFinalPlan: async (target, admissionOverride) => {
       const config = await readConfigSettings(input.cwd);
       const [drift, observedTarget] = await Promise.all([
@@ -282,6 +292,7 @@ export function createErrandMergeDependencies(input: {
     },
     releaseLock: async (target, identity) => releaseMergeLock(lockRequest(target), lockPort(identity)),
     holdLock: async (target) => holdMergeLock(lockRequest(target), lockPort()),
+    createLockRequest: (target) => Promise.resolve(lockRequest(target)),
     mergePinned: (target, method) => common.mergePinned(target, method),
   };
 }

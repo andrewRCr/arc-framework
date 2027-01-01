@@ -7,7 +7,7 @@ import { readLifecycleMetaFields, readWorkUnit, workUnitMetaPath } from "../../l
 import { WorkUnitReadPlacementSchema } from "../../lib/store/placement.js";
 import { WorkUnitStateSchema } from "../../lib/kernel/index.js";
 import { deriveState } from "../../lib/work-unit/lifecycle-resolver.js";
-import { readStoredLifecycleArtifactFacts } from "../review-gate/readiness-completion.js";
+import { readStoredLifecycleArtifacts } from "../review-gate/readiness-completion.js";
 import { createProjectIdentityReader } from "../../lib/store/project-identity.js";
 import { IntegrationLifecycleSummarySchema, type IntegrationLifecycleSummary } from "./checkpoint.js";
 import { StoreRefusalError } from "../../lib/store/refusal-error.js";
@@ -17,7 +17,7 @@ import { nativeRefusalText } from "../../lib/store/native-refusal.js";
 export async function readStoredLifecycleSummary(input: {
   cwd: string; store: Store; workUnit: string; archiveCadence: "with-integration" | "manual"; storageVersion: string; owner?: OwnerIdentity;
   projectId?: () => Promise<string>;
-}): Promise<{ summary: IntegrationLifecycleSummary; recordVersion: string | null }> {
+}): Promise<{ summary: IntegrationLifecycleSummary; recordVersion: string | null; landingEvidenceUnread?: string }> {
   const read = await readWorkUnit(input.store, input.workUnit, input.owner);
   if (read.status === "refused") return refusedSummary(input, read.refusal);
   const record = read.result;
@@ -35,15 +35,19 @@ export async function readStoredLifecycleSummary(input: {
   const position = { phase: phase.data,
     location: placement.data.kind === "backlog" ? placement.data.commitment : placement.data.kind };
   const state = deriveState(position);
-  const artifactFacts = await readStoredLifecycleArtifactFacts({ cwd: input.cwd, store: input.store, record,
+  const { facts: artifactFacts, landingEvidenceUnread } = await readStoredLifecycleArtifacts({ cwd: input.cwd, store: input.store, record,
     path: await workUnitMetaPath(input.cwd, record), projectId: input.projectId ?? createProjectIdentityReader(input.store) });
   // the archive follows the merge; the default cadence still merges a unit that was archived first
   const positioned = (position.phase === "Integrating" && position.location === "active")
     || (input.archiveCadence !== "manual" && position.phase === "Shipped" && position.location === "completed");
-  return { recordVersion: record.version, summary: IntegrationLifecycleSummarySchema.parse({
-    workUnit: input.workUnit, archiveCadence: input.archiveCadence, storageVersion: input.storageVersion,
-    state, position, artifactFacts, complete: positioned && artifactFacts.length === 0,
-  }) };
+  // a failed read cannot hide a lifecycle move or a separate artifact problem
+  return { recordVersion: record.version,
+    landingEvidenceUnread: positioned && artifactFacts.length === 1 ? landingEvidenceUnread : undefined,
+    summary: IntegrationLifecycleSummarySchema.parse({
+      workUnit: input.workUnit, archiveCadence: input.archiveCadence, storageVersion: input.storageVersion,
+      state, position, artifactFacts, complete: positioned && artifactFacts.length === 0,
+    }),
+  };
 }
 
 function refusedSummary(input: { store: Store; workUnit: string; archiveCadence: "with-integration" | "manual"; storageVersion: string },
