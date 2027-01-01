@@ -15,6 +15,9 @@ what was tried and failed, the risks accepted, and what the sibling units still 
   wording, the conditions and what still stops, and is read then. Nothing is permitted until the Owner answers there,
   and a fresh session that takes the build over asks again. This is deferred review as ARC has it today, not a level,
   and the asks the task list itself names still stand.
+- **The answer, 2027-01-01: the build runs under deferred review up to verification,** with a commit for each task, and
+  `main` merged in when a task needs it and it merges cleanly. Builders of another model do the building where that fits.
+  It holds for the session that asked, a compaction of it included.
 - **The person is asked before the record that supersedes ADR-016 is written.**
 - **The always-on commit command lands before the first public release.** Part 1 may land ahead of it on that condition
   only.
