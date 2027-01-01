@@ -631,7 +631,11 @@ describe("GitHub provider refresh preparation", () => {
       .toContain(secondDependent);
   });
 
-  it("resumes a provider history conflict from the exact local two-parent resolution", async () => {
+  /**
+   * builds a stack whose first dependent conflicts with its corrected predecessor, with controls for the provider's
+   * history and for Git's worktree commands
+   */
+  const conflictedHistory = async () => {
     const repository = await createTempRepoCore({ prefix: "arc-github-provider-refresh-resolution-" });
     roots.push(repository);
     const remoteParent = await mkdtemp(join(tmpdir(), "arc-github-provider-refresh-resolution-remote-"));
@@ -797,14 +801,32 @@ describe("GitHub provider refresh preparation", () => {
       scope: { kind: "dependent-suffix" as const, selectedDeliverableId: plan.members[0]!.deliverableId },
       before,
     };
+    return {
+      repository, plan, port, request, base, originalSelected, selected, firstDependent,
+      selectedName, firstDependentName, topName,
+      refuseWorktree: (command: typeof failing) => { failing = command; },
+      moveProviderFirstDependent: (head: string) => { providerFirstDependentHead = head; },
+    };
+  };
 
-    failing = "add";
-    await expect(port.prepare(request)).resolves.toMatchObject({
-      status: "refused",
-      reason: "resolution-workspace-unavailable",
-      detail: expect.stringContaining("cannot add the workspace folder"),
-    });
-    failing = null;
+  /** commits the approved two-parent resolution in the prepared workspace */
+  const commitResolution = async (workspace: string, predecessor: string) => {
+    await expect(execFileAsync(
+      "git",
+      ["merge", "--no-ff", predecessor, "-m", "approved conflict resolution"],
+      { cwd: workspace },
+    )).rejects.toBeDefined();
+    await writeFile(join(workspace, "shared.txt"), "dependent\nselected\n", "utf8");
+    await git(workspace, ["add", "shared.txt"]);
+    await git(workspace, ["commit", "-m", "approved conflict resolution"]);
+    return git(workspace, ["rev-parse", "HEAD"]);
+  };
+
+  it("resumes a provider history conflict from the exact local two-parent resolution", async () => {
+    const {
+      repository, plan, port, request, base, originalSelected, selected, firstDependent,
+      selectedName, firstDependentName, topName, moveProviderFirstDependent,
+    } = await conflictedHistory();
     const conflict = await port.prepare(request);
     expect(conflict).toMatchObject({
       status: "refused",
@@ -834,32 +856,10 @@ describe("GitHub provider refresh preparation", () => {
     });
     expect(await readFile(operatorNote, "utf8")).toBe("preserve me\n");
     await rm(operatorNote);
-    await expect(execFileAsync(
-      "git",
-      ["merge", "--no-ff", selectedName, "-m", "approved conflict resolution"],
-      { cwd: resolutionWorkspace },
-    )).rejects.toBeDefined();
-    await writeFile(join(resolutionWorkspace, "shared.txt"), "dependent\nselected\n", "utf8");
-    await git(resolutionWorkspace, ["add", "shared.txt"]);
-    await git(resolutionWorkspace, ["commit", "-m", "approved conflict resolution"]);
-    const resolution = await git(resolutionWorkspace, ["rev-parse", "HEAD"]);
+    const resolution = await commitResolution(resolutionWorkspace, selectedName);
     expect(await git(resolutionWorkspace, ["rev-list", "--parents", "-n", "1", resolution]))
       .toBe(`${resolution} ${firstDependent} ${selected}`);
 
-    failing = "remove";
-    await expect(port.prepare(request)).resolves.toMatchObject({
-      status: "refused",
-      reason: "conflict-resolution-mismatch",
-      detail: expect.stringContaining("cannot remove the workspace folder"),
-    });
-    // the same failure once the branch holds the resolution and the workspace is back at the old commit
-    await git(resolutionWorkspace, ["switch", "--detach", firstDependent]);
-    await expect(port.prepare(request)).resolves.toMatchObject({
-      status: "refused",
-      reason: "workspace-unavailable",
-      detail: expect.stringContaining("cannot remove the workspace folder"),
-    });
-    failing = null;
     const resumed = await port.prepare(request);
     if (resumed.status === "refused") {
       throw new Error(`${resumed.reason}: ${resumed.detail ?? "no detail"}`);
@@ -908,8 +908,40 @@ describe("GitHub provider refresh preparation", () => {
       reason: "content-conflict",
     });
 
-    providerFirstDependentHead = resolution;
+    moveProviderFirstDependent(resolution);
     await expect(port.prepare(request)).resolves.toEqual({ status: "refused", reason: "scope-mismatch" });
+  });
+
+  it("gives Git's reason when it cannot add or remove the resolution workspace, then resumes", async () => {
+    const { port, request, firstDependent, selectedName, refuseWorktree } = await conflictedHistory();
+
+    refuseWorktree("add");
+    await expect(port.prepare(request)).resolves.toMatchObject({
+      status: "refused",
+      reason: "resolution-workspace-unavailable",
+      detail: expect.stringContaining("cannot add the workspace folder"),
+    });
+    refuseWorktree(null);
+    const conflict = await port.prepare(request);
+    const workspace = conflict.status === "refused" ? conflict.conflictPreparation?.workspace?.path : undefined;
+    if (workspace === undefined) throw new Error("prepared resolution workspace must be returned");
+    await commitResolution(workspace, selectedName);
+
+    refuseWorktree("remove");
+    await expect(port.prepare(request)).resolves.toMatchObject({
+      status: "refused",
+      reason: "conflict-resolution-mismatch",
+      detail: expect.stringContaining("cannot remove the workspace folder"),
+    });
+    // the same failure once the branch holds the resolution and the workspace is back at the old commit
+    await git(workspace, ["switch", "--detach", firstDependent]);
+    await expect(port.prepare(request)).resolves.toMatchObject({
+      status: "refused",
+      reason: "workspace-unavailable",
+      detail: expect.stringContaining("cannot remove the workspace folder"),
+    });
+    refuseWorktree(null);
+    await expect(port.prepare(request)).resolves.toMatchObject({ status: "prepared" });
   });
 
   it("reuses a workspace-retained predecessor when the provider recreates its identity", async () => {
