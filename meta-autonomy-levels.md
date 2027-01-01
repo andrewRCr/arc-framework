@@ -9,7 +9,7 @@
 
 - **Origin:** `[internal] — autonomy-levels design discussion (2026-10-13)`
 - **Design:** `spec-autonomy-levels.md`
-- **Task List:** [none]
+- **Task List:** `tasks-autonomy-levels.md`
 - **Review Rubric:** [none]
 
 - **Current Workflow:** `generate-tasks`
@@ -17,7 +17,7 @@
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** Once the prerequisites land, check the spec and list against `main`, then run review pass 3
+- **Next Action:** Task list finalized — ready to activate
 
 - **State at Handoff:** `c499e5c58bff1314a68f1c899e3b724899fd0783`
 - **Commit at Handoff:** `35d17768d74533e383ace1f0b49f7ec2ad1c8269`
