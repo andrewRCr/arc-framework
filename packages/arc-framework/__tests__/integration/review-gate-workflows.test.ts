@@ -279,10 +279,38 @@ describe("trusted review-gate workflows", () => {
   it("runs only the jobs a narrowed dispatch asks for, and none that records its commit as tested", async () => {
     const full = ["build", "classify", "e2e", "integration", "landing", "lint-typecheck", "merge-test-durations", "portability", "setup", "store", "unit"];
     expect(await dispatchedJobs({})).toEqual(full);
-    expect(await dispatchedJobs({ run_portability_pair: true })).toEqual(expect.arrayContaining([...full, "portability-cross-platform"]));
     expect(await dispatchedJobs({ portability_files: "packages/arc-framework/__tests__/unit/config.test.ts" }))
       .toEqual(["classify", "portability-cross-platform", "setup"]);
     expect(await dispatchedJobs({ portability_timing_only: true })).toEqual(["classify", "portability-timing", "setup"]);
+  });
+
+  it.each<{ inputs: Record<string, boolean>; jobs: string[] }>([
+    { inputs: { run_portability_pair: true }, jobs: ["classify", "portability-cross-platform", "portability-timing", "setup"] },
+    {
+      inputs: { run_portability_pair: true, run_git_floor: true },
+      jobs: ["build", "classify", "git-floor-integration", "git-floor-store", "portability-cross-platform", "portability-timing", "setup"],
+    },
+  ])("runs just the requested portability and Git floor jobs for $inputs", async ({ inputs, jobs }) => {
+    expect(await dispatchedJobs(inputs)).toEqual(jobs);
+  });
+
+  it("uses full store selection and enables Linux portability bursts for plain dispatches", async () => {
+    const workflow = await read("ci.yml");
+    const { env: workflowEnv } = load(workflow) as { env?: Record<string, string> };
+    const store = jobValue(workflow, "store");
+    const storeSteps = store.steps as { id?: string; env?: Record<string, string> }[];
+    const portabilitySteps = jobValue(workflow, "portability").steps as typeof storeSteps;
+    const storeEnv = storeSteps.find((step) => step.id === "test")?.env;
+    expect(storeEnv).toMatchObject({
+      ARC_STORE_CHECK: "${{ github.event_name != 'pull_request' && (inputs.store_per_change && 'every' || 'full') || '' }}",
+    });
+    for (const env of [workflowEnv, store.env, storeEnv]) {
+      expect(env ?? {}).not.toHaveProperty("ARC_STORE_BURSTS");
+    }
+    expect(portabilitySteps.find((step) => step.id === "test")?.env).toMatchObject({
+      ARC_PORTABILITY_FORM: "${{ github.event_name == 'pull_request' && 'pull-request' || '' }}",
+      ARC_STORE_BURSTS: "${{ github.event_name == 'workflow_dispatch' && '1' || '' }}",
+    });
   });
 
   it("measures the timing suites first on a VM of their own on each platform, after logging its load", async () => {
@@ -412,12 +440,12 @@ describe("trusted review-gate workflows", () => {
     expect(focused).toEqual([{ id: "arc-contracts", if: "${{ needs.classify.outputs.weight == 'light' }}",
       run: "node --import tsx scripts/run-ci-checks.mjs run lint-typecheck arc-contracts" }]);
 
-    const unitCondition = "${{ !inputs.portability_timing_only && !inputs.portability_files && !cancelled() && " +
+    const unitCondition = "${{ !inputs.run_portability_pair && !inputs.portability_timing_only && !inputs.portability_files && !cancelled() && " +
       "needs.classify.result == 'success' && " +
       "needs.classify.outputs.duplicate_push != 'true' && (needs.classify.outputs.weight != 'light' || " +
       "github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && needs.setup.result == 'success' }}";
     expect(jobValue(workflow, "unit").if).toBe(unitCondition);
-    const broadSuiteCondition = "${{ !cancelled() && needs.setup.result == 'success' && needs.build.result == 'success' && " +
+    const broadSuiteCondition = "${{ !inputs.run_portability_pair && !cancelled() && needs.setup.result == 'success' && needs.build.result == 'success' && " +
       "((github.event_name == 'pull_request' && " +
       "needs.classify.outputs.weight != 'light') || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') }}";
     const integrationTarget = "needs.classify.outputs.integration_target == 'true'";
@@ -438,7 +466,8 @@ describe("trusted review-gate workflows", () => {
       "needs.classify.outputs.weight != 'light')",
       `(needs.classify.outputs.weight != 'light' || ${integrationTarget}))`,
     ).replace(" || github.event_name == 'workflow_dispatch'", " || github.event_name == 'push' || github.event_name == 'workflow_dispatch'"));
-    expect(jobValue(workflow, "build").if).toBe("${{ !inputs.portability_timing_only && !inputs.portability_files && !cancelled() && " +
+    expect(jobValue(workflow, "build").if).toBe("${{ (!inputs.run_portability_pair || inputs.run_git_floor) && " +
+      "!inputs.portability_timing_only && !inputs.portability_files && !cancelled() && " +
       "needs.classify.result == 'success' && " +
       "needs.classify.outputs.duplicate_push != 'true' && (needs.classify.outputs.weight != 'light' || " +
       `${integrationTarget} || github.event_name == 'push' || github.event_name == 'workflow_dispatch' || ` +

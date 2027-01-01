@@ -11,6 +11,7 @@ import type { Readable, Writable } from "node:stream";
 import { finished } from "node:stream/promises";
 
 import type { InteractionContext } from "../command-input/interaction-context.js";
+import type { GitBatchReadScope } from "./batch-reader.js";
 import type { RawGitExec } from "./exec.js";
 import { PUSH_GATE_ID_VARIABLE, type GitExec, type GitExecInput, type GitExecOptions } from "./exec.js";
 import { gitExecutable } from "./executable.mjs";
@@ -29,6 +30,8 @@ function withoutPathspecEnvironment(base: NodeJS.ProcessEnv | undefined): NodeJS
   const variables = new Set(["GIT_LITERAL_PATHSPECS", "GIT_GLOB_PATHSPECS", "GIT_NOGLOB_PATHSPECS", "GIT_ICASE_PATHSPECS"]);
   return Object.fromEntries(Object.entries(base ?? process.env).filter(([variable]) => !variables.has(variable)));
 }
+
+type RawGitOptions = NonNullable<Parameters<RawGitExec>[1]>;
 
 const NONINTERACTIVE_OPENSSH_OPTIONS = [
   "-oBatchMode=yes",
@@ -209,8 +212,10 @@ export function createExecaRawGitExec(
   environment?: NodeJS.ProcessEnv,
 ): RawGitExec {
   const boundEnvironment = environment === undefined ? undefined : { ...environment };
-  return async (args, options = {}) => {
-    const effectiveCwd = options.cwd ?? cwd;
+  // each reader keeps the environment of its first read. a command reads hundreds of records through one reader, so
+  // building the environment again for each read adds up
+  const readerEnvironments = new WeakMap<GitBatchReadScope, NodeJS.ProcessEnv>();
+  const invocationEnvironment = (effectiveCwd: string, options: RawGitOptions): NodeJS.ProcessEnv => {
     const environment = environmentForGitCwd(effectiveCwd, boundEnvironment);
     const filteredEnvironment = Object.fromEntries(
       Object.entries(environment ?? process.env).filter(([name]) => !options.removeEnvironment?.includes(name)),
@@ -226,8 +231,22 @@ export function createExecaRawGitExec(
       presenters: "forbidden",
       ambientStdin: "closed",
     }) ?? objectEnvironment;
-    const env = options.objectAccess === "local-only" ? interactionEnvironment
+    return options.objectAccess === "local-only" ? interactionEnvironment
       : applyNonInteractiveSshEnvironment(interactionEnvironment);
+  };
+  const readerEnvironment = (reader: GitBatchReadScope | undefined, effectiveCwd: string, options: RawGitOptions): NodeJS.ProcessEnv => {
+    if (reader === undefined || options.indexFile !== undefined || options.removeEnvironment !== undefined) {
+      return invocationEnvironment(effectiveCwd, options);
+    }
+    const held = readerEnvironments.get(reader) ?? invocationEnvironment(effectiveCwd, options);
+    readerEnvironments.set(reader, held);
+    return held;
+  };
+  return async (args, options = {}) => {
+    const effectiveCwd = options.cwd ?? cwd;
+    const reader = options.objectAccess === "local-only" && options.input !== undefined
+      && options.outputFile === undefined && args.at(-2) === "cat-file" && args.at(-1) === "--batch" ? options.batchReader : undefined;
+    const env = readerEnvironment(reader, effectiveCwd, options);
     const effectiveArgs = options.objectAccess === "local-only"
       ? ["--no-lazy-fetch", ...args]
       : args;
@@ -237,9 +256,8 @@ export function createExecaRawGitExec(
     const handles: FileHandle[] = [];
     const streams: Array<Readable | Writable> = [];
     try {
-      if (options.batchReader && options.objectAccess === "local-only" && options.input !== undefined
-        && options.outputFile === undefined && args.at(-2) === "cat-file" && args.at(-1) === "--batch") {
-        return await options.batchReader.run({ args: effectiveArgs, cwd: effectiveCwd, env, maxBuffer,
+      if (reader !== undefined && options.input !== undefined) {
+        return await reader.run({ args: effectiveArgs, cwd: effectiveCwd, env, maxBuffer,
           input: options.input, signal: options.signal, onStart });
       }
       const input = options.inputFile === undefined ? undefined : await open(options.inputFile, "r");
