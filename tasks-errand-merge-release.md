@@ -217,7 +217,7 @@ merges give the replay's verdicts, and the reviewed Errands give the same verdic
   is absent where the read cannot say, as for a pull request's own runs and a delivery member's checks, so neither can
   stand in for a required check. No printed result shows it. Task 3.4 passes only on a list that is there and not empty.
 
-### `[ ]` **3.4 Check every condition in one function that needs no word — D8, D12**
+### `[x]` **3.4 Check every condition in one function that needs no word — D8, D12**
 
 - _Goal:_ One function answers every condition about the change and the host from results it was given or read at the
   exact head, so either way to give a merge ahead can use it and neither can skip one.
