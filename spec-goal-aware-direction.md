@@ -729,7 +729,8 @@ A person writes these documents. ARC changes one by itself in three cases and no
   and what the change rests on beside it: which units are open, and what a name means. The write names the state of the
   store at that moment. The store compares it under its own lock and refuses the write when the document or any other
   record has changed since. ARC then looks and decides again, three times in all (`runDecision`). Looking again reads
-  open units only (`openWork`), and by its UID a unit that was open before, so it never grows with finished work.
+  open units only (`openWork`), and by its UID a unit that is not among them: one that has shipped or ended since, or a
+  shipped one that was renamed (§ Cost).
 - **When it cannot make the change, the act's result says so** in one line: which document, why, and the command that
   repairs it. That line goes in the archive's `warnings`, the rename's `advisories` and the split's `notices`. The act
   still succeeds, and nothing tries again by itself.
@@ -1011,13 +1012,16 @@ By the project's rule, a change must not add work that grows with a project's hi
 **One exception to that rule is accepted.** Each document is one more stored record. Whatever the store does for every
 record, refresh, write, sync or publish it does for these two as well, and some of that grows with a project's history,
 as it does for the project inbox. That sentence decides what counts, and this design adds no such reading of its own.
-Three cases are worth naming, and they are not a full list:
+Four cases are worth naming, and they are not a full list:
 
 - **A write to a document,** by a person or by ARC, lists every stored ref, and finished units leave refs behind
   (`readRefTips`). In this repository 665 refs, 449 of them from finished units, took 4 to 5 ms. Editing any other
   stored file costs the same.
 - **The second publish after a landing removed an entry** repeats what every publish reads, the records of finished
   units included (`pullPushBasis`).
+- **A second look at one shipped unit** (A6) costs what the store asks for any shipped record, which it finds among all of
+  them. ARC takes one only when another save lands just as it follows up a rename of a shipped unit, or a landing beside
+  another of the entry's units. The rename took 21 object reads with 2 shipped units and 45 with 8.
 - **The short list at session start** looks through the full listing in memory, finished units included, for the units
   the entries name. It reads nothing more. Such a scan took about 0.1 ms for 1,000 units. `arc status --project` already
   makes one.
