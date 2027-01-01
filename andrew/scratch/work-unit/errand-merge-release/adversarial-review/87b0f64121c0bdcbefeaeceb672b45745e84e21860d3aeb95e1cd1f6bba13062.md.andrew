@@ -1,0 +1,136 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+All paths are relative to this clone's root. It is a disposable copy. The code, its Git config and every other
+repository are read-only for you; write only under `review-probes/`. Do the work yourself; don't delegate it.
+
+Rubric:
+This is a fix check of a task list: it checks the changes made after the second review pass. Gate question: do the
+changes hold? The design unit's Class is Heavy. Check the changes on four axes:
+
+- closure: does each fix resolve its finding?
+- behavioral grounding: `.arc/system/methods/source-grounding.md` at `fold` scope, probe-backed. Read that method whole
+  first.
+- propagation and completeness: that method's sweep, over everything a changed rule governs in the task list, the
+  specification, the notes and source.
+- new failure: did a fix introduce a defect?
+
+Artifacts (paths — read them directly before forming any finding):
+- The two kept versions of each planning artifact. None is tracked; each was copied into this clone.
+  - `review-context/reviewed/tasks-errand-merge-release.md`, `review-context/reviewed/spec-errand-merge-release.md` and
+    `review-context/reviewed/notes-errand-merge-release.md`: as the second pass read them
+  - `.arc/active/current/tasks-errand-merge-release.md`, `.arc/active/current/spec-errand-merge-release.md` and
+    `.arc/active/current/notes-errand-merge-release.md`: as they stand now, the settled artifacts. The notes' section on
+    the review's own history was left out of both copies, since it holds the author's conclusions.
+- Each file's first line, `arc-base`, is a storage marker and no part of the change.
+
+The code to ground against is this clone's commit: `main` as the design unit `host-policy-evidence` landed on it. The
+second pass read that unit's branch before it landed.
+
+Key files, not necessarily complete (under `packages/arc-framework/`):
+- `src/scripts/integration/errand-merge.ts`, `errand-merge-host.ts`, `errand-merge-composition.ts`
+- `src/scripts/review-gate/host-merge-reading.ts`, `host-hold.ts`, `host-merge-await.ts`, `merge-lock.ts`, `merge-method.ts`,
+  `runtime/errand-merge-act.ts`, `runtime/errand-act-closure.ts`, `hosts/github/checks-await.ts`, `hosts/github/host-review.ts`
+- `src/handlers/errand.ts`, `errand-merge-close.ts`, `src/lib/errand/close-runtime.ts`, `close-locus.ts`, `store-runtime.ts`,
+  `terminal-result.ts`
+- `src/lib/change-stats.ts`, `reach-check.ts`, `src/lib/kernel/canonical/canonical-json.ts`
+- `src/scripts/review-gate/policy/review-chunking-command.ts`, `policy/next-pass-facts.ts`, `status-delivery-scope.ts`
+- `arc/system/workflows/arc/supplemental/run-errand.md`
+
+Reference, where an axis or a finding needs it:
+- `.arc/reference/strategies/arc/strategy-task-list-formatting.md`, `.arc/system/rules/DEV-RULES.ARC.md`,
+  `.arc/system/rules/DEV-RULES.PROJECT.md`, `.arc/reference/adr/`
+- `review-context/autonomy-levels/` — copies of the sibling design unit's specification and task list, which these files
+  refer to. They are not under review.
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/agent-briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+The second pass's findings as reported are in `review-context/pass-2-findings.md`, numbered here in their order. The
+approved action on each:
+
+- Finding 1 (tasks Task 3.4): **fix**. Say that the newest check reading is the one kept, and test it.
+- Finding 2 (spec D7): **fix**. Put one sentence back: where the host stops allowing the merge method while the command
+  runs, today's retry stands, and the next run reads the method first. Nothing extra is built.
+- Finding 3 (tasks Tasks 3.1 and 3.2): **reject**. No change.
+- Finding 4 (notes § For the build; tasks Task 3.6): **fix**. Name the archive that holds the review records, say that the
+  second reader's copy must include it, and say that each Errand is read at the head it merged.
+- Finding 5 (spec D3; tasks Task 2.1): **fix**. Say that one read serves all three asks, and test an excluded path that is
+  already committed. No task moves.
+- Finding 6 (spec D8; tasks Task 3.1): **fix**. Make the submodule flag an option that only the new reads pass, and test
+  that review's own count stays the same.
+- Finding 7 (spec D10; tasks Task 4.5): **fix**. Say what each of the two commands answers today when the close's write is
+  refused, and test each.
+- Finding 8 (tasks Task 4.5): **reject**. No change.
+- Finding 9 (tasks Tasks 2.2, 4.4 and 5.3.a): **reject**. No change.
+- Finding 10 (spec D11; notes § The host's review, the draft lock, and a further review pass; tasks Task 4.2): **fix**. Say
+  what happens with a required check that starts only on a ready pull request: ARC says to mark it ready on GitHub, the
+  word still stands, and the merge goes ahead once the check passes. Test a pull request already marked ready. Correct the
+  notes' reasons about a host's required review.
+- Finding 11 (tasks Task 1.3.b; spec Introduction and D7; notes): **fix**. Qualify the digest claim, use the function's
+  present name, and say when a failed required check does not stop today's merge.
+
+Corrections made after those fixes landed, each with what changed:
+
+- Task 5.3.a: a third exception, for a wait that ends with a check unfinished.
+- Spec D2, the terms digest: a sentence on two spellings of one text.
+- Spec § Cross-cutting Considerations, the merge path's other change: the sentence on a refusal before the draft lock is
+  lifted names D7's exception.
+- Spec D8, paths and size: the clause on the design's other reads no longer limits D3's to uncommitted work.
+- Spec D8, the host's review, and § Alternatives & Rationale, the ask for a missing host review: what each says about who
+  requests a review under the draft lock.
+- Notes, the paragraph on four more choices: the sentence on how an offer counts.
+
+No other change was approved since those versions.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape:
+
+findings:
+  - title:      # one line, at most 160 characters
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # the axis it fails, in the rubric's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question, naming the scope, the runner (author | separation-failure |
+                # independent, by source-grounding's rule) and any session files it loaded
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
