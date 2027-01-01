@@ -98,8 +98,8 @@ function copyCommitArgs(workUnit: string, path: string): string[] {
 /** stage the copy on the reviewed head, refusing staged changes beyond it; whether its commit is still owed */
 async function stagePublicationCopy(checkout: Checkout & { workUnit: string }, copy: PublicationCopy): Promise<boolean> {
   const { cwd, exec } = checkout;
-  const staged = (await exec("git", ["diff", "--cached", "--name-only", "--no-renames", "-z", "HEAD"], { cwd })).stdout
-    .split("\0").filter(path => path !== "" && path !== copy.path);
+  const staged = (await exec("git", ["diff", "--cached", "--name-only", "--no-renames", "--ignore-submodules=none", "-z",
+    "HEAD"], { cwd })).stdout.split("\0").filter(path => path !== "" && path !== copy.path);
   if (staged.length > 0) {
     throw new PublicationCopyRefusal(`The index holds staged changes beyond the design copy: ${staged.join(", ")}.`, {
       text: "Set them aside and retry publication, or commit them and review the new head first",

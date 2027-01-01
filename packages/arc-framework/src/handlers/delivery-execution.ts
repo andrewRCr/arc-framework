@@ -142,6 +142,7 @@ import {
   createDeliveryReviewFixCandidatePair,
   observeDeliveryReviewFixCandidateGate,
   prepareDeliveryReviewFixCandidateGate,
+  readDeliveryAuthoredPaths,
   resetDeliveryReviewFixCandidateGate,
 } from "../lib/delivery/review-fix-candidate-gate.js";
 import {
@@ -2426,11 +2427,8 @@ async function executeDeliveryCommand(
       }
     }
     if (expected.requiredFindingPaths.length > 0) {
-      const authoredPaths = (await exec(
-        "git",
-        ["diff", "--name-only", "-z", expected.publishedHead, expected.requestedHead, "--"],
-        { cwd: expected.checkoutPath, objectAccess: "local-only" },
-      )).stdout.split("\0").filter((path) => path !== "");
+      const authoredPaths = await readDeliveryAuthoredPaths(exec, expected.checkoutPath, expected.publishedHead,
+        expected.requestedHead);
       if (!expected.requiredFindingPaths.some((path) => authoredPaths.includes(path))) {
         return { status: "refused" as const, reason: "authoring-rebind-finding-path-missing" };
       }
@@ -3008,13 +3006,8 @@ async function executeDeliveryCommand(
                 : [terminalHead];
               const authoredPaths = observed === null
                 ? undefined
-                : (await exec(
-                    "git",
-                    ["diff", "--name-only", "-z", candidateRoute
-                      ? selected.coordinates.head
-                      : terminalHead, observed.head, "--"],
-                    { cwd: checkoutPath, objectAccess: "local-only" },
-                  )).stdout.split("\0").filter((path) => path !== "");
+                : await readDeliveryAuthoredPaths(exec, checkoutPath,
+                    candidateRoute ? selected.coordinates.head : terminalHead, observed.head);
               const requiredFindingPaths = approvedDispositionSet?.authorizedFindingLoci
                 .map(reviewFixFindingPath)
                 .filter((path): path is string => path !== null) ?? [];

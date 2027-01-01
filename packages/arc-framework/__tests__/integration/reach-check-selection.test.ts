@@ -34,7 +34,8 @@ const entry = (gate: string, other = "push") => `checks:\n  test:store:\n    gat
 it("reads the change from its base to its tree with deletions and without rename pairing", async () => {
   const { calls, run } = select(["docs/notes.md"]);
   expect(await run()).toMatchObject({ form: "reach", suites: [] });
-  expect(calls[0]?.args).toEqual(["diff", "--name-only", "--no-renames", "-z", "--end-of-options", "base", "tree", "--"]);
+  expect(calls[0]?.args).toEqual(["diff", "--name-only", "--no-renames", "--ignore-submodules=none", "-z", "--end-of-options",
+    "base", "tree", "--"]);
 });
 
 it("reaches suites through a path the change deleted", async () => {

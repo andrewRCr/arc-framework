@@ -146,8 +146,10 @@ export async function selectReachCheck(declaration: ReachDeclaration,
  */
 export async function readChangedPaths(git: GitExec, checkoutRoot: string, base: string,
   tree: string | undefined): Promise<string[]> {
-  const { stdout } = await git("git", ["diff", "--name-only", "--no-renames", "--ignore-submodules=none", "-z",
-    "--end-of-options", base, ...tree === undefined ? [] : [tree], "--"], { cwd: checkoutRoot });
+  // without a tree the read covers uncommitted files, where a person's submodule setting holds
+  const { stdout } = await git("git", ["diff", "--name-only", "--no-renames",
+    ...tree === undefined ? [] : ["--ignore-submodules=none"], "-z", "--end-of-options", base,
+    ...tree === undefined ? [] : [tree], "--"], { cwd: checkoutRoot });
   return stdout.split("\0").filter(path => path !== "");
 }
 

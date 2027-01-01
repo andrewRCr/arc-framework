@@ -26,6 +26,13 @@ const OPERATION_MARKERS = [
   "sequencer",
 ] as const;
 
+/** read the paths a correction changed, from the published head to its own, submodules included whatever Git is set to hide */
+export async function readDeliveryAuthoredPaths(exec: GitExec, cwd: string, publishedHead: string, head: string): Promise<string[]> {
+  const { stdout } = await exec("git", ["diff", "--name-only", "--ignore-submodules=none", "-z", publishedHead, head, "--"],
+    { cwd, objectAccess: "local-only" });
+  return stdout.split("\0").filter((path) => path !== "");
+}
+
 /** Observe one exact registered gate only when it is safe for machine rematerialization. */
 export async function observeDeliveryReviewFixCandidateGate(input: {
   readonly exec: GitExec;

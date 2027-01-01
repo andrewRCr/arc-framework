@@ -2,7 +2,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
-import { describe, expect, it, onTestFinished } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { createDeliveryReviewFixReleaseEffectPorts } from "../../src/handlers/delivery-review-fix-release-effects.js";
 import { affectedPaths, resolveChangeSet } from "../../src/lib/change-facts.js";
@@ -11,6 +11,7 @@ import { readMergeCheckPaths } from "../../src/lib/checks/merge.js";
 import { readTreeChange } from "../../src/lib/checks/tree.js";
 import { absorbGitDeliveryChain } from "../../src/lib/delivery/chain-absorption.js";
 import { classifyGitDeliveryTerminalDelta } from "../../src/lib/delivery/git-lifecycle-contribution.js";
+import { readDeliveryAuthoredPaths } from "../../src/lib/delivery/review-fix-candidate-gate.js";
 import { deliveryReviewFixRecordCommitMessage } from "../../src/lib/delivery/review-fix-record-effects.js";
 import { analyzeRevisionOverlap } from "../../src/lib/git/base-overlap.js";
 import { detectForeignArtifactOverlap } from "../../src/lib/git/foreign-artifact-detection.js";
@@ -21,7 +22,7 @@ import { readChangedPaths } from "../../src/lib/reach-check.js";
 import { collectGitCandidateSubject } from "../../src/lib/work-unit/git-candidate-subject.js";
 import { confirmCandidateResponseHeadContinuation } from
   "../../src/scripts/review-gate/runtime/candidate-response-head-continuation.js";
-import { readPublicationHead } from "../../src/scripts/review-gate/runtime/singleton-publication-copy.js";
+import { publishWithDesignCopy, readPublicationHead } from "../../src/scripts/review-gate/runtime/singleton-publication-copy.js";
 import { makeGitExec } from "../helpers/integration.js";
 import { createTempRepoCore, removeGitBackedDir } from "../helpers/temp-repo.js";
 
@@ -128,6 +129,29 @@ describe.each(HIDING)("a submodule change hidden by $setting", hiding => {
     const carrying = await commit("add the design copy and move the submodule");
     expect(await readPublicationHead({ cwd, exec }, base, copy)).toBeNull();
     expect(await continues(carrying)).toBe(false);
+  }, caseLimitMs);
+
+  it("stops publication while it is staged beside the design copy", async () => {
+    const { cwd, exec, git, pin, base } = await repository(hiding);
+    const publish = vi.fn();
+    const ready = { locus: "publication-ready", headSha: base } as Parameters<typeof publishWithDesignCopy>[1];
+    await pin("2");
+    expect(await publishWithDesignCopy({ cwd, exec, workUnit: "example" }, ready, copy, publish)).toMatchObject({
+      status: "rejected", reason: `The index holds staged changes beyond the design copy: ${component}.` });
+    expect(publish).not.toHaveBeenCalled();
+    expect(await git("rev-parse", "HEAD")).toBe(base);
+  }, caseLimitMs);
+
+  it("counts as a delivery correction's own change", async () => {
+    const { cwd, exec, pin, commit, base } = await repository(hiding);
+    await pin("2");
+    expect(await readDeliveryAuthoredPaths(exec, cwd, base, await commit("move the submodule"))).toEqual([component]);
+  }, caseLimitMs);
+
+  it("stays hidden where checks are selected from uncommitted files", async () => {
+    const { cwd, exec, pin, base } = await repository(hiding);
+    await pin("2");
+    expect(await readChangedPaths(exec, cwd, base, undefined)).toEqual([]);
   }, caseLimitMs);
 
   it("keeps a delivery's record commit and closing range from passing as records alone", async () => {
