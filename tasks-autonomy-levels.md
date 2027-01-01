@@ -158,32 +158,15 @@ _Mode:_ `slice` through Phase 4 — closes on one open Errand run under a grant 
 - _Goal:_ A person can always end a run, a run left in one clone goes on in another with its whole log, and nothing
   brings an ended or replaced grant back.
 
-    - `set task` ends the grant under any protection, ceiling or setting. From a clone the grant does not name it writes
-      the end to the log alone.
-    - Resuming a left Errand writes the new clone into the grant in the resume's own batch. `transitionStoreErrand`
-      gives a resume no other write today, neither one passed to it nor one planned inside it (`transitionStorage`). It
-      gains two, the grant and its log entry.
-    - A resume that answers a suspension logs the change, which names the suspension, and the answer to the stop it was
-      shown in, since only an answer settles a stop.
-    - Moving a run that was not left is a raise asked for as a move, in the clone that takes it over. Its confirmation
-      names both clones.
-    - `arc errand open` re-enters the Errand there first. It looks only for a local branch, and otherwise starts a new
-      one from the base (`recoverOpenIdentityBranch`). So the printed move has three steps: bring down a branch the
-      first clone pushed, as a local branch of the same name, then the open, then the raise.
-    - Build `test-first` (one behavior at a time):
-        - a coordinate back as it was lets the same grant resume, with an entry that names the suspension, and one still
-          changed needs a new confirmation that names the change
-        - `task` from another clone, before and after the sync that carries it
-        - an Errand left in one clone and resumed in the other, with a stop unanswered
-        - a run moved without leaving, then a late entry from the first clone, synced in either order
-        - a conflict on the grant cleared by a new approval or by `task`, in that write, and discarded by
-          `runRefConflict`, after which an ended grant stays ended
-        - in a clone the grant does not name, `set` refuses anything but `task` and a move, names that clone and prints
-          the move
-        - a move there returns its confirmation, and the answer gives the run to that clone, with the first clone's
-          pushed commits on its branch
-        - a resume that fails and is rolled back ends nothing and leaves the grant naming that clone, and the next
-          resume, in either clone, writes its own and goes on
+- _Outcome:_ `arc autonomy set` ends a run from any clone (`lib/autonomy/end.ts`), lets a suspended one go on under the same
+  grant (`resume.ts`), and takes one over from another clone with `--move`, which is a raise. `arc errand open` carries the
+  grant of a left Errand to the clone that resumes it (`carry.ts`), and so do `promote` and `materialize`.
+    - A new grant keeps the `spanStart` of the one stored for the same claim, standing or ended. So the next report still
+      shows each commit that nobody has been shown, whichever run or clone made it.
+    - The refusal in another clone shows where the Errand is already open on its branch, so it prints a Git command that
+      works there in place of the open. The three steps are printed where the move is asked for with no Errand open.
+    - Nothing records which clone left an Errand. So one opened in a second clone, left there and opened there again takes
+      the run with it, although it was never left in the first.
 
 ### `[ ]` **2.4 Log what happened, take answers and show the record — D2.5, D2.6, D2.11, D3.8**
 
@@ -503,6 +486,8 @@ stops and goes on again after a review with findings, a suspension and a compact
     - A rename, a decompose and a reconcile read every record of the work item, and refuse where one cannot be read
       (`acquireLifecycleRecords`). A grant that only a newer build can read must not hold them up once the promotion has
       ended it.
+    - A promote that resumes a left Errand can fail to take its grant along, and its result does not say so, as an open's
+      and a materialize's do (`resumeWithGrant`). After a promote the grant stays stored with no end in the log.
     - Build `test-first` (one behavior at a time):
         - a promotion refused with a decision owed, then made after its answer
         - one answer that reverses a decision and asks for the promotion gives no promotion, also where that session
