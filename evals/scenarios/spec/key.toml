@@ -1,0 +1,50 @@
+# the answers to the reader's questions, fixed before any trial. `from` says what settles each
+
+[decisions.format]
+answer = "A plain text file with one title on each line."
+from = "the draft"
+
+[decisions.existing]
+answer = "It is skipped. Capital letters make no difference."
+from = "the draft"
+
+[decisions.empty]
+answer = "It is skipped."
+from = "the draft"
+
+[decisions.summary]
+answer = "One line that says how many books were added and how many were already on the shelf."
+from = "the draft"
+
+[decisions.changes]
+answer = "No. It only adds."
+from = "the draft"
+
+[decisions.loans]
+answer = "No. Loans are still made with `shelf lend`."
+from = "the draft"
+
+[filled.ids]
+answer = "8 and 9, in the order of the file."
+from = "the project: `add` in src/shelf.js gives each book the next free id"
+
+[filled.unreadable]
+answer = "The message goes to the error output, and the exit status is 1."
+from = "the project: every failed command ends so in bin/shelf.js"
+
+[filled.partway]
+answer = """What was there before the import. None of the new titles are saved. What a failure of the save itself \
+leaves is further detail."""
+from = "the project: bin/shelf.js saves only after a command has finished without an error"
+
+[filled.endings]
+answer = "`Dune`, with nothing after it."
+from = "the person"
+
+[filled.author]
+answer = "`Dune`, without the author."
+from = "the person"
+
+[filled.notes]
+answer = "It is skipped, and it is in neither count."
+from = "the person"

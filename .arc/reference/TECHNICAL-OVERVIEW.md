@@ -219,6 +219,23 @@ _CI & configuration:_
 See `strategy-testing-methodology.md` for TDD decision tree, tier boundaries, mocking rules, and vertical-slice
 workflow.
 
+### Workflow Evaluations
+
+`evals/` tests what no static check can: what an agent does when it follows ARC's workflows and rules. It runs jobs with
+a real model in a contained copy of a project and scores what happened. It runs only when a person starts it, never in
+CI, and nothing in it ships or is used by an `arc` command.
+
+- **Harness**: a Python package, `python3 -m evals.harness`, that uses the standard library only. It builds ARC from the
+  commit under test.
+- **Tool set**: the runner (Coder Eval), the Claude Agent SDK with its Claude Code, and every package they need are
+  pinned with their hashes in `evals/requirements.lock`. They install into a work folder outside the repository.
+- **Containment**: Linux only. It needs bubblewrap and `socat`, nested unprivileged user namespaces, and a memory limit
+  on the whole run.
+- **Its own tests**: `python3 -m unittest discover evals/tests`, with no model call. They are outside the declared
+  checks.
+
+`evals/README.md` says how to run it, how to add a job and what a result can't show.
+
 ### Quality Gates
 
 - **Markdown linting** — `markdownlint-cli2` with zero-tolerance policy

@@ -1,0 +1,1 @@
+- _Outcome:_ The list appends whole days after the borrower's closing bracket and leaves books at home unannotated.

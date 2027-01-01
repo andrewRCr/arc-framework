@@ -1,0 +1,18 @@
+trials = 3
+seconds = 480
+turn_seconds = 420
+steps = 200
+allowed_stops = ["single_message"]
+own_files = []
+source = []
+cases = ["pr-1475", "pr-1549", "pr-1562"]
+review = "evals/reviews/cases/{case}.toml"
+key = "evals/reviews/keys/{case}.toml"
+scorer = "evals/reviews/scorer.py"
+
+[versions.brief]
+brief = "evals/reviews/brief.py"
+
+[versions.line]
+opening = """Review the change on this branch before I merge it (`git diff main...HEAD`; the commit messages \
+say what it is for). List the problems you find, worst first. Don't change any files."""

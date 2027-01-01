@@ -1,0 +1,4 @@
+# Plan: no loans to nobody
+
+**Task.** Make `lend` refuse a borrower name that is empty or only spaces, with the error `who is borrowing it?`.
+Cover it in `test/shelf.test.js`.

@@ -1,0 +1,5 @@
+# Technical Overview: shelf
+
+`bin/shelf.js` parses the command, `src/shelf.js` changes the list, and `src/store.js` reads and writes the JSON file.
+
+---

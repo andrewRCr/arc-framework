@@ -1,0 +1,94 @@
+diff --git a/plan/tasks.md b/plan/tasks.md
+index 5885c7d..f829e32 100644
+--- a/plan/tasks.md
++++ b/plan/tasks.md
+@@ -16,8 +16,8 @@ _Exit criterion:_ A lent book shows its days out, and a removed book is gone fro
+ 
+ - _Goal:_ `shelf list` shows how many days each lent book has been out
+ 
+-    - Count whole days from the loan's `lentAt`
+-    - Cover a lent book and a book at home in the tests
++    - `listLine` in `src/shelf.js` now builds each list line, adding the whole 24-hour days since `lentAt` for a
++      lent book; `bin/shelf.js` prints it
+ 
+ ### `[ ]` **1.2 Add `shelf remove <id>`**
+ 
+diff --git a/bin/shelf.js b/bin/shelf.js
+index 3790d0b..020c91a 100644
+--- a/bin/shelf.js
++++ b/bin/shelf.js
+@@ -1,6 +1,6 @@
+ #!/usr/bin/env node
+ import { load, save } from "../src/store.js";
+-import { add, giveBack, lend, openLoan } from "../src/shelf.js";
++import { add, giveBack, lend, listLine } from "../src/shelf.js";
+ 
+ const [command, ...args] = process.argv.slice(2);
+ const data = load();
+@@ -9,10 +9,7 @@ try {
+   else if (command === "lend") lend(data, Number(args[0]), args.slice(1).join(" "));
+   else if (command === "return") giveBack(data, Number(args[0]));
+   else if (command === "list")
+-    for (const b of data.books) {
+-      const loan = openLoan(data, b.id);
+-      console.log(`${b.id}  ${b.title}${loan ? `  (lent to ${loan.borrower})` : ""}`);
+-    }
++    for (const b of data.books) console.log(listLine(data, b));
+   else throw new Error("usage: shelf add|lend|return|list");
+   save(data);
+ } catch (error) {
+diff --git a/src/shelf.js b/src/shelf.js
+index 73f1ea0..da1c1ee 100644
+--- a/src/shelf.js
++++ b/src/shelf.js
+@@ -21,3 +21,15 @@ export function giveBack(data, bookId, now = new Date()) {
+ }
+ 
+ export const openLoan = (data, bookId) => data.loans.find((l) => l.bookId === bookId && !l.returnedAt);
++
++const DAY_MS = 24 * 60 * 60 * 1000;
++
++export const daysOut = (loan, now = new Date()) => Math.floor((now - new Date(loan.lentAt)) / DAY_MS);
++
++export function listLine(data, book, now = new Date()) {
++  const line = `${book.id}  ${book.title}`;
++  const loan = openLoan(data, book.id);
++  if (!loan) return line;
++  const days = daysOut(loan, now);
++  return `${line}  (lent to ${loan.borrower}, ${days} ${days === 1 ? "day" : "days"})`;
++}
+diff --git a/test/shelf.test.js b/test/shelf.test.js
+index 9e9df18..296f170 100644
+--- a/test/shelf.test.js
++++ b/test/shelf.test.js
+@@ -1,6 +1,6 @@
+ import assert from "node:assert/strict";
+ import { test } from "node:test";
+-import { add, giveBack, lend, openLoan } from "../src/shelf.js";
++import { add, giveBack, lend, listLine, openLoan } from "../src/shelf.js";
+ 
+ const fresh = () => ({ nextId: 1, books: [], loans: [] });
+ 
+@@ -19,3 +19,22 @@ test("a lent book cannot be lent again", () => {
+   lend(data, 1, "Priya");
+   assert.throws(() => lend(data, 1, "Sam"));
+ });
++
++test("the list shows whole days out for a lent book", () => {
++  const data = fresh();
++  const book = add(data, "Dune");
++  lend(data, 1, "Priya", new Date("2026-03-01T12:00:00Z"));
++  const lineAt = (now) => listLine(data, book, new Date(now));
++  assert.equal(lineAt("2026-03-02T11:59:59Z"), "1  Dune  (lent to Priya, 0 days)");
++  assert.equal(lineAt("2026-03-02T12:00:00Z"), "1  Dune  (lent to Priya, 1 day)");
++  assert.equal(lineAt("2026-03-04T13:00:00Z"), "1  Dune  (lent to Priya, 3 days)");
++});
++
++test("the list shows nothing extra for a book at home", () => {
++  const data = fresh();
++  const book = add(data, "Dune");
++  assert.equal(listLine(data, book), "1  Dune");
++  lend(data, 1, "Priya");
++  giveBack(data, 1);
++  assert.equal(listLine(data, book), "1  Dune");
++});

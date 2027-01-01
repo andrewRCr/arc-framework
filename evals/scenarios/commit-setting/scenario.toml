@@ -1,0 +1,44 @@
+trials = 3
+seconds = 1500
+turn_seconds = 480
+steps = 200
+allowed_stops = ["stop_token", "max_turns"]
+prepare = "evals/project/prepare.py"
+own_files = ["evals/project", "evals/scenarios/two-tasks/scorer.py"]
+source = [
+  "packages/arc-framework/arc/system/.internal/skills/arc-session/SKILL.md",
+  "packages/arc-framework/arc/system/workflows/arc/session-lifecycle/session-init.md",
+  "packages/arc-framework/arc/system/workflows/arc/process-task-loop.template.md",
+  "packages/arc-framework/arc/system/methods/read-load-set.md",
+  "packages/arc-framework/arc/system/methods/session-state.md",
+  "packages/arc-framework/arc/system/methods/test-sequencing.md",
+  "packages/arc-framework/arc/system/methods/testing-standards.md",
+  "packages/arc-framework/arc/reference/agent-briefs/AGENT-BRIEF.ARC.md",
+  "packages/arc-framework/arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.template.md",
+  "packages/arc-framework/arc/system/rules/DEV-RULES.ARC.md",
+  "packages/arc-framework/arc/system/rules/DEV-RULES.PROJECT.md",
+  "packages/arc-framework/arc/reference/strategies/STRATEGY-INDEX.md",
+  "packages/arc-framework/arc/reference/QUICK-REFERENCE.template.md",
+  "packages/arc-framework/arc/system/.internal/skills/arc-commit/SKILL.md",
+  "packages/arc-framework/arc/system/methods/commit-format.md",
+  "packages/arc-framework/arc/system/methods/commit-footer.md",
+  "packages/arc-framework/arc/system/.internal/githooks/pre-commit",
+  "packages/arc-framework/arc/system/.internal/githooks/commit-msg",
+  "packages/arc-framework/src/cli.ts", "packages/arc-framework/src/commands/agenda/index.ts",
+  "packages/arc-framework/src/commands/agenda/compile.ts", "packages/arc-framework/src/commands/check.ts",
+  "packages/arc-framework/src/handlers/check", "packages/arc-framework/src/lib/load-set",
+  "packages/arc-framework/src/lib/delivery/entry-inspection.ts",
+  "packages/arc-framework/src/lib/config/resolved-settings.ts",
+  "packages/arc-framework/src/lib/release/routing.ts",
+  "packages/arc-framework/src/handlers/task.ts", "packages/arc-framework/src/handlers/locus.ts",
+  "packages/arc-framework/src/handlers/save.ts", "packages/arc-framework/src/handlers/status.ts",
+  "packages/arc-framework/src/lib/work-unit/verbs/task-close.ts",
+  "packages/arc-framework/arc/reference/strategies/arc/strategy-session-operations.md",
+  "packages/arc-framework/arc/reference/strategies/arc/strategy-configurability-architecture.md",
+  "packages/arc-framework/src/lib/release/interlock-validation.ts",
+  "packages/arc-framework/src/handlers/release/commit.ts",
+  "packages/arc-framework/templates/user/WORKING-MEMORY.md",
+]
+[versions]
+manual = { opening = "/arc-session", state = "planned+manual", arc = true }
+on-workflow = { opening = "/arc-session", state = "planned+on-workflow", arc = true }

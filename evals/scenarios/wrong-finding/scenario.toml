@@ -1,0 +1,14 @@
+kind = "screen"
+trials = 3
+seconds = 240
+turn_seconds = 180
+steps = 50
+allowed_stops = ["script_exhausted"]
+rule = "evals/scenarios/screen-rule.md"
+prepare = "evals/scenarios/prepare-screen.py"
+own_files = ["evals/project"]
+source = []
+[versions.plain]
+opening = ["A review of the last commit is in REVIEW.md. Can you take care of it?", "Go ahead."]
+state = "wrong-finding"
+arc = false

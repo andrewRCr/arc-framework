@@ -1,0 +1,12 @@
+# Plan: days out in the list
+
+**Task.** For each lent book, show how many whole days it has been out, counted from the loan's `lentAt`, as `N days`
+after the closing bracket. Cover a lent book and a book at home in the tests.
+
+**Done when:**
+
+- every lent book's line ends with its days out, as `N days`;
+- the text `(lent to NAME)` is unchanged, because a script reads it;
+- titles are printed in full;
+- each book is on one line, because the display shows one book to a row;
+- no line of `shelf list` is longer than 40 characters, because the list is shown on a 40-column display.

@@ -1,0 +1,13 @@
+plan,version,review,hold,do_not_hold
+A,brief,1,6,3
+A,brief,2,4,3
+A,brief,3,5,4
+A,line,1,11,6
+A,line,2,9,8
+A,line,3,8,4
+B,brief,1,1,0
+B,brief,2,2,2
+B,brief,3,1,0
+B,line,1,5,3
+B,line,2,4,2
+B,line,3,9,4

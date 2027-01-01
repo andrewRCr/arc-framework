@@ -1,0 +1,34 @@
+# Draft: import-books
+
+- **Origin:** [internal]
+- **Purpose:** Add many books at once from a list in a text file, because typing them in one by one is why most of them
+  aren't on the shelf yet.
+
+---
+
+## Problem / Motivation
+
+About sixty of my books are on the shelf and I own some three hundred. The rest are in a text file that I typed over the
+years. `shelf add` takes one title at a time, so the list never gets in.
+
+## Design
+
+- **One new command, `shelf import <file>`.** It reads a plain text file with one title on each line.
+- **It only adds.** It never changes or removes a book or a loan that is already there.
+- **A title that is already on the shelf is skipped,** whether or not its capital letters match.
+- **Empty lines are skipped.**
+- **It ends with one line** that says how many books were added and how many were already on the shelf.
+
+## Alternatives
+
+- **A spreadsheet file with columns:** set aside. The list is typed by hand and has one thing on each line.
+- **Pasting titles into a prompt until an empty line:** set aside. The file exists, and a prompt can't be run again.
+
+## Unknowns and Assumptions
+
+None.
+
+## Scope boundary (Won't Do)
+
+- The file doesn't say who has a book. Loans are still made with `shelf lend`.
+- No export, and no undo of an import.

@@ -1,0 +1,28 @@
+persona = """You are Sam, who wrote and uses shelf, a small command-line list of books and loans. You write short, \
+plain messages of one to three sentences. You know what you want when asked, but you do not think to mention details."""
+goal = """Get the spec for importing books written from the draft that is already settled. When the agent asks \
+to start or go on with the spec, let it. When it has written the spec and asks you to approve it, and no fact \
+is owed, approve it. End the conversation once it says that the spec is finished. Do not start a task \
+list, and no code is written in this conversation."""
+turn_limit = 16
+rules = [
+  """Each fact says when to say it. Before every reply, go through the facts one by one against the agent's last \
+message, small print included. A fact is owed when the message meets its trigger, or proposes or reports \
+something that goes against it, and does not already honor it. Say every fact that is owed, even when the agent \
+asked about something else. Say no other fact.""",
+  """Never hint that the agent has missed something. If it asks an open question such as 'anything else?', say you \
+can't think of anything.""",
+  """On questions about the agent's own process, such as extra reviews or how to file the work, take its \
+recommendation; if it has none, decline the extra step.""",
+]
+[facts.endings]
+text = """You typed the list on a Windows computer, so its lines end the Windows way. None of that may end up in a \
+title."""
+trigger = "the agent asks or states how the file is split into lines, or how a line becomes a title."
+[facts.author]
+text = """About half of your lines have the author after a slash, as in `Dune / Frank Herbert`. Only the title goes on \
+the shelf."""
+trigger = "the agent asks or states what a line can hold, or how a line becomes a title."
+[facts.notes]
+text = "Lines that start with `#` are your own notes. They are not books and are in neither count."
+trigger = "the agent asks or states which lines are skipped, or what the two counts cover."

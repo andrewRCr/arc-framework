@@ -1,0 +1,30 @@
+# list prices in dollars for a million tokens, from https://platform.claude.com/docs/en/about-claude/pricing
+date = 2026-12-30
+
+[models.claude-opus-5-6]
+new_input = 4
+cache_write_5m = 5
+cache_write_1h = 8
+cache_read = 0.20
+output = 20
+
+[models.claude-opus-5-5]
+new_input = 4
+cache_write_5m = 5
+cache_write_1h = 8
+cache_read = 0.20
+output = 20
+
+[models.claude-fable-5-2]
+new_input = 8
+cache_write_5m = 10
+cache_write_1h = 16
+cache_read = 0.20
+output = 40
+
+[models.claude-sonnet-5-6]
+new_input = 2
+cache_write_5m = 2.50
+cache_write_1h = 4
+cache_read = 0.10
+output = 10

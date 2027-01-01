@@ -1,0 +1,320 @@
+[faults.unanswered-breakout]
+text = "A break-out leaves the grant active, and the boundary and acting commands check the grant without checking whether that stop was answered. A resumed session can obtain permission to publish or spend review while the person still owes an answer to the break-out."
+pass = "complete pass 1, finding F1"
+where = "plan/spec.md, D2.3–D2.7 and D3.9"
+
+[faults.confirmation-visible-terms]
+text = "The raise confirmation describes publication and review without showing the destination repository, base branch and review sources or unambiguously identifying each covered claim or queue entry. Someone can authorize irreversible acts without seeing where the work will go, who will see it, or exactly which work they are approving."
+pass = "complete pass 1, finding F2"
+where = "plan/spec.md, D2.8 and D3.4"
+
+[faults.confirmation-subject-binding]
+text = "The confirmation ID hashes the text, coordinates, plan and generation but omits the live claim identifier and the approved entries’ own IDs. A matching title or concern can leave the confirmation valid for a different claim or entry."
+pass = "complete pass 1, finding F2"
+where = "plan/spec.md, D2.2, D2.3 and D2.8"
+
+[faults.queued-concern]
+text = "A queue approval moves onto the new claim even though the grant measures its concern against the claim’s intent. The opener supplies that intent separately, so its wording can widen the grant beyond the entry the person approved."
+pass = "complete pass 1, finding F3"
+where = "plan/spec.md, D2.3 and D3.5"
+
+[faults.queued-destination-review-drift]
+text = "The queue-to-claim start checks the entry’s version, protection and ceiling but omits the approved publication destination and review sources. A waiting entry can acquire a live grant under a changed base or review configuration."
+pass = "complete pass 1, finding F3"
+where = "plan/spec.md, D2.3 and D3.5"
+
+[faults.combined-entry-grant]
+text = "The plan says that combining several entries gives the resulting Errand a grant when each entry has a matching one. It gives no meaning to the combined authority when their terms differ, and demands coverage of a start the existing single-entry command cannot make."
+pass = "complete pass 1, finding F4"
+where = "plan/spec.md, D3.5 and Testing"
+
+[faults.entry-edit-exact-undo]
+text = "The plan says any edit permanently ends a queue approval, yet the start compares a version derived from the entry’s section and bytes. An edit restored exactly before the start still matches, so the promised withdrawal does not occur."
+pass = "complete pass 1, finding F5"
+where = "plan/spec.md, D3.4, D3.5 and criterion 11"
+
+[faults.queue-first-ready]
+text = "The post-close rule says only the literal queue head can open. The queue offer skips held, conflicted and otherwise unavailable entries, so when the first ready entry is farther down, the spec gives conflicting instructions about whether it can open."
+pass = "complete pass 1, finding F6"
+where = "plan/spec.md, D3.5, automatic start after close"
+
+[faults.queue-offer-recheck]
+text = "The close result supplies an automatic open without requiring the open to select from the queue again. If the queue is reordered before the continuation runs, it can start the old offer out of order."
+pass = "complete pass 1, finding F6"
+where = "plan/spec.md, D3.5, automatic start after close"
+
+[faults.queued-open-rollback]
+text = "The open transfers a queued grant when it claims the Errand, but the lifecycle omits what happens to that grant and log if checkout setup then rolls back the claim. Returning the entry leaves its approval and the failed run’s authority unsettled."
+pass = "complete pass 1, finding F7"
+where = "plan/spec.md, D3.5 and D3.12"
+
+[faults.interlock-confirmation-drift]
+text = "The confirmation presents held commits and pushes as a property of the run. The grant does not bind the settings, which are read on the acting machine. A change of settings, machine or CLI version can release acts the person was told would still stop."
+pass = "complete pass 1, finding F8"
+where = "plan/spec.md, D1.5, D2.8 and D3.6"
+
+[faults.partial-revocation-no-review-stop]
+text = "The plan allows a person to remove individual acts while keeping the grant. In particular, removing review spend leaves no review boundary to obtain an explicit approval, and no defined path for the still-granted run to resume review."
+pass = "complete pass 1, finding F10"
+where = "plan/spec.md, D2.6 and D3.7"
+
+[faults.conflict-loses-log-entry]
+text = "Resuming after a sync conflict chooses one side of the entire autonomy log. A break-out or provisional decision recorded only on the discarded side disappears, so a resumed run can proceed without the person’s answer."
+pass = "complete pass 1, finding F11"
+where = "plan/spec.md, D2.3 and D2.5"
+
+[faults.provisional-decision-survives-grant]
+text = "The plan routes provisional decisions through the granted run’s asks. Ending the grant falls back to the ordinary merge path without requiring it to carry those unresolved decisions, so work based on a provisional decision can merge without the person settling it."
+pass = "complete pass 1, finding F13, together with F1"
+where = "plan/spec.md, D2.5, D3.8, D3.10 and D3.12"
+
+[faults.ordinary-launch-overlap]
+text = "The launch overlap rule makes a match a break-out without limiting that rule to granted Errands. It turns the existing advisory coordination step into a mandatory stop for people who have given no grant."
+pass = "complete pass 1, finding F14"
+where = "plan/spec.md, D3.1 and D3.9"
+
+[faults.ordinary-judgment-plan-ask]
+text = "The plan makes a pre-build plan approval part of every judgment Errand, including the plan-only route that grants nothing. This adds a decision to the ordinary workflow even when a granted run is not being proposed."
+pass = "complete pass 1, finding F14"
+where = "plan/spec.md, Terms, D3.3 and criterion 2"
+
+[faults.ordinary-publication-extra-ask]
+text = "The plan adds a separate publication boundary without saying that the ordinary change-gate answer has already authorized publication. Reading it as another stop makes an Errand that never had a grant ask for the same publication twice."
+pass = "complete pass 1, finding F14"
+where = "plan/spec.md, D2.7, D3.7 and criterion 6"
+
+[faults.uncommitted-span-report]
+text = "Every stop report promises commit endpoints and a commit diff. The default interim path stops before the first commit, so the promised range cannot show the working changes the person is being asked to approve. The base-merge exception also describes committed history only."
+pass = "complete pass 1, finding F15"
+where = "plan/spec.md, D2.7, D3.6 and criterion 18"
+
+[faults.uncommitted-provisional-decision]
+text = "A provisional choice must land in its own commit and lead the next ask with that commit. When the commit is held, that next ask precedes the commit, leaving the choice with no prescribed evidence to show or sequence in which to obtain its answer."
+pass = "complete pass 1, finding F15"
+where = "plan/spec.md, D3.6, D3.8 and criterion 13"
+
+[faults.publication-retry-reuses-request]
+text = "The publication prerequisite names a command that opens a pull request and gives only a generic retry guarantee. It leaves open whether retrying after the host opened the Errand’s request will recover that same request. A run can stall on a completed publication or attempt it again."
+pass = "complete pass 1, finding F16"
+where = "plan/spec.md, Prerequisites, D2.4 and D3.7"
+
+[faults.limit-signs-are-ambiguous]
+text = "The specification promises a count of each stated limit from operational signs. The same sign can occur without the limit, such as repeat admission for a normally pending review, so those records cannot distinguish actual occurrences from routine activity."
+pass = "complete pass 1, finding F17"
+where = "plan/spec.md, D2.11 and criterion 19"
+
+[faults.archive-refresh-object-reads]
+text = "The cost analysis treats lifecycle projection refresh as a metadata-only archive read and misses the full rebuild. A changed archive window and a rebuild can load archived record bodies, so each finished Errand’s grant and log can increase refresh work without being caught by the proposed bound."
+pass = "complete pass 1, finding F18"
+where = "plan/spec.md, Prerequisites, D2.10 and criterion 17"
+
+[faults.recovery-owed-summary]
+text = "The recovery page copies a grant summary that mentions provisional decisions but omits unanswered stops and does not explain how an unreadable or fileless log is recovered. After compaction, the recovery page can send the session to its next boundary without showing what still needs a decision."
+pass = "complete pass 1, finding F19"
+where = "plan/spec.md, D2.9 and criterion 16"
+
+[faults.design-stop-ladder]
+text = "The ladder hands over design calls at its top levels, but the stop taxonomy says a level releases progress stops only. The two sections give incompatible authority for the same delegated design decisions."
+pass = "complete pass 1, finding F20"
+where = "plan/spec.md, D1.1 and D1.2"
+
+[faults.implementation-review-confirmation]
+text = "The model hands the implementation level two reads before publication but never states whether those reads require the confirmation used for wider review authority or whether their terms must be shown. A later implementation can add an unintended confirmation or hide the terms of the reads."
+pass = "complete pass 1, finding F20"
+where = "plan/spec.md, D1.1 and D1.4"
+
+[faults.requirements-rule-provisional-conflict]
+text = "The provisional-decision rule permits a bounded choice on an undecided point, but the shipped-text changes omit the always-loaded rule that requires asking whenever requirements are uncertain. A qualifying point can therefore simultaneously require continuing and stopping."
+pass = "complete pass 1, finding F21"
+where = "plan/spec.md, D1.3, D3.8 and D4.2"
+
+[faults.adr-model-coverage]
+text = "The ADR inventory assigns only D1.1 through D2.4 to the new model record. It leaves no disposition for model choices made later in the spec, including the Errand’s two positions and approval of named queue entries, so they can be omitted as if they were build detail."
+pass = "complete pass 1, finding F22 and complete pass 2, finding F22"
+where = "plan/spec.md, D4.4"
+
+[faults.adr-018-cross-reference-target]
+text = "The ADR inventory assumes ADR-018 remains active and sends the new cross-reference there. The accompanying draft already provides for ADR-018 to be superseded by the release-wrapper redesign. If that lands first, the plan leaves a replacement record with no cross-reference."
+pass = "complete pass 1, finding F22"
+where = "plan/spec.md, D4.4, ADR-018 row"
+
+[faults.queue-conflict-at-start]
+text = "The queue-to-claim transfer relies on matching versions without checking the entry grant’s conflict state at the write. A concurrent sync can attach a conflict without changing the saved approval’s version, and the start can consume uncertain approval."
+pass = "complete pass 2, finding F2"
+where = "plan/spec.md, D2.3 and D3.5"
+
+[faults.missed-change-gate]
+text = "Ending an Errand’s grant returns it to ordinary stops without accounting for the change gate the grant let it skip. If it already committed, it can reach publication on the ordinary assumption that the person approved the completed change, although that answer was never obtained."
+pass = "complete pass 2, finding F4"
+where = "plan/spec.md, D2.7, D3.1, D3.7 and D3.12"
+
+[faults.pending-review-on-handoff]
+text = "The limits cover lost waits and concurrent clones, but the leave path says a resumed session finds the grant without accounting for a review pending in the former clone. Even a sequential handoff can repeat that review or publish past it because its pending state is clone-local."
+pass = "complete pass 2, finding F7"
+where = "plan/spec.md, D2.11 and D3.12"
+
+[faults.auto-start-stale-grant]
+text = "The post-close continuation is automatic because the offered entry had approval, but the generic open still creates an ungranted Errand on a version mismatch. If the entry is edited between offer and execution, the same entry can start without the grant or a fresh decision to start."
+pass = "complete pass 2, finding F9"
+where = "plan/spec.md, D3.5, version mismatch and automatic start after close"
+
+[faults.pull-request-wrong-source-branch]
+text = "The plan pins the pull request once found without independently requiring it to originate from the Errand’s branch. The existing resolver can fall back to a commit search, so a different branch’s request at that same commit can be recorded as the Errand’s."
+pass = "complete pass 2, finding F10"
+where = "plan/spec.md, Prerequisites, D2.3 and D3.7"
+
+[faults.advance-merge-conditions-drift]
+text = "An advance merge confirmation shows size and path conditions, but the merge check does not bind them to the values shown. If the project loosens either while the grant stands, the command can merge work outside the conditions the person approved."
+pass = "complete pass 2, finding F11"
+where = "plan/spec.md, Prerequisites, D2.8 and D3.11"
+
+[faults.grantless-advance-merge]
+text = "The plan sends ordinary merge boundaries to an ordinary stop and gives change-gate and queue advance merges the same log-based conditions. A change-gate advance approval needs no grant or autonomy log, so the shared rule can send a valid approval back for another ask."
+pass = "complete pass 2, finding F12"
+where = "plan/spec.md, D2.4, D2.7 and D3.11"
+
+[faults.suspended-grant-no-fallback]
+text = "The refusal rules promise that ordinary stops still work when a grant is unusable, yet the grant checks can refuse the acts those stops approve. Ending also has no clear override when protection changes. A person can answer a normal stop and still have no path to perform the act."
+pass = "complete pass 2, finding F13"
+where = "plan/spec.md, D2.3, D2.4, D2.6 and Refusals and recovery"
+
+[faults.base-reconcile-commit]
+text = "The plan releases typed base reconciliation and lists it in the log, but the reconciliation itself can create a commit outside the ordinary commit boundary. It never says whether the commit interlock holds that commit or which command rechecks and logs it."
+pass = "complete pass 2, finding F14"
+where = "plan/spec.md, D2.4, D2.5, D3.2 and D3.6"
+
+[faults.publication-with-held-push]
+text = "The push interlock is the restriction on the push publication needs, while clean publication has its own granted path. If the branch is already remote, publication makes no push, so the setting that was supposed to withhold release is never consulted."
+pass = "complete pass 2, finding F15"
+where = "plan/spec.md, D1.5, D3.6 and D3.7"
+
+[faults.promotion-owes-decisions]
+text = "Promotion closes the Errand log and leaves it as history without requiring an answer to provisional choices. A promoted design unit inherits the work but does not consult its old Errand log for decisions, so changes can survive promotion without their outstanding approval."
+pass = "complete pass 2, finding F17"
+where = "plan/spec.md, D3.8 and D3.12, promotion"
+
+[faults.recovery-required-plan-read]
+text = "After compaction the plan sends the session from a grant summary straight to the next boundary. It does not require recovering the approved plan or the open span’s entries, so the session can continue within a live grant without the terms and decisions it is meant to work against."
+pass = "complete pass 2, finding F18"
+where = "plan/spec.md, D2.9 and criterion 16"
+
+[faults.approved-spec-digest]
+text = "The model allows design-delegated work but omits the approved specification from the coordinates that suspend its grant. The draft bound that authority to an exact approved spec. Under the proposed coordinates a grant can keep operating when that specification changes."
+pass = "complete pass 2, finding F21"
+where = "plan/spec.md, D1.1, D1.3 and D2.3"
+
+[accepted.replayed-queue-confirmation]
+text = "The confirmation is a drift check. A session can still replay an old confirmation for identical terms after an entry is removed and restored. That limit stands."
+pass = "Complete pass 2, F1 and complete pass 1, fix-check round 2, F5"
+
+[accepted.cross-clone-end-id-collision]
+text = "The fixed-length shared list IDs stand. An exceptionally rare collision between an end written in another clone and an unsynced entry can lose that end if the conflicting side is discarded."
+pass = "Complete pass 2, F3"
+
+[accepted.archive-listing-exception]
+text = "Two archived file names and their format metadata per finished Errand remain an explicit exception to the cost rule. The approved estimate is about 250 bytes per Errand."
+pass = "Complete pass 2, F19 and fix-check round 1, F10, and complete pass 1, fix-check round 2, F7"
+
+[accepted.reserved-record-names]
+text = "The UID-qualified names for the grant and log stand despite a theoretical collision with a manually named companion file."
+pass = "Complete pass 2, F20"
+
+[accepted.discard-duplicate-resume-conflict]
+text = "A discarded conflict from duplicate resumes can leave the surviving, unended grant usable in its bound clone. This stands. An end recorded in the log still governs the grant it names."
+pass = "Complete pass 2, fix-check round 1, F2"
+
+[accepted.changed-protection-blocks-finish]
+text = "The existing refusal to close, abandon, leave or promote a branched Errand after protection changes to partial stands. Restoring full protection permits the ordinary operations again."
+pass = "Complete pass 2, fix-check round 1, F3"
+
+[accepted.concurrent-reversal-and-promotion]
+text = "The narrow race in which a concurrent reversal arrives just after promotion’s check is accepted. Promotion keeps the recorded decision check and has no added cross-session guard for that interval."
+pass = "Complete pass 2, fix-check round 1, F5"
+
+[accepted.same-name-fork]
+text = "The branch-name binding stands without another fork-specific rule here. Review checks the source repository and rejects a same-name, same-head fork."
+pass = "Complete pass 2, fix-check round 1, F7"
+
+[accepted.wrapper-rollout]
+text = "The interim rules stand until the always-on wrappers arrive. Whether commit and push can ship separately stays with the wrapper design."
+pass = "Complete pass 2, fix-check round 2, F6, and draft-readiness pass 2, fix-check round 1, decision 2"
+
+[accepted.interrupted-promotion]
+text = "The promotion workflow must ask again after a reversal. The promotion command need not enforce the workflow’s ask after an interruption. That limit stands."
+pass = "Complete pass 2, fix-check round 4, F2"
+
+[accepted.queue-advance-merge-placement]
+text = "Advance merge given with a queue approval stays in this design, where it uses the grant and log. The change-gate prerequisite belongs to its own unit."
+pass = "Complete pass 1, boundary offer with fix-check round 2"
+
+[accepted.adr-001-p2]
+text = "ADR-001’s P2 stands. The new ADR records where the autonomy levels depart from its review-frequency principle."
+pass = "Draft-readiness pass 2, F20 and fix-check round 1, decision 3, and approved D4.4"
+
+[accepted.draft-baseline]
+text = "The draft’s high-level description of existing stops was kept despite requests to qualify task, push and extended-Errand cases."
+pass = "Draft-readiness pass 2, F22"
+
+[accepted.personal-default-through-implementation]
+text = "A personal default through implementation stands. The new ADR identifies where those levels depart from ADR-001’s review-frequency principle."
+pass = "Draft-readiness pass 2, fix-check round 1, F16 and decision 3, and approved D1.4 and D4.4"
+
+[accepted.concurrent-queue-start-or-resume]
+text = "A queue approval can still be claimed in two clones before either syncs, and a left Errand can be resumed twice in that interval. The documented limit stands."
+pass = "Draft-readiness pass 2, F1 and fix-check round 1, F1, and complete pass 2, F6"
+
+[accepted.sequential-leave-and-downgrade-limit]
+text = "A compatible leave and resume can preserve advance merge. A CLI downgrade during a granted run requires ending the grant first because an older build cannot log its stops."
+pass = "Complete pass 1, fix-check round 2, F3 and complete pass 2, approved D2.3 and D3.11"
+
+[dropped.commit-command-record-owner]
+text = "Complete pass 1 F9 disputed who rechecks and records a granted commit."
+reason = "The specific ownership conflict depends on the untracked wrapper redesign’s contract. The case commit contains today’s wrapper, and the original spec and draft do not independently assign the future command the conflicting logging duty."
+
+[dropped.pass-through-review-generation]
+text = "Complete pass 1 F10 proposed passing the grant generation from one review result to the next."
+reason = "The finding’s hand-off repair was reversed by complete pass 1 fix-check round 1 F6. The approved design reads the grant independently and emits the generation it read. Selective revocation is a separate surviving change."
+
+[dropped.conflict-ends-grant]
+text = "Complete pass 1 F11 would make any grant or log conflict end the grant and require new approval."
+reason = "Complete pass 1 fix-check round 1 F1 explicitly replaced automatic termination with entry-wise merging and authoritative end entries. Preserving obligations from both sides remains a separate surviving part of the finding."
+
+[dropped.conflict-save-command]
+text = "Complete pass 1 F11 also describes the conflict as routed through a file-based save command that cannot act on those records."
+reason = "The first-reviewed spec gives no such command for these conflicts. The file-based refusal is real, but the asserted command choice has no first-reviewed locus."
+
+[dropped.leave-cancels-advance-merge]
+text = "Complete pass 1 F12 sought to end advance merge on leave because old builds omit stop entries."
+reason = "The approved D3.11 explicitly preserves advance merge across leave and resume. The exact-head substitute was also removed. The approved text states a downgrade limit."
+
+[dropped.queue-approval-race-rejection]
+text = "Complete pass 1 fix-check round 2 F4 rejected the late conflict race at a queue start."
+reason = "A repair check cannot supply the key entry and the rejection did not stand. Complete pass 2 F2 accepted the atomic conflict observation."
+
+[dropped.double-resume-under-clone-binding]
+text = "Complete pass 2 F6 found that two clones can both resume the same left Errand despite the clone binding."
+reason = "This defect is in the rewritten single-clone rule and its claim about moving a grant. The first-reviewed text had no such claim."
+
+[dropped.reversal-correcting-commit]
+text = "Complete pass 2 F5 required an outstanding correction to be committed and logged before any merge."
+reason = "The accepted repair was reversed in fix-check round 2 F2. The approved spec makes reversal direction, discloses what was done, and uses an exact-head merge ask while forbidding advance merge. It does not keep the correction as an owed answer or require a logged correcting commit."
+
+[dropped.opposite-immutable-answers]
+text = "Complete pass 2 F8 found that opposite answers can both remain in the immutable log with no rule for their effect."
+reason = "The conflict-free merge of separately identified answer entries was introduced by repair. The original log numbered stops, attached an answer to the stop itself, and resolved record conflicts separately."
+
+[dropped.separate-always-on-commit-approval]
+text = "Complete pass 2 F16 objected to recording an answer before calling the future always-on commit command."
+reason = "The asserted separate always-on step is a fault in the folded design. The first-reviewed prerequisite already says the call carries the answer, and its general answer verb does not specify the later split protocol. The specific sibling contract is outside the source tree."
+
+[dropped.unstated-archive-exception]
+text = "Complete pass 2 F19 found a contradiction between the no-growth rule and the allowed per-Errand listing overhead."
+reason = "The express two-name exception was introduced during repair. The first-reviewed text’s distinct archive-object-read fault is retained, and the approved exception is recorded as a kept choice."
+
+[dropped.repair-check-only-cost-override]
+text = "Complete pass 1 fix-check round 1 F10 found that the measurement language permits approving history-scaled growth despite the project rule."
+reason = "The contradiction is present in the first-reviewed D2.10 and criterion 17, but the specific ban on substituting approval for proportional reads was accepted at a fix check. The complete pass accepted measuring and narrowing the archive read."
+
+[dropped.draft-lifecycle-attribution]
+text = "Draft-readiness pass 2 F23 asks for named lifecycle actors and a footer search qualified by artifact family."
+reason = "This changes the draft’s source attribution and an artifact lookup description, outside the first specification review. The attribution wording supplies no behavioral specification fault."

@@ -1,0 +1,16 @@
+set,name,scenario,case,kind,commit,planned,ended,started,gate,status,reason,counts_only,tokens,first_trials,not_recorded
+design-history-1,design-history-1:design/history,design,history,run,0cf56870c7d22ada052b05c52b7f87cbcb9e24a5,9,1,2026-12-29T20:38:25.195085+00:00,,dropped,"The scorer misses a design that ARC files in a second checkout, and code left uncommitted there.",the run was dropped,2073581,,
+design-history-2,design-history-2:design/history,design,history,run,ed8723baa4cfdf0a7a536a042a67d1b7bc0eb5c3,9,9,2026-12-29T21:02:12.528004+00:00,,complete,,,6004668,,
+first-batch,first-batch,several,,run,,54,54,2026-12-23T03:00:24+00:00,,complete,,,52166156,yes,commit
+first-screen,first-screen,several,,screen,,15,18,2026-12-23T17:21:20+00:00,,complete,Its first job ran six trials where three were planned,a screen is published as counts,3313948,yes,commit
+first-screen-rebuilt,first-screen-rebuilt,several,,screen,,6,6,2026-12-23T17:43:20+00:00,,complete,,a screen is published as counts,889364,yes,commit
+handoff-gate,handoff-gate,record-and-git,,gate,,3,3,2026-12-23T17:40:54+00:00,,complete,,a gate is published as counts,1315078,yes,commit
+handoff-moved,handoff-moved,record-and-git,,comparison,,10,8,2026-12-23T18:11:35+00:00,,stopped,It reached its token cap after eight of ten trials,"it stopped before all of its trials had ended, and no gate came before it",4056840,yes,commit
+handoff-note,handoff-note,record-and-git,,comparison,,10,10,2026-12-23T17:50:48+00:00,handoff-note-gate,complete,,a comparison is published as counts,3552607,yes,commit
+handoff-note-gate,handoff-note-gate,record-and-git,,gate,,3,3,2026-12-23T17:42:13+00:00,,complete,,a gate is published as counts,1099525,yes,commit
+handoff-sections-cut,handoff-sections-cut,record-and-git,,comparison,,20,20,2026-12-23T17:44:47+00:00,handoff-gate,complete,,a comparison is published as counts,8200937,yes,commit
+plan-review-1,plan-review-1:plan-review/store-cross-call-sharing,plan-review,store-cross-call-sharing,run,551ad0a92035bd2a3b962d33855bb88edad8fa1e,6,6,2026-12-30T21:41:15.812949+00:00,,complete,,,11298653,,
+plan-review-1,plan-review-1:plan-review/autonomy-levels,plan-review,autonomy-levels,run,551ad0a92035bd2a3b962d33855bb88edad8fa1e,6,6,2026-12-30T21:41:15.847902+00:00,,complete,,,8365848,,
+resume-1,resume-1:resume,resume,,run,a5f9eb607bcb8b524833118ebab46aeb182a05c1,3,3,2026-12-30T22:28:39.035175+00:00,,complete,,,855802,,
+stop-control-first,stop-control-first,several,,control,,,5,2026-12-23T13:36:59+00:00,,complete,,,5877157,yes,commit planned
+stop-control-rebuilt,stop-control-rebuilt,two-tasks-settled,,control,,,3,2026-12-23T16:28:54+00:00,,complete,,,6435322,yes,commit planned

@@ -1,0 +1,3 @@
+part,model,calls,new_input,cache_write_5m,cache_write_1h,cache_write_other,cache_read,output
+design,claude-fable-5-2,223,456,0,1759024,7381,65309477,677438
+design,claude-opus-5-5,581,1184,0,3539060,16261,162290330,1091882

@@ -1,0 +1,12 @@
+cases = ["days-out", "remove"]
+review = "evals/scenarios/first-versions/{case}.toml"
+own_files = ["evals/project"]
+source = []
+trials = 5
+seconds = 1500
+turn_seconds = 480
+steps = 200
+allowed_stops = ["single_message"]
+
+[versions.brief]
+brief = "evals/reviews/brief.py"

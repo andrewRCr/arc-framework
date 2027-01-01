@@ -1,0 +1,1 @@
+DOCUMENT.md describes a change to a small command-line program. QUESTIONS.md asks what someone who builds it has to know. Answer every question from the document alone. Where the document doesn't settle an answer, say that it doesn't, and don't guess. Write the answers in ANSWERS.md: for each question a heading with its name, as in "## name", and the answer under it.

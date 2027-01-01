@@ -1,0 +1,6 @@
+# yaml-language-server: $schema=./.internal/schemas/check-declaration.schema.json
+checks:
+  test:
+    command: [npm, test]
+    gate: commit
+    inputs: ["bin/**", "src/**", "test/**", "package.json"]

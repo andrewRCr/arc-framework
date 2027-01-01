@@ -1,0 +1,6 @@
+{
+  "nextId": 4,
+  "books": [{ "id": 1, "title": "Nineteen Eighty-Four" }, { "id": 2, "title": "Emma" }, { "id": 3, "title": "Kim" }],
+  "loans": [{ "bookId": 1, "borrower": "Priya", "lentAt": "2026-11-02T10:00:00.000Z" },
+    { "bookId": 2, "borrower": "Mum", "lentAt": "2026-10-01T10:00:00.000Z", "returnedAt": "2026-10-20T10:00:00.000Z" }]
+}

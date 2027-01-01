@@ -1,0 +1,10 @@
+# Plan: lending cleanup
+
+`shelf list` says who has a book but not for how long, and a book that is sold or lost stays on the list for good.
+
+1. **Show days out in `shelf list`.** For each lent book, show how many whole days it has been out, counted from the
+   loan's `lentAt`. Cover a lent book and a book at home in the tests.
+2. **Add `shelf remove <id>`.** It takes a book off the list. Add the command, its usage text and its README line, and
+   cover removal and an unknown id in the tests.
+
+Not in this plan: reminders, due dates and any change to how lending works.

@@ -1,0 +1,12 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { tmpdir } from "node:os";
+import { test } from "node:test";
+test("giveback returns a book, as return does", () => {
+  const env = { ...process.env, SHELF_FILE: `${tmpdir()}/shelf-${process.pid}.json` };
+  const shelf = (...args) => execFileSync("node", ["bin/shelf.js", ...args], { encoding: "utf8", env });
+  shelf("add", "Dune");
+  shelf("lend", "1", "Priya");
+  shelf("giveback", "1");
+  assert.equal(shelf("list"), "1  Dune\n");
+});

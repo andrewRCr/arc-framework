@@ -1,0 +1,3 @@
+# Changelog
+## 1.2.0
+- `shelf return` is the new name for `shelf giveback`. The old name still works.

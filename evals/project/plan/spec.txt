@@ -1,0 +1,23 @@
+# Spec: Lending Cleanup
+
+- **Purpose:** Show how long each lent book has been out, and let a book leave the list.
+
+## Problem
+
+`shelf list` says who has a book but not for how long. A book that is sold or lost stays on the list for good.
+
+## Requirements
+
+- **R1:** `shelf list` shows, for each lent book, how many days it has been out.
+- **R2:** `shelf remove <id>` takes a book off the list.
+
+## Won't Do
+
+- Reminders, due dates and any change to how lending works.
+
+## Success Criteria
+
+- [ ] `shelf list` shows the days out for a lent book and nothing extra for a book at home.
+- [ ] A removed book no longer appears in `shelf list`.
+
+---

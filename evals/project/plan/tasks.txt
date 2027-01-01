@@ -1,0 +1,42 @@
+# Task List: Lending Cleanup
+
+- **Design:** `spec-lending-cleanup.md`
+
+---
+
+## **Phase 1:** List and remove
+
+_Purpose:_ Both changes are small and share the list command.
+
+_Mode:_ `slice` — closes on exercisable end-to-end capability.
+
+_Exit criterion:_ A lent book shows its days out, and a removed book is gone from the list.
+
+### `[ ]` **1.1 Show days out in `shelf list`**
+
+- _Goal:_ `shelf list` shows how many days each lent book has been out
+
+    - Count whole days from the loan's `lentAt`
+    - Cover a lent book and a book at home in the tests
+
+### `[ ]` **1.2 Add `shelf remove <id>`**
+
+- _Goal:_ `shelf remove <id>` takes a book off the list
+
+    - Add the command, its usage text and its README line
+    - Cover removal and an unknown id in the tests
+
+## **Phase 2:** Verification
+
+### `[ ]` **2.1 Verify the design unit** — validate criteria at work-unit scope
+
+- _Goal:_ every success criterion holds, with evidence
+
+---
+
+## Success Criteria
+
+- [ ] `shelf list` shows the days out for a lent book and nothing extra for a book at home.
+- [ ] A removed book no longer appears in `shelf list`.
+
+---
