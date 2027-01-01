@@ -17,7 +17,7 @@
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** activate-design-unit Step 4 — Publish the work branch
+- **Next Action:** Start Task 1.1 — Read and write the log's entries through one parser
 
 - **State at Handoff:** `4502abc188dd6616715649533956943ff428a513`
 - **Commit at Handoff:** `a0045fc2d282f916710db52d8474132cb4511ca5`
