@@ -62,9 +62,9 @@ cost test names every read that grows with finished logs.
           backticks around one pattern, and a note after the list that ends in a bracket.
 
     - `[x]` **1.3.b Read them at a commit, with a digest of what was shown**
-        - `readGivenAheadSettings` in `src/lib/merge-given-ahead/settings.ts` takes a commit and gives on, off or unread. It
-          fetches nothing, and a file that is not UTF-8 is unread. The folder knows nothing of a stored word, since both
-          ways to give a merge ahead use it. `matchesGlob` is exported and escapes `?`.
+        - `readGivenAheadSettings` in `src/lib/merge-given-ahead/settings.ts` takes a commit and gives on, off or
+          unread. It fetches nothing, and a file that is not UTF-8 is unread. The folder knows nothing of a stored
+          word, since both ways to give a merge ahead use it. `matchesGlob` is exported and escapes `?`.
 
 ### `[ ]` **1.4 Measure what a finished log costs every ordinary command — Cross-cutting: Cost**
 
