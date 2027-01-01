@@ -300,7 +300,7 @@ below).
    read whole.
 3. Find the standing word (D6) and complete the request with its method and policy fingerprint.
 4. Run today's sequence in its own order, up to the last read before the draft lock is released. It answers as it does
-   today, but for the one refusal named under Results.
+   today, but for the three failures named under Results.
 5. Check the conditions (D8).
 6. Write the act entry (D10), made against the version of the log that step 2 read (`observations` on the store's
    batch).
@@ -344,14 +344,13 @@ wait for.
   wait for checks (`arc review checks await`) or the merge gave it, except a `stop` whose own step merges the base in. A
   failed check found by the wait is one. A result that waits, retries or completes brings no ask and writes no ending,
   whatever it reports, since the merge reads every condition again.
-- **A refusal that is one of D8's failures asks, until the draft lock is lifted.** Where the command answers one of them
-  with a retry or a stop, as it may for a failed check, a missing required review or a review that asks for changes, it
-  answers this request with `approval-needed` and names the condition. Once the lock is lifted, today's results stand.
-  The next run reads every condition again, and asks where one still fails. One failure gets today's retry before then
-  too: a merge method the host stops allowing while the command runs (`retryForBranchRules`). The next run reads the
-  method first, and asks (`resolveApprovedMethod`).
+- **A failed check, a missing required review and a review that asks for changes each ask, until the draft lock is
+  lifted.** Where the command's answer names one of them, with a retry or a stop, it answers this request with
+  `approval-needed` and names the condition. Once the lock is lifted, today's results stand. The next run reads every
+  condition again, and asks where one still fails.
 - **Every other state today's command can answer keeps its meaning.** `review-closure-open`, `awaiting-checks` and
-  `host-pending` are halts already: the word stands and no ask comes. A step that repeats the merge repeats the
+  `host-pending` are halts already: the word stands and no ask comes. `host-pending` is also the answer where the branch
+  stops allowing the merge method during the run (`retryForBranchRules`). A step that repeats the merge repeats the
   `given-ahead` request.
 - **Every result that asks for an approval on this path has `ask --at other` as its step,** today's
   `invalidated / request-approval` included. The ending it writes ends the word before the ask is shown. So the merge
@@ -392,9 +391,9 @@ All are read by the command at the exact head. Each passes only on a result it r
   changed submodule. Only this design's reads use the option, so what the functions' other callers read does not change.
   Every other read of changed paths this design makes passes the flag too, D3's and D9's included. A binary file counts
   as no lines, so the size condition does not bound one. A range with no single merge base fails both.
-- **Method is this step's own condition,** read by `resolveMergeMethod`. Today's sequence makes the same comparison and
-  answers `merge-method-moved`. It is repeated here so that it holds if that sequence stops making it (§ Cross-cutting
-  Considerations, the merge path's other change).
+- **Method is this step's own condition,** read by `resolveMergeMethod`. Today's sequence compares the method alone and
+  answers `merge-method-moved`. The fingerprint is compared here too, since nobody has looked at the pull request since
+  the word was given (§ Cross-cutting Considerations, the merge path's other change).
 - **Review's rules stay review's.** The answer is the closure today's merge goes by (`readActReviewClosure`). The
   condition reads four facts and restates none of what decides them: `review.standard_sources` is not empty, `blockers`
   is empty, `codeBar` is present, and `acceptedStop` is not of kind `holds`. The first is read on its own because the
@@ -474,7 +473,7 @@ The command that closes the Errand (`closeFullProtectionErrand`) writes it in th
 neither is stored without the other, whether that is `arc errand merge` or `arc errand close`. A close that runs again
 and finds the entry writes no second one. If the write is refused, the claim is not retired, and each command answers as
 it does today for a close that fails. `arc errand merge` reports the landing with the close still to finish
-(`merged / retry`). `arc errand close` answers `refused` or `error`, and its result has no place for the other answer
+(`merged / retry`). `arc errand close` answers `refused`, and its result has no place for the other answer
 (`ErrandTerminalResultSchema`).
 
 `pullRequest` is the number of the request the close already confirmed: the approved target in `arc errand merge`, or
@@ -586,11 +585,12 @@ One new ADR, numbered when its file is written, comes with this change. It cover
 - `DEV-RULES.ARC.md` § Merge authority, which gains that an Errand's approval may be given ahead on these terms.
 - The exact-head sentence of § Review-Increment Invariant, which names that one exception.
 - `strategy-integration.md` § Terminal Integration Authority.
-- ADR-051, by a dated annotation that points to the new record and names what it replaces for an Errand. A merge
-  approval there binds the head, the target, the merge method and the host's merge policy. A word binds the head, the
-  target branch, the method and the policy, and names no pull request. A merge given with a queue names no head either.
-  ADR-051 still governs the rest, so it is annotated and not superseded, as parts of ADR-029 and ADR-034 were when it
-  replaced them.
+- ADR-054, by a dated annotation that points to the new record and names what it replaces for an Errand. It governs an
+  Errand's merge approval today, and ADR-051 already points to it. An approval there binds the pull request, the target
+  branch, the exact head, the merge method, and the Errand's claim and lane. A policy change that still allows the
+  method, a failed check and a missing required review leave it in force. A word binds the head, the target branch, the
+  method and the policy, and names no pull request. A merge given with a queue names no head either. ADR-054 still
+  governs the rest, so it is annotated and not superseded.
 
 **No ADR:** the starting size limit, a default a project changes in its settings. Nor the order of switching on
 (§ Cross-cutting Considerations), which ends once the step is on. Nor the pattern rule and the request's own kind, which
@@ -689,26 +689,24 @@ message from another session gives no word, as it gives no approval today.
   one set and for twice as many. It covers a save that looks another work item up by name, a refresh after one more
   close, a full rebuild, and a sync of two copies that have each closed several Errands. A read that loads more log
   content as finished Errands are added, or whose work grows faster than their number, is named in the test with its
-  repair, and the test fails on one it does not name. The step is not switched on while the test names one. Two are
-  known today, and neither repair is this design's: an archive quarter's list that is read again for each folder
-  (project inbox `3f4ee1e2`), and a check before a write that loads every finished item's records to look one up by name
-  (`createRefWriteViews`).
+  repair, and the test fails on one it does not name. The step is not switched on while the test names one. One is known
+  today, and its repair is not this design's: a check before a write that loads every finished item's records to look
+  one up by name (`createRefWriteViews`).
 
-**The merge path's other change.** `host-policy-evidence` changes the same files. Neither design depends on the other,
-and whichever lands second is fitted to what it finds:
+**The merge path's other change.** `host-policy-evidence` has landed in the same files (#1704), and this design is
+fitted to what it left:
 
-- It is to stop comparing the host's policy fingerprint on today's path. The Method condition here still compares it.
-- It is to have the merge act read checks and the host's verdict before it answers, and to turn some of today's refusals
-  into retries that keep the approval. D7's rules for a word hold in either landing order. A `stop` from the merge act
-  or the wait brings an ending. A result that waits, retries or completes brings none, even one that reports a missing
-  required review. Until the draft lock is lifted, a refusal that is one of D8's failures asks, with the one exception
-  D7 names, even where that design answers it with a retry, as it does for a failed check and a missing required review.
+- Today's path no longer compares the host's policy fingerprint (`resolveApprovedMethod`). The Method condition here
+  does.
+- The merge act reads checks and the host's verdict before it answers, and some refusals are now retries that keep the
+  approval. A `stop` from the merge act or the wait brings an ending. A result that waits, retries or completes brings
+  none, even one that reports a missing required review. Until the draft lock is lifted, a failed check, a missing
+  required review and a review that asks for changes each ask (D7), even where today's path answers with a retry.
   Someone who approves at the merge ask has just seen the pull request. Nobody has looked since a word was given, so a
   word does not wait for those to clear.
-- `act-ready / merge-given` then comes only after those reads, and "the path without a word" (D1) is whatever that path
-  then is.
-- The fields and next action this design adds to the merge act's answer (`errandMergeContinuation`) are additions, so
-  neither order needs a rename.
+- `act-ready / merge-given` comes only after those reads, and "the path without a word" (D1) is that path.
+- The fields and next action this design adds to the merge act's answer (`errandMergeContinuation`) are additions, and
+  nothing there is renamed.
 
 **Testing.** The parser, the standing rule and each condition are unit-tested from recorded facts. The path rule is
 tested with a literal `?`, and both path and size reads with a changed submodule under `diff.ignoreSubmodules=all`. The
@@ -731,10 +729,10 @@ that a merge was never sent.
 1. An Errand whose change gate gave the word merges with no further ask when every condition holds. Its log then holds
    the word, one act entry naming it with an ID or count for each condition, and a close entry naming the landing. The
    host is sent the word's head and method, and the test fails if either is dropped.
-2. For each of D8's nine conditions, a test makes that one fail with the rest passing. The result's next action is
-   `request-approval` and it names the condition, the merge is not sent, and the draft lock is not released. Method is
-   tested both ways: a method that changed, and one the host no longer allows. Settings is also tested with
-   `branch.base` naming a branch that is not the word's.
+2. For each of D8's nine conditions, a test makes that one fail before the run starts, with the rest passing. The
+   result's next action is `request-approval` and it names the condition, the merge is not sent, and the draft lock is
+   not released. Method is tested both ways: a method that changed, and one the host no longer allows. Settings is also
+   tested with `branch.base` naming a branch that is not the word's.
 3. For each unread case in D7 and D8, the result is a halt that names the repair, the merge is not sent, and no ending
    is written. Once the repair is made, the same request merges where the word still stands (D6) and every condition
    passes. A repair that needs an ask ends the word (D4).
@@ -763,7 +761,7 @@ that a merge was never sent.
    fetch and no host call that it does not make today.
 10. The cost test that § Cross-cutting Considerations describes passes.
 11. Every file an agent loads stays within `read-budget.json` with no limit raised, and a search of the shipped text
-    finds no statement that a merge always takes its own ask. The new ADR reads Accepted, and ADR-051 points to it.
+    finds no statement that a merge always takes its own ask. The new ADR reads Accepted, and ADR-054 points to it.
 
 ## Open Questions
 
