@@ -459,8 +459,20 @@ it("keeps a single held pass through cancellation and a retry of its launch", as
     .toEqual([heldPass]);
 }, 60_000);
 
+/** the commands a session follows after cancelling a held pass's read */
+function heldPassCommands({ h, invoke, request, launch }: Awaited<ReturnType<typeof prepareHeldLocalPass>>) {
+  const cancel = async ({ operationId, operationRef }: { operationId: string; operationRef?: string }) => LocalCancelCommandEnvelopeSchema.parse(
+    await invoke(handleReviewLocalCancel, { schemaVersion: 1, operationId, operationRef })) as unknown as {
+    continuation: { stdin: object }; retry?: { stdin: object } };
+  const prepare = (stdin: object | undefined, evaluatorIdentity = request.evaluatorIdentity) => invoke(handleReviewLocalPrepare,
+    { ...request, launch, coverageAdmission: { requestedCoverage: "complete" }, ...stdin, evaluatorIdentity }, h.native, null);
+  const resolve = async (headSha: string) => await invoke(handleReviewResolve,
+    { ...responsePolicyRequestFixture({ headSha }), completedPasses: 0, attempts: [] }, h.native, null) as { continuation?: { stdin: object } };
+  return { cancel, prepare, resolve };
+}
+
 it("replaces a cancelled held pass on a fresh approval once each read it launched has ended", async () => {
-  const { h, owner, invoke, prepared, request, launch } = await prepareHeldLocalPass();
+  const fixture = await prepareHeldLocalPass(), { h, owner, invoke, prepared } = fixture, { cancel, prepare, resolve } = heldPassCommands(fixture);
   const store = h.reference.store, { target: { headSha } } = prepared;
   const decisions = async () => {
     const listing = await createReviewDecisionPort(store, owner).list();
@@ -475,11 +487,6 @@ it("replaces a cancelled held pass on a fresh approval once each read it launche
     return followsCancelledRead({ kind: "producer", producerId }, held, { outcomes: outcomes.records.map(({ value }) => value),
       launches: (await listReviewLaunches(store, owner)).map(({ value }) => value), decisions: (await decisions()).map(({ value }) => value) });
   };
-  const cancel = async ({ operationId, operationRef }: { operationId: string; operationRef?: string }) => LocalCancelCommandEnvelopeSchema.parse(
-    await invoke(handleReviewLocalCancel, { schemaVersion: 1, operationId, operationRef })) as unknown as {
-    continuation: { stdin: object }; retry?: { stdin: object } };
-  const prepare = (stdin: object | undefined, evaluatorIdentity = request.evaluatorIdentity) => invoke(handleReviewLocalPrepare,
-    { ...request, launch, coverageAdmission: { requestedCoverage: "complete" }, ...stdin, evaluatorIdentity }, h.native, null);
   const approval = (producerId: string) => ({ policyJudgment: { additionalPassAuthorization:
     { headSha, basis: { kind: "producer", producerId }, completedPasses: 1, nextPass: 4 } } });
 
@@ -500,14 +507,33 @@ it("replaces a cancelled held pass on a fresh approval once each read it launche
   const repeated = await cancel(prepared);
   expect(repeated).not.toHaveProperty("retry");
   expect(repeated.continuation).toMatchObject({ awaits: "owner-decision", stdin: approval(prepared.operationId) });
+  // the step that still names the pass leads to what can follow, and not to a retry that is already spent
+  const spent = await prepare((await resolve(headSha)).continuation?.stdin);
+  expect(spent).toMatchObject({ error: { message: expect.stringContaining(JSON.stringify(approval(retried.payload.operationId))) } });
+  expect(spent).toMatchObject({ error: { message: expect.not.stringContaining("name its last launch in retryOfLaunchId") } });
 
   const replaced = LocalPrepareCommandEnvelopeSchema.parse(await prepare(second.continuation.stdin, "another-independent-reviewer"));
   if (replaced.state !== "ready") throw new Error(JSON.stringify(replaced));
   expect(replaced.payload.request).toMatchObject({ evaluatorIdentity: "another-independent-reviewer" });
   expect((await holds()).map(({ choice }) => choice.generation).sort()).toEqual([1, 2]);
   await invoke(handleReviewLocalAttest, { ...localReviewResult(replaced.payload, "replacing-pass", []), operationRef: replaced.payload.operationRef });
-  expect(await invoke(handleReviewResolve, { ...responsePolicyRequestFixture({ headSha }), completedPasses: 0, attempts: [] }, h.native, null))
-    .toMatchObject({ closure: { blockers: [] } });
+  expect(await resolve(headSha)).toMatchObject({ closure: { blockers: [] } });
+}, 60_000);
+
+it.each(["its retry", "another reviewer's replacement"] as const)("offers and accepts no retry of a cancelled held pass once %s is clean", async ending => {
+  const fixture = await prepareHeldLocalPass(), { invoke, prepared } = fixture, { cancel, prepare, resolve } = heldPassCommands(fixture);
+  const first = await cancel(prepared);
+  const rerun = LocalPrepareCommandEnvelopeSchema.parse(await (ending === "its retry" ? prepare(first.continuation.stdin)
+    : prepare(first.retry?.stdin, "another-independent-reviewer")));
+  if (rerun.state !== "ready") throw new Error(JSON.stringify(rerun));
+  await invoke(handleReviewLocalAttest, { ...localReviewResult(rerun.payload, "concluding-pass", []), operationRef: rerun.payload.operationRef });
+
+  const repeated = await cancel(prepared);
+  expect(repeated).not.toHaveProperty("retry");
+  expect(repeated.continuation.stdin).not.toHaveProperty("retryOfLaunchId");
+  expect(await prepare(first.continuation.stdin)).toMatchObject({ error: { code: "invalid-input",
+    message: expect.stringContaining("has since been reviewed, replaced or stopped; run arc review resolve -") } });
+  expect(await resolve(prepared.target.headSha)).toMatchObject({ closure: { blockers: [] } });
 }, 60_000);
 
 it("replaces a cancelled first pass held after a stop on the approval it prints, at a scope of its own", async () => {

@@ -56,10 +56,13 @@ export async function readCancelledHeldRetry(input: ReviewInvocationInput, opera
     const requestId = reviewOutcomeLaunchRequestId(outcome);
     if (requestId === null) return undefined;
     const launch = findLocalRequestLaunch(await listRepositoryReviewLaunches(live, owner, repositoryId), requestId);
-    if (launch !== undefined) return launch.codeRead.heldPass === undefined ? undefined : {
+    if (launch !== undefined && launch.codeRead.heldPass === undefined) return undefined;
+    const held = await readHeldAdditionalPass({ store: live, owner, repositoryId });
+    // a pass since reviewed or replaced leaves its cancelled read nothing to retry
+    if (held === undefined || (launch !== undefined && reviewDecisionKey(held.value) !== launch.codeRead.heldPass)) return undefined;
+    return launch === undefined ? {} : {
       retryOfLaunchId: launch.id, ...await readFreshApproval({ ...input, store: live, owner }, outcome),
     };
-    return await readHeldAdditionalPass({ store: live, owner, repositoryId }) === undefined ? undefined : {};
   } catch {
     // the cancel is already recorded; an unreadable launch leaves the caller to identify the replacement
     return {};
@@ -226,6 +229,10 @@ async function readRetryOfLaunch(request: LocalPrepareRequest, launches: LocalLa
   facts: LocalPrepareDependencies["operationStore"]["nativeFacts"], approvalAfter: ApprovalAfterCancel) {
   if (request.retryOfLaunchId === undefined) return undefined;
   const { codeRead } = await launches.read(request.retryOfLaunchId);
+  if (codeRead.heldPass !== undefined && codeRead.heldPass !== request.policyJudgment?.additionalPassAuthorization?.decisionKey) {
+    throw new LocalPrepareInputError("the additional pass this launch was for has since been reviewed, replaced or stopped; "
+      + "run arc review resolve - at this head for what the change still owes");
+  }
   const attempt = owner?.attempts.filter(attempt => attempt.logicalPass === codeRead.logicalPass).at(-1);
   if (attempt === undefined || reviewAttemptLaunchRequestId(attempt) !== codeRead.requestId
     || (attempt.outcome !== "stale-target" && attempt.outcome !== "terminal-failure")) {
@@ -236,8 +243,7 @@ async function readRetryOfLaunch(request: LocalPrepareRequest, launches: LocalLa
   const isCancelled = outcome !== undefined && outcome !== null && await cancelledLocalOutcome(facts?.decisions, outcome.value);
   if (isCancelled && await hasPriorCancelledGeneration(facts, owner, attempt)) {
     if (codeRead.heldPass !== undefined) {
-      throw new LocalPrepareInputError(`the approval's one replacement was also cancelled. ${freshApprovalRoute(await approvalAfter(attempt.attemptId))}, `
-        + "or take an Owner-accepted stop at this head with arc review stop");
+      throw await spentHeldRetry(attempt.attemptId, approvalAfter);
     }
     const replacement = attempt.admittedBy === undefined ? "the one replacement" : "the approval's one replacement";
     throw new LocalPrepareInputError(`${replacement} was also cancelled; take an Owner-accepted stop at this head with `
@@ -249,6 +255,12 @@ async function readRetryOfLaunch(request: LocalPrepareRequest, launches: LocalLa
 
 /** the terms a fresh approval takes after one cancelled read of a held pass */
 type ApprovalAfterCancel = (operationId: string) => Promise<CancelledPassApproval>;
+
+/** refuse a second retry under one approval, naming what can still follow */
+async function spentHeldRetry(operationId: string, approvalAfter: ApprovalAfterCancel): Promise<LocalPrepareInputError> {
+  return new LocalPrepareInputError(`the approval's one replacement was also cancelled. ${freshApprovalRoute(await approvalAfter(operationId))}, `
+    + "or take an Owner-accepted stop at this head with arc review stop");
+}
 
 /** how new terms reach a held pass whose read was cancelled; nothing for a read that holds none */
 async function newTermsRoute(heldPass: string | undefined, operationId: string, approvalAfter: ApprovalAfterCancel): Promise<string | undefined> {
@@ -296,9 +308,16 @@ async function requireCancelledApprovalRetry(request: LocalPrepareRequest, launc
     const outcome = await facts.outcomes.read(attempt.attemptId);
     if (outcome === null || !await cancelledLocalOutcome(facts.decisions, outcome.value)) return;
     if (retry?.attempt.logicalPass === attempt.logicalPass) return;
-    throw new LocalPrepareInputError("this approval's local dispatch was cancelled; name its last launch in retryOfLaunchId and retry the "
-      + `original terms${await newTermsRoute(read?.heldPass, attempt.attemptId, approvalAfter) ?? ", or obtain a fresh approval for a new review"}`);
+    throw await cancelledReadRefusal(read?.heldPass, attempt.attemptId, () => hasPriorCancelledGeneration(facts, owner, attempt), approvalAfter);
   }
+}
+
+/** refuse a new read under an approval whose last read was cancelled, naming its one retry only while that is unused */
+async function cancelledReadRefusal(heldPass: string | undefined, operationId: string, isRetrySpent: () => Promise<boolean>,
+  approvalAfter: ApprovalAfterCancel): Promise<LocalPrepareInputError> {
+  if (heldPass !== undefined && await isRetrySpent()) return spentHeldRetry(operationId, approvalAfter);
+  return new LocalPrepareInputError("this approval's local dispatch was cancelled; name its last launch in retryOfLaunchId and retry the "
+    + `original terms${await newTermsRoute(heldPass, operationId, approvalAfter) ?? ", or obtain a fresh approval for a new review"}`);
 }
 
 function readReusableLocalIntent(replay: LocalLaunchReplay | undefined, target: ReviewTarget, baseTipSha: string,
