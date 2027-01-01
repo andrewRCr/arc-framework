@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed
+Accepted (2026-12-31)
 
 Delivered with the change that adds the evaluation harness (`workflow-eval-harness`).
 
