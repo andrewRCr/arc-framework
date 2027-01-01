@@ -61,7 +61,9 @@ it("checks live work-unit and Errand branches absent from the caller's tracking 
     expect(await git(reader, ["for-each-ref", "--format=%(refname)",
       "refs/remotes/origin/feat/later-wu", "refs/remotes/origin/chore/later-errand"])).toBe("");
     const args = ["errand", "check", "--target", "wu-target.txt", "--target", "errand-target.txt", "--json"];
-    const online = await runArc(args, reader);
+    const nested = join(reader, "nested");
+    await mkdir(nested);
+    const online = await runArc(args, nested);
     expect(online.exitCode, online.stdout + online.stderr).toBe(0);
     const result = JSON.parse(online.stdout) as {
       reachable: boolean; overlaps: Array<{ branch: string; matchedPaths: string[] }>;

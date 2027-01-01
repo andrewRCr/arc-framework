@@ -150,10 +150,10 @@ it("excludes an Errand caller by its exact marker claim instead of the checkout'
     readFrame: async () => own, targetPaths: [".arc/active/meta-fix-it.md"] })).result).toEqual({ overlaps: [] });
 });
 
-it.each(["caller first", "caller last"] as const)("reports the other same-slug Errand with the %s in the inventory", async order => {
+async function sameSlugErrands(order: "alice first" | "alice last", branches: readonly [string, string]) {
   const h = createLifecycleHarness();
-  const caller = { uid: "abcdef01-2345-4678-9abc-def012345678", claimId: "a".repeat(32), branch: "chore/shared-abcdef01", owner: "alice", path: "/caller" };
-  const other = { uid: "abcdef02-2345-4678-9abc-def012345678", claimId: "b".repeat(32), branch: "chore/shared-abcdef02", owner: "bob", path: "/other" };
+  const caller = { uid: "abcdef01-2345-4678-9abc-def012345678", claimId: "a".repeat(32), branch: branches[0], owner: "alice", path: "/caller" };
+  const other = { uid: "abcdef02-2345-4678-9abc-def012345678", claimId: "b".repeat(32), branch: branches[1], owner: "bob", path: "/other" };
   const slug = "shared";
   const seed = (harness: typeof h, entry: typeof caller) => {
     const owner = OwnerIdentitySchema.parse({ type: "work-item", name: slug, uid: entry.uid });
@@ -170,11 +170,16 @@ it.each(["caller first", "caller last"] as const)("reports the other same-slug E
   h.store.list = async input => {
     const result = await list(input);
     if (input.kind === "work-item/record" && result.status === "ok" && result.result.status === "complete") {
-      const records = order === "caller first" ? [ownRecord, otherRecord] : [otherRecord, ownRecord];
+      const records = order === "alice first" ? [ownRecord, otherRecord] : [otherRecord, ownRecord];
       return { ...result, result: { ...result.result, records } };
     }
     return result;
   };
+  return { ...h, slug, caller, other };
+}
+
+it.each(["alice first", "alice last"] as const)("reports the other same-slug Errand with %s in the inventory", async order => {
+  const { store, slug, caller, other } = await sameSlugErrands(order, ["chore/shared-abcdef01", "chore/shared-abcdef02"]);
   const own = frame({ kind: "errand", key: slug, claimId: caller.claimId }, caller.path);
   const foreign = frame({ kind: "errand", key: slug, claimId: other.claimId }, other.path);
   const path = "src/shared.ts";
@@ -187,7 +192,7 @@ it.each(["caller first", "caller last"] as const)("reports the other same-slug E
       responses: [call => ({ stdout: call.options?.cwd === other.path ? ` M ${path}\0` : "" })] },
   ]);
   const result = await runStoreErrandOverlap({
-    store: h.store, exec: fake.exec, cwd: caller.path, identity: caller.owner, baseBranch: "main", projectId: async () => "project",
+    store, exec: fake.exec, cwd: caller.path, identity: caller.owner, baseBranch: "main", projectId: async () => "project",
     readFrame: async () => ({ ...own, roster: [...own.roster, ...foreign.roster] }), targetPaths: [path],
   });
   expect(result.result.overlaps).toMatchObject([
@@ -195,12 +200,35 @@ it.each(["caller first", "caller last"] as const)("reports the other same-slug E
   ]);
 });
 
-it("keeps live in-flight work when the caller holds its completed namesake", async () => {
+it.each(["alice first", "alice last"] as const)("reports both owners of a shared branch without a checkout with %s in the inventory", async order => {
+  const branch = "chore/shared";
+  const h = await sameSlugErrands(order, [branch, branch]);
+  const caller = await h.seedMeta("caller", { owner: "alice" });
+  const path = "src/shared.ts";
+  const fake = scriptGitExec([
+    { match: { prefix: ["for-each-ref"] }, responses: [{ stdout: "" }] },
+    { match: { prefix: ["rev-parse", "--verify"] }, responses: [{ stdout: "a".repeat(40) }] },
+    { match: { prefix: ["diff"] }, responses: [{ stdout: `${path}\0` }] },
+  ]);
+  const result = await runStoreErrandOverlap({
+    store: h.store, exec: fake.exec, cwd: "/caller", identity: "alice", baseBranch: "main", projectId: async () => "project",
+    readFrame: async () => frame({ kind: "work-unit", key: "caller", uid: boundWorkUnitSubject(caller).uid }), targetPaths: [path],
+  });
+  expect(result.result.overlaps.map(({ owner }) => owner).sort()).toEqual(["alice", "bob"]);
+  for (const overlap of result.result.overlaps) {
+    expect(overlap).toMatchObject({ workItem: h.slug, branch: `origin/${branch}`, matchedPaths: [path] });
+    expect(overlap).not.toHaveProperty("worktreePath");
+  }
+});
+
+it("reports the live namesake's state without attributing an unindexed archive path to it", async () => {
   const h = await workUnitHoldersFixture(), current = await claimFrame(h.store, h.oldPath);
+  const live = ".arc/active/meta-demo.md";
+  const completed = ".arc/completed/2026-q4/01_demo/meta-demo.md";
   const result = await runStoreErrandOverlap({ store: h.store, exec: h.exec, cwd: h.oldPath,
     identity: "test-user", baseBranch: "main", projectId: async () => "project",
-    readFrame: async () => current, targetPaths: [".arc/active/meta-demo.md"] });
-  expect(result.result.overlaps).toEqual([{ workItem: "demo", owner: "test-user", remoteOnly: false, matchedPaths: [".arc/active/meta-demo.md"] }]);
+    readFrame: async () => current, readIndex: async () => ({ kind: "no-projection" }), targetPaths: [live, completed] });
+  expect(result.result.overlaps).toEqual([{ workItem: "demo", owner: "test-user", remoteOnly: false, matchedPaths: [live] }]);
 });
 
 it("does not attribute indexed state to a live Errand with the archived work item's name", async () => {

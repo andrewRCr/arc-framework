@@ -352,9 +352,10 @@ export async function handleErrandCheck(
   opts: ErrandCheckOptions,
   interaction?: InteractionContext,
 ): Promise<void> {
-  const exec = createGitExec(interaction?.subprocess);
   const cwd = requireArcProjectRoot();
   if (!cwd) return;
+  const git = createGitExec(interaction?.subprocess);
+  const exec: GitExec = (command, args, options) => git(command, args, { ...options, cwd: options?.cwd ?? cwd });
 
   const targetPaths = (opts.target ?? []).map((t) => t.trim()).filter((t) => t !== "");
   if (targetPaths.length === 0) {

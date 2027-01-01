@@ -35,6 +35,9 @@ async function resolveTarget(input: { store: Store; cwd: string; identity: strin
   const entry = read.kind === "index" ? read.index.entries[path] : undefined;
   if (entry?.kind === "record") return { kind: "state", target: indexedTarget(entry.reference) };
   const address = identifyArcFileAddress(path, { active });
+  if (address !== null && "placement" in address && address.placement.kind === "completed") {
+    return { kind: "state", target: null };
+  }
   if (/^\.arc\/backlog\/(?:planned|provisional)\//u.test(path) && address?.kind !== "cohort-document") {
     return resolveBacklogTarget(input, path, read);
   }

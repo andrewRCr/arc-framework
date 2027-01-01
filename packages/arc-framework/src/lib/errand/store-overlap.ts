@@ -68,7 +68,7 @@ function entryName(entry: StoreInFlightEntry): string { return entry.kind === "w
 function mergeOverlaps(overlaps: readonly ForeignArtifactOverlap[]): ForeignArtifactOverlap[] {
   const byWork = new Map<string, ForeignArtifactOverlap>();
   for (const overlap of overlaps) {
-    const key = JSON.stringify([overlap.workItem, overlap.branch, overlap.worktreePath]);
+    const key = JSON.stringify([overlap.workItem, overlap.branch, overlap.worktreePath, overlap.owner]);
     const previous = byWork.get(key);
     byWork.set(key, { ...overlap, matchedPaths: [...new Set([...(previous?.matchedPaths ?? []), ...overlap.matchedPaths])] });
   }

@@ -405,7 +405,7 @@ async function readUncommittedPaths(
   const { stdout } = await exec(
     "git",
     ["status", "--porcelain", "-z", "--no-renames", "--", ...targetPaths],
-    { cwd: worktreePath, preserveOutput: true },
+    { cwd: worktreePath, preserveOutput: true, untrackedFiles: "shown" },
   );
   // reporting a rename as a deletion and an addition keeps both paths visible
   return [...new Set(stdout.split("\0").filter((entry) => entry !== "").map((entry) => entry.slice(3)))].sort();

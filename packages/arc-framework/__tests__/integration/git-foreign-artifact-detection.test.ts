@@ -66,6 +66,19 @@ it.each(["committed", "staged"])("reports both exact Unicode paths of a %s renam
   expect(result.overlaps).toEqual([{ branch: "chore/rename", worktreePath: holder, matchedPaths: [source, destination] }]);
 });
 
+it("reports an untracked checkout change even when Git hides untracked files by default", async () => {
+  const { exec, foreign, options } = await setupFixture();
+  const path = "docs/nested/new.md";
+  await write(foreign, path, "untracked checkout change\n");
+  await exec("git", ["config", "status.showUntrackedFiles", "no"], { cwd: foreign });
+  const result = await detectForeignArtifactOverlap({
+    ...options,
+    roster: { entries: [{ workItem: "foreign", name: "foreign", state: "Planning", worktreePath: foreign }], warnings: [] },
+    targetPaths: [path],
+  });
+  expect(result.overlaps).toEqual([{ workItem: "foreign", worktreePath: foreign, matchedPaths: [path] }]);
+});
+
 it("keeps a paused base merge indeterminate and resumes accurate overlap after commit", async () => {
   const { exec, foreign, options } = await setupFixture();
   await exec("git", ["merge", "--no-ff", "--no-commit", "main"], { cwd: foreign });
