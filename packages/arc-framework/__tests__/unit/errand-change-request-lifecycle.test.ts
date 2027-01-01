@@ -169,3 +169,10 @@ it("retains the host's actual merge commit separately from the Errand head", asy
     { repositoryRef: "org/repo", hostRef: "github.com", baseRef: "main", headRef: "chore/fix-it", headSha });
   expect(lifecycle).toMatchObject({ kind: "merged", mergeCommitSha: mergeSha });
 });
+
+it("gives the number of the merged request that matched, and not of another one from the same branch", async () => {
+  const merged = { state: "MERGED", mergeCommit: { oid: "b".repeat(40) } };
+  const pulls = [pull({ ...merged, number: 9, headRefOid: "c".repeat(40) }), pull(merged), pull({ ...merged, number: 8, baseRefName: "release" })];
+  const lifecycle = await createGhChangeRequestLifecyclePort(ghResult(pulls), undefined, true).read(configured, changeRequest);
+  expect(lifecycle).toMatchObject({ kind: "merged", pullRequest: 7 });
+});

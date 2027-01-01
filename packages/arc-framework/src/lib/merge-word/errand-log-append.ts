@@ -1,5 +1,8 @@
 /** one entry added to an Errand's stored log, and refused where the log is no longer the one its caller read */
-import { referenceKind, type CallerProvenance, type RecordObservation, type Remedy, type Store, type StoreRefusal, type WriteResult } from "../store/index.js";
+import {
+  referenceKind, type CallerProvenance, type Mutation, type RecordObservation, type RecordReference, type Remedy, type Store, type StoreRecord,
+  type StoreRefusal, type StoreResult, type WriteResult,
+} from "../store/index.js";
 import { addAutonomyEntry, type AutonomyEntry } from "../store/kinds/autonomy-log/index.js";
 
 /**
@@ -29,26 +32,42 @@ export type ErrandLogAppend =
   | { readonly status: "ok"; readonly result: { readonly id: string; readonly written: WriteResult } }
   | { readonly status: "refused"; readonly refusal: StoreRefusal | ErrandLogEntryRefusal };
 
+/** read an Errand's log as the store holds it now, or null where there is none */
+export async function readStoredErrandLog(store: Pick<Store, "read">, reference: RecordReference): Promise<StoreResult<StoreRecord | null>> {
+  const kind = referenceKind(reference);
+  if (kind !== "work-item/autonomy-log") throw new Error(`An entry goes into an Errand's log, not ${kind}`);
+  const read = await store.read({ reference });
+  return read.status === "refused" && read.refusal.code === "not-found" ? { status: "ok", result: null } : read;
+}
+
+/**
+ * prepare the write that adds one entry to the end of a log, for a caller whose batch also holds other writes
+ * @param held - the log as `readStoredErrandLog` gave it
+ */
+export function prepareErrandLogWrite(reference: RecordReference, held: StoreRecord | null, { entry, draw }: Pick<ErrandLogAddition, "entry" | "draw">):
+  { readonly status: "ok"; readonly result: { readonly id: string; readonly write: Mutation } } | { readonly status: "refused"; readonly refusal: ErrandLogEntryRefusal } {
+  const added = addAutonomyEntry(held?.content ?? null, entry, draw);
+  if (added.status === "refused") return { status: "refused", refusal: tooLong(entry, draw, added) };
+  return { status: "ok", result: { id: added.id, write: { action: "put", reference, content: added.log, expected: held?.version ?? null } } };
+}
+
 /**
  * add one entry to the end of an Errand's stored log, making the log where there is none
  * @returns the store's own refusal where it gives one. `version-conflict` means that an observed log has changed, or that
  *   another write made the log first. without an observation the store merges in an entry that landed since this read.
  */
 export async function appendToErrandLog(store: Pick<Store, "read" | "batch">, { log: target, entry, draw, provenance }: ErrandLogAddition): Promise<ErrandLogAppend> {
-  const { reference, expected: observed } = target, kind = referenceKind(reference);
-  if (kind !== "work-item/autonomy-log") throw new Error(`An entry goes into an Errand's log, not ${kind}`);
-  const read = await store.read({ reference });
-  if (read.status === "refused" && read.refusal.code !== "not-found") return read;
-  const held = read.status === "ok" ? read.result : null;
-  const added = addAutonomyEntry(held?.content ?? null, entry, draw);
-  if (added.status === "refused") return { status: "refused", refusal: tooLong(entry, draw, added) };
+  const { reference, expected: observed } = target, read = await readStoredErrandLog(store, reference);
+  if (read.status === "refused") return read;
+  const added = prepareErrandLogWrite(reference, read.result, { entry, draw });
+  if (added.status === "refused") return added;
   // the store compares the observation itself as it writes, so a change after the read above is caught too
-  const stored = await store.batch({ provenance, writes: [{ action: "put", reference, content: added.log, expected: held?.version ?? null }],
+  const stored = await store.batch({ provenance, writes: [added.result.write],
     ...(observed === undefined ? {} : { observations: [{ reference, expected: observed }] }) });
   if (stored.status === "refused") return stored;
   const [written] = stored.result.writes;
   if (written === undefined) throw new Error("The store wrote an Errand's log without a result for it");
-  return { status: "ok", result: { id: added.id, written } };
+  return { status: "ok", result: { id: added.result.id, written } };
 }
 
 /** say whether the list of endings is what made an entry too long, since only a word's list grows with the log */

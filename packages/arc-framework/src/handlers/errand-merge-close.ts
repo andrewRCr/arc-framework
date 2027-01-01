@@ -74,8 +74,8 @@ export async function closeMergedErrandGeneration(reads: Pick<ReviewCheckoutRead
   let notice: string | undefined;
   const closed = await closeFullProtectionErrand({ cwd, base: settings["branch.base"].trim(), identity, io, store: reads.store, sync: pullAfterLanding(reads),
     execInput: io.execInput, operand: generation.slug, selected, confirmForeignGeneration: generation.generation,
-    onNotice: text => { notice = text; }, landed: { repository: landed.target.repository, baseRef: landed.target.baseRef, headRef: landed.target.headRef,
-      headSha: landed.target.headSha, mergeCommitSha: landed.mergeCommitSha } });
+    onNotice: text => { notice = text; }, landed: { repository: landed.target.repository, pullRequest: landed.target.pullRequest, baseRef: landed.target.baseRef,
+      headRef: landed.target.headRef, headSha: landed.target.headSha, mergeCommitSha: landed.mergeCommitSha } });
   if (closed.outcome === "applied" || closed.outcome === "idempotent") {
     return { outcome: closed.outcome, ...(notice === undefined ? {} : { notice }), ...(closed.finished === undefined ? {} : { finished: closed.finished }) };
   }

@@ -7,6 +7,7 @@ import { cleanTerminalErrandReview, type ErrandTerminalReviewOptions } from "./t
 import { readRuntimeErrand, transitionRuntimeErrand, type ErrandRuntimeStorageOptions } from "../store/errand-runtime-transactions.js";
 
 import type { RawGitExec } from "../git/exec.js";
+import { planLandingEntry } from "./close-landing-entry.js";
 import { readCloseLandingCommit } from "./close-store-landing.js";
 import { guardCloseSubjectBranch } from "./close-subject-branch.js";
 import type { ProjectionRemovalSlots } from "../git/worktree-removal.js";
@@ -108,7 +109,7 @@ export async function closeOrdinaryErrandAtRuntime(
     readLifecycle: async (target) => {
       if (target.kind !== "merged") throw new Error("An unchanged-base close has no change request lifecycle.");
       return options.landed === undefined ? lifecyclePort.read(target.changeRequest, target.changeRequest)
-        : confirmedMergedLifecycle(target.changeRequest, options.landed.mergeCommitSha);
+        : confirmedMergedLifecycle(target.changeRequest, options.landed);
     },
     readOccupancy: (target) => readCloseOccupancy(runtimeOptions, target, occupancyIO, (path) => { fallbackCwd = path; }),
     retainTarget: (target) => retainCloseTarget(identityIO, options.base, remote, target, options),
@@ -140,7 +141,8 @@ export async function closeOrdinaryErrandAtRuntime(
       }
       const landing = await readCloseLandingCommit({ ...options, exec }, target, lifecycle);
       if (landing.kind === "refused") return landing;
-      const result = await transitionRuntimeErrand({ ...options, onRetired: owner => { retiredOwner = owner; } },
+      // the entry goes in with this write alone: one handed to the whole close would also go in with the write before it
+      const result = await transitionRuntimeErrand({ ...options, ...planLandingEntry(options, lifecycle), onRetired: owner => { retiredOwner = owner; } },
         identityIO, transition, `arc: finalize errand ${options.slug}`, remote, landing.capture);
       if (result.kind === "applied" || result.kind === "idempotent") {
         lockNotice = await recoverRetiredCloseHeadLock(exec, options.slug, target.record.claimId);
@@ -324,9 +326,10 @@ async function readCloseOccupancy(
   };
 }
 
-/** the merged request a caller confirmed, by its host coordinates and the head it landed */
+/** the merged request a caller confirmed, by its number, its host coordinates and the head it landed */
 export interface ConfirmedCloseLanding {
   readonly repository: string;
+  readonly pullRequest: number;
   readonly baseRef: string;
   readonly headRef: string;
   readonly headSha: string;
