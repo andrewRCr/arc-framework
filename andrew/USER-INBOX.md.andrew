@@ -1222,6 +1222,19 @@
 - _Files:_ `packages/arc-framework/src/lib/store/ref/sync-lifecycle.ts`, `packages/arc-framework/src/lib/store/ref/push-listing.ts`
 - _Captured during:_ measuring what finished autonomy records cost, in `autonomy-levels`
 
+### `[ ]` **Name a local integration run that a code-only change selects**
+
+- _Created:_ `2027-01-01`
+- _Id:_ `ee5b0956`
+
+- _Observation:_ `DEV-RULES.PROJECT` § Increment feedback says to request the integration tier locally with
+  `arc check run test:integration:content --range`. That check takes only ARC Markdown as input, so a branch that
+  changed only code gets `Checks: 1 not selected.` with exit code 0, which reads like a pass. `arc check run
+  test:integration` selects the tier.
+- _Approach:_ Name `test:integration` in the rule for a code change and keep the content check for Markdown. Consider
+  whether `arc check run` with a named check that selects nothing should say so in its exit code.
+- _Captured during:_ `autonomy-levels`, Phase 2 build.
+
 ## Work Unit
 
 ### `[ ]` **Make an in-flight local review visible to another clone of the same work unit**
