@@ -761,63 +761,63 @@ the third. A run over this repository's own order then leaves nothing in it that
 
 ## Success Criteria
 
-- `[ ]` This repository's order and its reasons are in `DIRECTION.PROJECT.md`, and the hand-kept order is no longer
+- `[x]` This repository's order and its reasons are in `DIRECTION.PROJECT.md`, and the hand-kept order is no longer
   edited.
 
-- `[ ]` `arc status --project` prints every outcome with its entries, each name's state and each entry's label, and
+- `[x]` `arc status --project` prints every outcome with its entries, each name's state and each entry's label, and
   `arc direction` prints any it left out.
 
-- `[ ]` A landing removes the entry it completes with nobody acting, and records why. An entry with a name still open
+- `[x]` A landing removes the entry it completes with nobody acting, and records why. An entry with a name still open
   stays.
 
-- `[ ]` A session start in a design unit's checkout names the entry the unit serves, or says none does, when the project
+- `[x]` A session start in a design unit's checkout names the entry the unit serves, or says none does, when the project
   has a direction document. It never stops an automatic start.
 
-- `[ ]` Two copies that each move a different entry merge with both moves, when the merge has the version they parted
+- `[x]` Two copies that each move a different entry merge with both moves, when the merge has the version they parted
   from and an item that neither moved stands between them. The order then reads `unconfirmed`.
 
-- `[ ]` No random merge loses an item, lets which copy is current decide the items, their order or the confirmation,
+- `[~]` No random merge loses an item, lets which copy is current decide the items, their order or the confirmation,
   leaves an order that differs from both copies unmarked, or leaves a date over an order or an item its own copy did not
   hold.
 
-- `[ ]` An outcome that a merge brings back keeps its ID, reason, date and test.
+- `[x]` An outcome that a merge brings back keeps its ID, reason, date and test.
 
-- `[ ]` A landing, a rename and a split each succeed with the document absent, in conflict, unreadable or changing
+- `[x]` A landing, a rename and a split each succeed with the document absent, in conflict, unreadable or changing
   throughout, and each says what it did not update.
 
-- `[ ]` A split's preview shows each entry it will change, with its `Work` before and after.
+- `[x]` A split's preview shows each entry it will change, with its `Work` before and after.
 
-- `[ ]` A person can add, edit, move and remove entries and outcomes in the file and by command. An add or a move beside
+- `[x]` A person can add, edit, move and remove entries and outcomes in the file and by command. An add or a move beside
   a neighbor that another session has moved lands beside it.
 
-- `[ ]` A confirmation is refused when the document has changed since the version it names. A command that adds, moves
+- `[x]` A confirmation is refused when the document has changed since the version it names. A command that adds, moves
   or removes an item never confirms the order.
 
-- `[ ]` `arc direction check` returns a repair only when the records give exactly one answer: the current name for a
+- `[x]` `arc direction check` returns a repair only when the records give exactly one answer: the current name for a
   former one, or a split's destinations for an origin it retired.
 
-- `[ ]` An older build beside this one runs status, session start, inbox, save and sync as before, moves neither ref,
+- `[x]` An older build beside this one runs status, session start, inbox, save and sync as before, moves neither ref,
   and does not rebuild its files because a newer build saved.
 
-- `[ ]` A personal document is published exactly when and where its owner's other records are. ARC never shows it to
+- `[x]` A personal document is published exactly when and where its owner's other records are. ARC never shows it to
   anyone else, and leaves no trace of it in a shared record.
 
-- `[ ]` Housekeeping clears delivered entries without asking and asks about other flags once. It asks about the order
+- `[x]` Housekeeping clears delivered entries without asking and asks about other flags once. It asks about the order
   only when that was last confirmed 30 days ago or more, or is not confirmed.
 
-- `[ ]` An item's history reports each change once, with its date and author, and a sync that only joins two copies
+- `[x]` An item's history reports each change once, with its date and author, and a sync that only joins two copies
   reports none.
 
-- `[ ]` The reads this design adds do not grow with finished work at a command's start, in a save, in a sync, in a
+- `[x]` The reads this design adds do not grow with finished work at a command's start, in a save, in a sync, in a
   checkout's refresh, in `arc status --project`, at either kind of session start, or in a landing, a rename or a split.
 
-- `[ ]` No random merge loses an item, lets which copy is current decide the items, their order or the confirmation,
+- `[x]` No random merge loses an item, lets which copy is current decide the items, their order or the confirmation,
   leaves unmarked an order that differs from both copies, or leaves a date over an order or an item its own copy did not
   hold. An order differs from a copy when it holds an item that the copy lacks, or has the items they share in another
   order or under another outcome. A removal alone is no difference.
 
-- `[ ]` All quality gates pass (tests, linting, type checking)
+- `[x]` All quality gates pass (tests, linting, type checking)
 
-- `[ ]` Ready for integration
+- `[x]` Ready for integration
 
 ---
