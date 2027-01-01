@@ -1,5 +1,6 @@
 /** Source-authoritative orchestration for `arc review respond`. */
 import { readFixCheckEvidence } from "./fix-check-evidence.js";
+import { AutonomyGenerationShape } from "../core/run-fields.js";
 import { createReviewTarget } from "../core/gate-contract-v2.js";
 import { requireResponseErrand, staleErrandResponseEnvelope } from "./respond-errand-context.js";
 import { requireNativeReviewDecisionReferences, withoutReviewDecisionReferences } from "../policy/review-grant-references.js";
@@ -196,6 +197,7 @@ const ApproveReviewReplySchema = ReviewAskApprovalReplySchema.extend({
 
 const RespondProposalRequestSchema = z.strictObject({
   schemaVersion: z.literal(1),
+  ...AutonomyGenerationShape,
   report: ReviewReportInputSchema,
   source: ReviewResponseSettlementSourceSchema,
   criteria: CriteriaResponseProposalSchema.optional(),
@@ -248,6 +250,7 @@ const VerificationApplicabilityRank = {
 const RespondSettledFixTargetSchema = ReviewTargetSchema;
 const RespondConditionalNextPassWithdrawalRequestSchema = z.strictObject({
   schemaVersion: z.literal(1),
+  ...AutonomyGenerationShape,
   source: ReviewResponseSettlementSourceSchema,
   conditionalNextPassWithdrawal: z.strictObject({
     conditionalPassAuthorizationId: CanonicalDigestSchema,
@@ -310,6 +313,7 @@ const RespondApprovedRequestSchema = ReviewResponseSettlementRequestSchema.exten
 });
 
 const StandardRespondApprovedRequestSchema = RespondApprovedRequestSchema.safeExtend({
+  ...AutonomyGenerationShape,
   source: StandardReviewResponseSettlementSourceSchema,
   policyRequest: StandardReviewPolicyCommandRequestSchema,
   dispositions: StandardApprovedDispositionSetSchema,

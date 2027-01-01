@@ -1,5 +1,6 @@
 /** caller-supplied launch inputs for the hosted request command */
 import { z } from "zod";
+import { AutonomyGenerationShape } from "../core/run-fields.js";
 import { listLiveReviewLaunches } from "../../../lib/store/kinds/review/launch/access.js";
 import { ReviewOwnerSelectionError } from "../../../lib/store/kinds/review/errors.js";
 import type { Store } from "../../../lib/store/contract.js";
@@ -12,6 +13,7 @@ import { HostedRequestActionSchema, type HostedRequestEnvelope } from "../hosted
 export const HostedRequestInputSchema = HostedRequestActionSchema.safeExtend({
   launch: ReviewLaunchRequestSchema.optional(),
   launchId: z.uuid().optional(),
+  ...AutonomyGenerationShape,
 }).superRefine((request, context) => {
   if (request.launch === undefined && request.launchId === undefined) return;
   if (request.vehicle?.kind === "delivery-member") {

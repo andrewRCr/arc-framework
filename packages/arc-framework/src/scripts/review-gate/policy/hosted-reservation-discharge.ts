@@ -57,6 +57,7 @@ import { projectHostedConvergedComplete, projectHostedCorrectionCoverageSelectio
 import type { ReviewNextPassContext } from "./review-next-pass-schema.js";
 import { hasHeadBoundLaterReads } from "./review-source-eligibility.js";
 import { resolveConfiguredLanePolicy } from "./lane-policy-config.js";
+import { readLanePolicy } from "../runtime/review-run.js";
 
 import {
   ProjectedLaneAttempt,
@@ -663,9 +664,8 @@ export function createHostedReservationDischargeReader(options: ReviewInvocation
   const resultReader = createRepositoryReviewResultReader(publisher, input);
   let maxPassesPromise: Promise<number> | null = null;
   const maxPasses = () => {
-    maxPassesPromise ??= readConfigSettings(input.cwd).then(({ settings }) => (
-      Number(settings["review.standard_max_passes"])
-    ));
+    maxPassesPromise ??= readConfigSettings(input.cwd)
+      .then(({ settings }) => readLanePolicy(input, { lane: "standard", settings })).then(policy => policy.maxPasses);
     return maxPassesPromise;
   };
   let repositoryIdPromise: Promise<string> | null = null;

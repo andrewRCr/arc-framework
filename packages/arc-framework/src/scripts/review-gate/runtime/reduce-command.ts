@@ -1,5 +1,6 @@
 /** Read-only reduction over durable local advisory review records. */
 import { finishLocalCancellation, readLocalCancellation } from "../../../lib/store/kinds/review/decision/local-cancellation.js";
+import { AutonomyGenerationShape } from "../core/run-fields.js";
 
 import { bindEndedLocalReview } from "./local-outcome-source.js";
 import { FrontlineReviewWorkError } from "../../../lib/store/kinds/review/stored-frontline.js";
@@ -46,6 +47,7 @@ import type { LocalTargetConfirmation } from "../hosts/local/repository-target.j
 
 export const ReduceRequestSchema = z.strictObject({
   schemaVersion: z.literal(1),
+  ...AutonomyGenerationShape,
   operationId: ReviewIdentifierSchema,
   operationRef: NativeReviewOperationRefSchema.optional(),
 }).refine(request => request.operationRef === undefined

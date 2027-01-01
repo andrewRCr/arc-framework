@@ -11,6 +11,7 @@ import { NextPassFactsSchema } from "../policy/next-pass-facts-schema.js";
 import { ReviewLaunchBasisSchema, ReviewLaunchSizingBindingSchema } from "./review-launch-basis.js";
 import { LocalAttestStopEnvelopeSchemas } from "./local-attest-stop-envelope.js";
 import { ReviewContinuationSchema } from "./review-continuation.js";
+import { ReviewBreakOutShape } from "./run-fields.js";
 import { NativeReviewOperationRefSchema } from "./review-operation-reference.js";
 import { ReviewCommandModeSchema, ReviewCommandHeaderShape as HeaderShape,
   reviewCommandEnvelopeVariant as envelopeVariant, type ReviewCommandMode } from "./review-command-envelope-base.js";
@@ -253,7 +254,8 @@ export const LocalPrepareEnvelopeSchema = z.union([
       baseMergesBetweenFixRounds: BaseMergesBetweenFixRoundsSchema.optional(),
     }),
   ),
-  envelopeVariant("review-local-prepare", "unavailable", "operator-repair", z.strictObject({ laterRead: LaterReviewSourceSchema.optional() })),
+  envelopeVariant("review-local-prepare", "unavailable", "operator-repair", z.strictObject({ laterRead: LaterReviewSourceSchema.optional() }))
+    .safeExtend(ReviewBreakOutShape),
   envelopeVariant(
     "review-local-prepare",
     "stale-target",
@@ -586,7 +588,8 @@ export type RespondEnvelope = z.infer<typeof RespondEnvelopeVariants>;
 function recordedFixVariant<State extends "singleton-advanced" | "singleton-current" | "errand-advanced" | "errand-current">(state: State) {
   return envelopeVariant("review-respond", state, "continue-review",
     DispositionPayloadSchema.extend({ fixAuthorizationId: CanonicalDigestSchema })).extend({ retry: ReviewContinuationSchema.optional()
-    .describe("The step to run once the continuation's own is done, or in its place where the Owner declines that one") });
+    .describe("The step to run once the continuation's own is done, or in its place where the Owner declines that one"),
+    ...ReviewBreakOutShape });
 }
 
 export const RespondEnvelopeSchema: z.ZodType<RespondEnvelope> = RespondEnvelopeVariants;
@@ -760,6 +763,7 @@ function errorVariant<Mode extends ReviewCommandMode, Code extends ReviewPrePubl
       code: z.literal(code),
       message: z.string().trim().min(1),
     }),
+    ...ReviewBreakOutShape,
   });
 }
 

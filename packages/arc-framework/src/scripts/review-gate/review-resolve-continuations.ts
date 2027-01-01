@@ -200,6 +200,27 @@ function hostedRequest(request: Request, result: Extract<Result, { state: "ready
   return requestCompletePass(invariant, { ...request, target }, provider.data, { launches: false, errand: false });
 }
 
+/** the look a closed review goes by, where nothing at this head owes another */
+export function settledLook(closure: ReviewClosure | undefined): string | undefined {
+  return closure?.blockers.length === 0 ? closure.creditedLook?.producerId : undefined;
+}
+
+/**
+ * the grant a pass past the ceiling waits for. where the review owes nothing, a stopped run's pass is one the Owner adds, and only
+ * the choice review holds for the next look makes it: the ceiling's own grant is refused once the lane is complete
+ */
+function nameCeilingGrant(request: Request, { payload: { consequence }, ...result }: Extract<Result, { state: "approval-required" }>): ReviewContinuation {
+  const { exhaustedPassCount, nextPass } = consequence;
+  const producerId = "breakOut" in result && result.breakOut !== undefined ? settledLook(result.closure) : undefined;
+  return reviewContinuation({ invariant: "The lane has reached its pass ceiling and awaits the Owner's decision.",
+    correction: "After the Owner approves, resolve again", argv: RESOLVE_ARGV,
+    stdin: { ...request, ceilingOverride: undefined }, awaits: "owner-decision",
+    supply: [producerId === undefined ? { path: ["ceilingOverride"], detail: "The Owner-approved grant with the carried target and lane, "
+      + `exhaustedPassCount ${exhaustedPassCount}, and nextPass ${nextPass}.` }
+      : { path: ["additionalPassAuthorization"], detail: "The Owner's choice with the carried target and lane, "
+        + `completedPasses ${exhaustedPassCount}, nextPass ${nextPass}, and basis ${JSON.stringify({ kind: "producer", producerId })}.` }] });
+}
+
 function nameAfterResolve(request: Request, result: Result): ReviewContinuation | undefined {
   switch (result.state) {
     case "stale-target": {
@@ -211,14 +232,7 @@ function nameAfterResolve(request: Request, result: Result): ReviewContinuation 
         supply: [{ path: ["scopeSelection"], detail: "Use arc review changeset resolve to size the current head, "
           + "then supply the scope selection bound to that head." }] });
     }
-    case "approval-required": {
-      const { exhaustedPassCount, nextPass } = result.payload.consequence;
-      return reviewContinuation({ invariant: "The lane has reached its pass ceiling and awaits the Owner's decision.",
-        correction: "After the Owner approves, resolve again", argv: RESOLVE_ARGV,
-        stdin: { ...request, ceilingOverride: undefined }, awaits: "owner-decision",
-        supply: [{ path: ["ceilingOverride"], detail: "The Owner-approved grant with the carried target and lane, "
-          + `exhaustedPassCount ${exhaustedPassCount}, and nextPass ${nextPass}.` }] });
-    }
+    case "approval-required": return nameCeilingGrant(request, result);
     case "chunk-pending": return prepareRead(`Chunks of pass ${result.payload.pass} remain to be read.`, request);
     case "coverage-required": return prepareRead("The next read's coverage is not yet chosen.", request,
       [{ path: ["coverageAdmission"], detail: "The coverage the Owner or author selects for the next read." }]);

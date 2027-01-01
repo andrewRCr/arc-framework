@@ -80,7 +80,7 @@ import { createRepositoryReviewResultReader } from
 import type { LocalPrepareDependencies } from "./local-prepare.js";
 import { readCandidateRecord } from "../../../lib/store/kinds/review/candidate/access.js";
 
-import { resolveConfiguredLanePolicy } from "../policy/lane-policy-config.js";
+import { readLanePolicy } from "./review-run.js";
 import {
   assertEvidenceBoundReviewExecutionAdmission,
   readIncrementalPredecessorResponseEvidence,
@@ -176,10 +176,7 @@ async function validateLocalPolicyAdmission(
       const settings = (await readConfigSettings(context.input.cwd)).settings;
       const baseRef = settings["branch.base"];
       const readObservedBaseTip = request.readObservedBaseTip ?? (() => readLocalReviewBaseTip({ ...context.input, baseRef }));
-      const policy = resolveConfiguredLanePolicy({
-        lane: "standard",
-        settings,
-      });
+      const policy = await readLanePolicy(context.input, { lane: "standard", settings });
       const sources = reviewAdmissionSources(policy.sources, request.hasStoredReservation);
       const policyTarget = await resolveLocalPolicyTarget(
         context.input, repositoryId, target, settings["branch.base"],

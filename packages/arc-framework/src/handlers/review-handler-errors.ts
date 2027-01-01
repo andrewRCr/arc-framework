@@ -8,6 +8,7 @@ import { reviewFailureRequestRemedy, reviewFailureSpineRemedy, reviewRequestRetr
 import { LocalTargetDerivationError, type LocalTargetInvalidReason } from "../scripts/review-gate/hosts/local/repository-target.js";
 import { LocalReviewResultReaderError } from "../scripts/review-gate/hosts/local/review-result-reader.js";
 import { HostedReviewAdmissionError } from "../scripts/review-gate/runtime/review-policy-remedy.js";
+import { ReviewRunRefusalError } from "../scripts/review-gate/runtime/review-act.js";
 import { ReviewDriverAdmissionError } from "../scripts/review-gate/policy/review-execution-admission.js";
 import { ReviewCommandModeSchema, type ReviewCommandMode, type ReviewCommandErrorCode } from "../scripts/review-gate/core/review-command-envelope.js";
 import type { MergeLockCommandMode } from "../scripts/review-gate/merge-lock-command-envelope.js";
@@ -66,7 +67,13 @@ function repositoryPrecondition(reason: LocalTargetInvalidReason) {
   }
 }
 
+function reviewBreakOut(error: unknown) {
+  const { breakOut } = error instanceof HostedReviewAdmissionError ? error.admission : error instanceof ReviewDriverAdmissionError ? error : {};
+  return breakOut === undefined ? {} : { breakOut };
+}
+
 function reviewCommandDiagnostics(error: unknown, message: string) {
+  if (error instanceof ReviewRunRefusalError) return error.diagnostics;
   if (error instanceof ReviewDriverAdmissionError) return error.diagnostics;
   if (error instanceof HostedReviewAdmissionError) return error.admission.diagnostics;
   if (error instanceof LocalTargetDerivationError) {
@@ -126,6 +133,7 @@ export function reviewCommandError(
     mode,
     diagnostics,
     error: { code, message },
+    ...reviewBreakOut(error),
     ...(frontlineRemedy === undefined ? (remedy === undefined ? {} : { remedy }) : {
       remedy: frontlineRetryRemedy(message, frontlineRemedy.text,
         (commandMode.success ? reviewRequestRetryArgv(commandMode.data) : undefined) ?? remedy?.argv ?? ["arc", "review", "--help"],

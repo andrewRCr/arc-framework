@@ -1,0 +1,141 @@
+/** what one review command reads of a run in a real store, the cap it gives review, and the look it checks first and logs once its launch is stored */
+import { describe, expect, it, vi } from "vitest";
+import { ENTRIES } from "../fixtures/autonomy-log.js";
+import { errandToRaise, type Client, type ErrandToRaise } from "../helpers/store/errand-to-raise.js";
+import { configure } from "../helpers/store/shared-errand.js";
+import type { Store } from "../../src/lib/store/index.js";
+import { retryEndedItemHistory } from "../../src/lib/store/history-retry.js";
+import type { ConfigSettings } from "../../src/lib/config/schema.js";
+import { createReviewAct } from "../../src/scripts/review-gate/runtime/review-act.js";
+import { readLanePolicy, readReviewRun } from "../../src/scripts/review-gate/runtime/review-run.js";
+import { breakOutOfResponse } from "../../src/scripts/review-gate/runtime/run-break-out.js";
+import { ReviewCommandReads } from "../../src/scripts/review-gate/runtime/command-reads.js";
+
+const LAUNCH = ENTRIES.review.target.launch, STOPPED = "bbbbbbbb";
+
+/** a review command's input in one clone, with what it does to Git and the store counted */
+function command({ owner }: ErrandToRaise, { root, exec, store }: Client) {
+  const { readMany: read } = store;
+  if (read === undefined) throw new Error("The store reads no batch");
+  const readMany = vi.fn<NonNullable<Store["readMany"]>>(input => read(input)), batch = vi.fn<Store["batch"]>(input => store.batch(input)), counted = vi.fn(exec);
+  return { input: { cwd: root, exec: counted, store: { ...store, readMany, batch }, workItem: owner }, readMany, batch, exec: counted };
+}
+const lane = (ceiling: number) => ({ lane: "standard", settings: { "review.standard_sources": "[delegated-agent]", "review.standard_max_passes": String(ceiling) } as unknown as ConfigSettings }) as const;
+const looks = async (errand: ErrandToRaise, client: Client) => (await errand.entries(client)).filter(entry => entry.type === "act");
+const reason = (code: string) => ({ code: "invalid-input", diagnostics: [{ code: `autonomy-${code}`, message: expect.any(String) }], remedy: { argv: ["arc", "autonomy", "boundary", "publish"] } });
+
+describe("an Errand with no grant", () => {
+  it("costs a command one read of its grant, no Git process and no write, whatever it asks of the run", async () => {
+    const errand = await errandToRaise(), { h: { a } } = errand, { input, readMany, batch, exec } = command(errand, a), act = createReviewAct(input);
+    await act.check(undefined);
+    const find = vi.fn(() => Promise.resolve(LAUNCH));
+    await act.enter(find);
+    expect(readMany.mock.calls.length).toBeLessThanOrEqual(1);
+    for (const spy of [exec, batch, find]) expect(spy).not.toHaveBeenCalled();
+    expect(await readLanePolicy(input, lane(4))).toEqual({ sources: ["delegated-agent"], maxPasses: 4 });
+    expect(await errand.stored(a)).toEqual([null, null]);
+  });
+  it("costs one read of its grant and one of its log through the store a review command opens, which reads no batch", async () => {
+    const errand = await errandToRaise(), { h: { a } } = errand, { input } = command(errand, a), store = retryEndedItemHistory(input.store);
+    const read = vi.fn<Store["read"]>(request => store.read(request)), opened = { ...input, store: { ...store, read } }, act = createReviewAct(opened);
+    expect(store.readMany).toBeUndefined();
+    await act.check(undefined);
+    await act.enter(LAUNCH);
+    expect(read.mock.calls.map(([{ reference }]) => reference.kind)).toEqual(["work-item/autonomy-grant", "work-item/autonomy-log"]);
+  });
+  it("is refused a look that came with a generation", async () => {
+    const errand = await errandToRaise(), { h: { a } } = errand;
+    await expect(createReviewAct(command(errand, a).input).check("2b3c4d5e")).rejects.toMatchObject(reason("no-grant"));
+  });
+  it("is not read at all for a change that no stored work item holds", async () => {
+    const errand = await errandToRaise(), { input, readMany } = command(errand, errand.h.a);
+    expect(await readReviewRun({ ...input, workItem: undefined })).toBeNull();
+    expect(readMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("the cap of a run", () => {
+  it.each([[2, 5, 2], [5, 2, 2]])("is the lower of the %i it was given with and the %i the project has now", async (given, now, cap) => {
+    const errand = await errandToRaise(), { h: { a } } = errand;
+    await configure(a.root, { "review.standard_max_passes": String(given) });
+    expect((await errand.give(a)).grant.passCeiling).toBe(given);
+    expect(await readLanePolicy(command(errand, a).input, lane(now))).toMatchObject({ maxPasses: cap });
+  });
+  it("still holds while the run is suspended, and is gone once the run has ended", async () => {
+    const errand = await errandToRaise(), { h: { a } } = errand;
+    await configure(a.root, { "review.standard_max_passes": "2" });
+    const { grant } = await errand.give(a);
+    await errand.add(a, "aaaaaaaa", { ...ENTRIES.suspended, grant: grant.id });
+    expect(await readLanePolicy(command(errand, a).input, lane(5))).toMatchObject({ maxPasses: 2 });
+    await errand.end(a);
+    expect(await readLanePolicy(command(errand, a).input, lane(5))).toMatchObject({ maxPasses: 5 });
+  });
+});
+
+describe("a look under a grant", () => {
+  it("is logged by its launch, once for each command that stored or found it", async () => {
+    const errand = await errandToRaise(), { h: { a } } = errand, { generation } = (await errand.give(a)).grant;
+    for (const found of [LAUNCH, () => Promise.resolve(LAUNCH)]) {
+      const act = createReviewAct(command(errand, a).input);
+      await act.check(generation);
+      await act.enter(found);
+      await act.enter(LAUNCH);
+    }
+    const entry = { kind: "review", target: { launch: LAUNCH }, namedBy: "arc review resolve", generation };
+    expect(await looks(errand, a)).toMatchObject([entry, entry]);
+  });
+  it.each<[what: string, given: (generation: string) => string | undefined, before: (errand: ErrandToRaise) => Promise<unknown>, why: string]>([
+    ["no generation", () => undefined, () => Promise.resolve(), "generation-missing"],
+    ["another generation", () => "ffffffff", () => Promise.resolve(), "generation-not-in-force"],
+    ["a stop that waits", generation => generation, errand => errand.add(errand.h.a, STOPPED, ENTRIES.breakOut), "stop-unanswered"],
+  ])("is refused with %s, and nothing is logged", async (_what, given, before, why) => {
+    const errand = await errandToRaise(), { h: { a } } = errand, { generation } = (await errand.give(a)).grant;
+    await before(errand);
+    const act = createReviewAct(command(errand, a).input);
+    await expect(act.check(given(generation))).rejects.toMatchObject(reason(why));
+    await expect(act.enter(LAUNCH)).resolves.toBeUndefined();
+    expect(await looks(errand, a)).toEqual([]);
+  });
+  it("is refused at its entry where a stop came after the check, and names the launch to go on with", async () => {
+    const errand = await errandToRaise(), { h: { a } } = errand, { generation } = (await errand.give(a)).grant, act = createReviewAct(command(errand, a).input);
+    await act.check(generation);
+    await errand.add(a, STOPPED, ENTRIES.breakOut);
+    await expect(act.enter(LAUNCH)).rejects.toMatchObject({ code: "invalid-input", remedy: { text: expect.stringContaining(`name it as launchId`) } });
+    expect(await looks(errand, a)).toEqual([]);
+  });
+  it("is refused where no launch says what was read", async () => {
+    const errand = await errandToRaise(), { h: { a } } = errand, { generation } = (await errand.give(a)).grant, act = createReviewAct(command(errand, a).input);
+    await expect(act.enter(LAUNCH)).rejects.toThrow("checked before it is logged");
+    await act.check(generation);
+    await expect(act.enter(undefined)).rejects.toMatchObject(reason("entry-refused"));
+  });
+});
+
+describe("a recorded fix under a grant", () => {
+  const fix = (head: string, argv: string[], awaits?: string) => ({ state: "errand-advanced", payload: { fixHeadSha: head },
+    continuation: { invariant: "The verified fix is recorded.", argv: ["arc", "review", ...argv, "-"], ...(awaits === undefined ? {} : { awaits }) } });
+  /** a command that has read the run, and how many stops its log holds */
+  async function responding() {
+    const errand = await errandToRaise(), { h: { a } } = errand;
+    await errand.give(a);
+    const { input } = command(errand, a), reads = new ReviewCommandReads(input.exec);
+    await readReviewRun({ ...input, reads: reads.forCheckout(a.root, { store: input.store }) });
+    return { reads, head: (await a.exec("git", ["rev-parse", "HEAD"], { cwd: a.root })).stdout.trim(),
+      stops: async () => (await errand.entries(a)).filter(({ type }) => type === "stop") };
+  }
+  it.each(["resolve", "local prepare", "hosted request"])("goes on to its next look where nobody has to decide it: %s", async next => {
+    const { reads, head, stops } = await responding(), result = fix(head, next.split(" "));
+    expect(await breakOutOfResponse(reads, result)).toBe(result);
+    expect(await stops()).toEqual([]);
+  });
+  it("stops the run where its next look waits for a person", async () => {
+    const { reads, head, stops } = await responding();
+    expect(await breakOutOfResponse(reads, fix(head, ["resolve"], "owner-decision"))).toMatchObject({ state: "errand-advanced", breakOut: { ask: expect.stringContaining("is past this run's cap") } });
+    expect(await stops()).toHaveLength(1);
+  });
+  it("stops the run where no reader can make its next look", async () => {
+    const { reads, head, stops } = await responding();
+    expect(await breakOutOfResponse(reads, fix(head, ["stop"]))).toMatchObject({ breakOut: { ask: expect.stringContaining("No review source can make the review owed") } });
+    expect(await stops()).toHaveLength(1);
+  });
+});

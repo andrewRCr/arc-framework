@@ -10,6 +10,7 @@ import { StandardReviewObligationProjectionSchema } from "./policy/standard-revi
 import { SpineRemedySchema } from "../integration/spine-refusal.js";
 import { HostedRequestInputSchema } from "./runtime/hosted-request-input.js";
 import { ReviewContinuationSchema } from "./core/review-continuation.js";
+import { ReviewBreakOutShape } from "./core/run-fields.js";
 import { HostHoldFindingSchema } from "./host-hold-finding.js";
 import { HostMergeVerdictSchema } from "./host-merge-verdict.js";
 
@@ -47,6 +48,7 @@ const ErrandActResultShape = {
   baseTipSha: GitObjectIdSchema,
   closure: ReviewClosureSchema.extend({ comparison: ReviewComparisonSchema }),
   reviewTerms: ReviewTermsSchema,
+  ...ReviewBreakOutShape,
 };
 
 const TextSchema = z.string().trim().min(1);
@@ -95,6 +97,7 @@ const [staleTarget, ownerAccepted, noOp, invalidOverride, approvalRequired, chun
   findings, coverageRequired, blocked, unavailable, awaitingChangeRequest, ready] = ReviewResolveEnvelopeSchema.options;
 const CommandPolicyShape = {
   closure: ReviewClosureSchema.optional(), passBudget: ReviewPassBudgetSchema.optional(), reviewTerms: ReviewTermsSchema.optional(),
+  ...ReviewBreakOutShape,
 };
 
 export const ReviewResolveCommandEnvelopeSchema = z.union([

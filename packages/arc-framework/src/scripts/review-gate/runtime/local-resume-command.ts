@@ -1,5 +1,6 @@
 /** Command orchestration for re-entering one durable local advisory review. */
 import { finishLocalCancellation, readLocalCancellation } from "../../../lib/store/kinds/review/decision/local-cancellation.js";
+import { AutonomyGenerationShape } from "../core/run-fields.js";
 
 import { z } from "zod";
 import type { ReviewOutcome } from "../../../lib/store/kinds/review/outcome/schema.js";
@@ -40,6 +41,7 @@ import type { LocalTargetConfirmation } from "../hosts/local/repository-target.j
 
 export const LocalResumeRequestSchema = z.strictObject({
   schemaVersion: z.literal(1),
+  ...AutonomyGenerationShape,
   operationId: ReviewIdentifierSchema,
   operationRef: NativeReviewOperationRefSchema.optional(),
 }).refine(request => request.operationRef === undefined

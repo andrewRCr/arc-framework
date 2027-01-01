@@ -12,7 +12,7 @@ import { ReduceRequestSchema } from "./runtime/reduce-command.js";
 import { ReviewRespondCommandRequestSchema } from "./runtime/response-separation.js";
 import { ReviewReportRequestSchema } from "./core/review-report-command-schema.js";
 import { ReviewReadinessRequestSchema } from "./readiness.js";
-import { HostedSettleEnvelopeSchema } from "./hosted/settle.js";
+import { HostedSettleCommandRequestSchema } from "./hosted/settle.js";
 import { HostedDismissEnvelopeSchema } from "./hosted/dismiss.js";
 import { LocalPrepareRequestSchema } from "./runtime/local-prepare.js";
 import { LocalAttestRequestSchema } from "./runtime/local-attest-command.js";
@@ -62,7 +62,7 @@ export function registerReviewRequestCommandSchemas(registry: KernelRegistry): K
     [REVIEW_READINESS_REQUEST_SCHEMA_ID, ReviewReadinessRequestSchema],
     [REVIEW_REPORT_REQUEST_SCHEMA_ID, ReviewReportRequestSchema],
     [REVIEW_LANE_READ_REQUEST_SCHEMA_ID, ReviewLaneReadRequestSchema],
-    [REVIEW_HOSTED_SETTLE_REQUEST_SCHEMA_ID, HostedSettleEnvelopeSchema],
+    [REVIEW_HOSTED_SETTLE_REQUEST_SCHEMA_ID, HostedSettleCommandRequestSchema],
     [REVIEW_HOSTED_DISMISS_REQUEST_SCHEMA_ID, HostedDismissEnvelopeSchema],
     [REVIEW_LOCAL_PREPARE_REQUEST_SCHEMA_ID, LocalPrepareRequestSchema],
     [REVIEW_LOCAL_ATTEST_REQUEST_SCHEMA_ID, LocalAttestRequestSchema],

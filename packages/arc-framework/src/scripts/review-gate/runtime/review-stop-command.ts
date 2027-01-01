@@ -29,6 +29,7 @@ import type { ReviewLaunchCriterionIdentity } from "../../../lib/store/kinds/rev
 import { reviewOutcomeLaunchRequestId } from "../../../lib/store/kinds/review/launch/request-id.js";
 import { resolveReviewInvocation, type ReviewInvocationInput } from "./invocation.js";
 import { retireStopPendingLooks } from "./review-closure-pending.js";
+import { readReviewRun } from "./review-run.js";
 import { fixRoundStopAnswers, requireUnlaunchedAnswers } from "./review-launch-fix-round.js";
 import { bindReviewStopOfferReference, offerStopAgain, parseReviewStopOfferReference, ReviewStopOfferError }
   from "../core/review-stop-offer-reference.js";
@@ -62,6 +63,7 @@ async function readStopCheckout(options: ReviewInvocationInput) {
     throw stopRefusal("This checkout cannot record a head-bound review stop.",
       "Use the linked checkout of a design unit or a full-protection Errand.");
   }
+  await readReviewRun({ ...input, workItem: owner });
   const baseRef = settings["branch.base"].trim();
   if (await hasDeliveryReviewPlan({ ...input, owner, baseRef })) {
     throw stopRefusal("This work unit is reviewed as a delivery stack.",

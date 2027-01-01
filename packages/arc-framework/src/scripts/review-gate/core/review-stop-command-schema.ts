@@ -1,5 +1,6 @@
 /** typed requests and results for an Owner's accepted review stop */
 import { z } from "zod";
+import { AutonomyGenerationShape } from "./run-fields.js";
 import { AcceptedReviewRiskSchema, AcceptedStopAnswerSchema, AcceptedStopDisclosureSchema, AcceptedStopOfferSchema, AcceptedStopTermsSchema } from
   "../../../lib/store/kinds/review/decision/accepted-stop-schema.js";
 import { AcceptedStopDecisionSchema } from "../../../lib/store/kinds/review/decision/schema.js";
@@ -10,8 +11,8 @@ import { ReviewFixRoundReferenceSchema } from "./review-fix-round.js";
 const offerReference = z.string().min(1).describe("The offerReference the offered stop printed, unchanged.");
 
 export const ReviewStopRequestSchema = z.discriminatedUnion("action", [
-  z.strictObject({ schemaVersion: z.literal(1), action: z.literal("offer"), terms: AcceptedStopTermsSchema.optional() }),
-  z.strictObject({ schemaVersion: z.literal(1), action: z.literal("accept"), offerReference,
+  z.strictObject({ schemaVersion: z.literal(1), ...AutonomyGenerationShape, action: z.literal("offer"), terms: AcceptedStopTermsSchema.optional() }),
+  z.strictObject({ schemaVersion: z.literal(1), ...AutonomyGenerationShape, action: z.literal("accept"), offerReference,
     judgment: AcceptedStopAnswerSchema.extend({ mode: z.literal("owner-accepted") }),
     fixRound: ReviewFixRoundReferenceSchema.optional()
       .describe("The fix round whose answers the stop records, where no launch follows its fixes.") }),

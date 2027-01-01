@@ -1,6 +1,7 @@
 /** Direct reply and review-thread settlement contract for hosted findings. */
 
 import { z } from "zod";
+import { AutonomyGenerationShape } from "../core/run-fields.js";
 import { CanonicalDigestSchema } from "../../../lib/kernel/schema/vocabulary.js";
 
 import { checkedFixNotPerformedText, FIX_NOT_PERFORMED_INTERACTION_TEXT } from "../core/fix-not-performed-envelope.js";
@@ -56,6 +57,8 @@ export const HostedSettleEnvelopeSchema = z.strictObject({
   }
 });
 export type HostedSettleEnvelope = z.infer<typeof HostedSettleEnvelopeSchema>;
+/** one settlement as its command takes it on stdin. a settlement plan holds the same request without the run's own member */
+export const HostedSettleCommandRequestSchema = HostedSettleEnvelopeSchema.safeExtend(AutonomyGenerationShape);
 
 export interface HostedSettlementReply {
   id: string;
@@ -109,7 +112,7 @@ export const HostedSettleResultSchema = z.union([
     remedy: z.strictObject({
       text: z.string().min(1),
       argv: z.tuple([z.literal("arc"), z.literal("review"), z.literal("hosted"), z.literal("settle"), z.literal("-")]),
-      stdin: HostedSettleEnvelopeSchema,
+      stdin: HostedSettleCommandRequestSchema,
     }),
   }),
   z.strictObject({
@@ -119,7 +122,7 @@ export const HostedSettleResultSchema = z.union([
     remedy: z.strictObject({
       text: z.string().min(1),
       argv: z.tuple([z.literal("arc"), z.literal("review"), z.literal("hosted"), z.literal("settle"), z.literal("-")]),
-      stdin: HostedSettleEnvelopeSchema,
+      stdin: HostedSettleCommandRequestSchema,
     }),
   }),
   z.strictObject({

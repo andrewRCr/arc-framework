@@ -7,6 +7,7 @@ import { matchingOrdinaryErrand, projectErrandHostedAwait, readFirstErrandStatus
 import { rethrowNativeRefusal } from "../../lib/store/native-refusal.js";
 import { FrontlineReviewWorkError } from "../../lib/store/kinds/review/stored-frontline.js";
 import { resolveReviewInvocation, type ReviewInvocationInput, type ReviewInvocationContext } from "./runtime/invocation.js";
+import { readLanePolicy } from "./runtime/review-run.js";
 import { createReviewCompositionContext } from "./runtime/composition-context.js";
 import { currentErrandDiffBase } from "./runtime/errand-review-target.js";
 import { errandPolicyGrants, readErrandStatusPassGrants, type NativeAutomaticGrants } from "./runtime/native-errand-grants.js";
@@ -360,6 +361,7 @@ async function resolveErrandLaneAtHead(input: {
   readonly policyTarget: ErrandPolicyTarget;
   readonly completedPasses: number;
   readonly completePasses: number;
+  readonly invocation: ReviewInvocationInput;
   readonly terminal: LanePolicyAttempt;
   readonly result: ReviewResult;
   readonly ceilingOverride?: ReviewCeilingOverride;
@@ -370,10 +372,7 @@ async function resolveErrandLaneAtHead(input: {
 }): Promise<{ policy: ReviewResolveEnvelope; completePasses: number; ceiling: number }> {
   const { store, terminal, result, policyTarget } = input;
   const settings = (await readConfigSettings(input.cwd)).settings;
-  const configured = resolveConfiguredLanePolicy({
-    lane: "standard",
-    settings,
-  });
+  const configured = await readLanePolicy(input.invocation, { lane: "standard", settings });
   const requirement = result.requirement;
   const dispositionStore = input.dispositionStore;
   const launched = input.progressThroughRefusal ?? await store.nativeFacts?.readLaunchedPassProgress?.(result.producerId);
@@ -439,6 +438,7 @@ async function resolveErrandLaneAtHead(input: {
  * @returns A settled obligation naming the carried head and proof, or null when any fact is unproved.
  */
 async function readCarriedErrandReview(input: {
+  readonly invocation: ReviewInvocationInput;
   readonly dispositionStore: ApprovedDispositionRecordReader;
   readonly cwd: string;
   readonly exec: GitExec;
@@ -474,6 +474,7 @@ async function readCarriedErrandReview(input: {
   const proof = input.proofKind === "comparison" ? "comparison" : await readLegacyCarryProof(input, terminal.sourceId);
   if (proof === null) return null;
   const { policy } = await resolveErrandLaneAtHead({
+    invocation: input.invocation,
     cwd: input.cwd, exec: input.exec, publisher: input.publisher, store: input.store, resultReader: input.resultReader,
     dispositionStore: input.dispositionStore,
     errand: input.errand, policyTarget: { repository: target.repository, pullRequest, headSha: priorHead },
@@ -583,9 +584,7 @@ async function readUnreviewedErrandHead(input: ErrandHostedLaunchRoute & {
   const pendingSettlement = pendingHostedSettlement(historical);
   if (pendingSettlement !== null) return projectHostedSettlementRefusal(pendingSettlement);
   const settings = (await readConfigSettings(input.cwd)).settings;
-  const configured = resolveConfiguredLanePolicy({
-    lane: "standard", settings,
-  });
+  const configured = await readLanePolicy(input.invocation, { lane: "standard", settings });
   const policyTarget = { repository: target.repository, pullRequest: input.pullRequest,
     headSha: target.headSha };
   const resultReader = createRepositoryReviewResultReader(input.publisher, input.invocation);
@@ -608,7 +607,7 @@ async function readUnreviewedErrandHead(input: ErrandHostedLaunchRoute & {
   const proofKind = errandCarryProofKind(input.invocation, input.standing);
   if (input.currentBaseOid !== undefined && input.additionalPassAuthorization === undefined && proofKind !== undefined) {
     const carried = await readCarriedErrandReview({
-      dispositionStore: input.dispositionStore,
+      invocation: input.invocation, dispositionStore: input.dispositionStore,
       cwd: input.cwd, exec: input.exec, rawExec: input.rawExec, publisher: input.publisher, store, resultReader,
       repositoryId, errand, target, pullRequest: input.pullRequest, completedPasses,
       completePasses: countCompleteLogicalPasses(owner.attempts), prior: historical, result,
@@ -968,12 +967,13 @@ async function readClaimedErrandObligation(options: ErrandRoutedObligationInput)
       return await nextErrandPassObligation({ ...input, ...grants, invocation: input, store, resultReader, dispositionStore, result, publisher,
         errand: selected.record, policyTarget: { repository: input.target.repository, pullRequest: input.pullRequest,
           headSha: input.target.headSha }, statusTarget: input.target,
-        configured: resolveConfiguredLanePolicy({ lane: "standard", settings }),
+        configured: await readLanePolicy(input, { lane: "standard", settings }),
         completedPasses: progress.completedPasses, completePasses: progress.completePasses,
         currentBase: await currentErrandDiffBase(exec, input.target.headSha, input.currentBaseOid, baseRef),
       });
     }
     const { policy, completePasses, ceiling } = await resolveErrandLaneAtHead({
+      invocation: input,
       automaticGrants: grants.automaticGrants,
       dispositionStore,
       cwd: input.cwd, exec, publisher, store, resultReader, errand: selected.record, sourceId: input.sourceId,

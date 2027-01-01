@@ -645,7 +645,8 @@ it("supersedes unadmitted intent when only the observed base tip changed", async
     recordedAt: new Date(Date.parse(effective.recordedAt) + 1).toISOString(),
     artifacts: { ...foreign.artifacts, design: [{ part: "spec", version: foreign.artifacts.taskList }] } }, []);
   const dependencies = createLocalPrepareDependencies(await resolveLocalReviewInvocation(h.native));
-  expect.soft(await dependencies.launches?.findRead?.(codeRead.requestId)).toEqual(codeRead);
+  expect.soft(await dependencies.launches?.findRead?.(codeRead.requestId)).toEqual({ id: effective.id,
+    headSha: prepared.payload.target.headSha, codeRead });
   expect(await invoke(handleReviewLocalPrepare, request)).toMatchObject({ state: "ready", payload: {
     operationId: prepared.payload.operationId, reviewerPayload: { design: prepared.payload.reviewerPayload.design },
   } });
@@ -985,6 +986,39 @@ it.each(["source", "local-review", "lane-progress"] as const)(
     ]));
     expect(await listReviewLaunches(h.reference.store, owner)).toEqual([original]);
   }, 60_000);
+
+it("gives its run the launch it stored, and the same one where the read is found again", async () => {
+  const fixture = await launchableLocalReview();
+  const { h, owner, request, launch } = fixture;
+  const ids: unknown[] = [];
+  const act = { check: vi.fn(() => Promise.resolve()), enter: vi.fn((id: unknown) => { ids.push(id); return Promise.resolve(); }) };
+  const prepare = async (supplied: object, write?: Error) => {
+    const dependencies = createLocalPrepareDependencies(await resolveLocalReviewInvocation(h.native));
+    if (write !== undefined) vi.spyOn(dependencies.sourceStore, "appendSource").mockRejectedValue(write);
+    return prepareLocalReview({ ...request, ...supplied }, { ...dependencies, act });
+  };
+  await expect(prepare({ launch, autonomyGeneration: "2b3c4d5e" }, new Error("Interrupted before the source"))).rejects.toThrow("Interrupted");
+  const [stored] = await listReviewLaunches(h.reference.store, owner);
+  // the launch was stored before the session was lost, so it is taken up by its ID, and after that by its pending read
+  expect(await prepare({ launchId: stored?.value.id })).toMatchObject({ state: "ready" });
+  expect(await prepare({})).toMatchObject({ state: "ready" });
+  expect(act.check.mock.calls).toEqual([["2b3c4d5e"], [undefined], [undefined]]);
+  expect(ids).toEqual(Array.from({ length: ids.length }, () => stored?.value.id));
+  expect(ids.length).toBeGreaterThanOrEqual(3);
+  expect(await listReviewLaunches(h.reference.store, owner)).toEqual([stored]);
+}, 60_000);
+
+it("looks for no launch and stores none where its run refuses the read", async () => {
+  const { h, owner, request, launch } = await launchableLocalReview();
+  const dependencies = createLocalPrepareDependencies(await resolveLocalReviewInvocation(h.native)), reads = vi.spyOn(dependencies.launches ?? { read: () => undefined }, "read");
+  const act = { check: () => Promise.reject(new Error("The run waits at a stop.")), enter: vi.fn() };
+  for (const supplied of [{ launch }, { launchId: randomUUID() }]) {
+    await expect(prepareLocalReview({ ...request, ...supplied }, { ...dependencies, act })).rejects.toThrow("The run waits at a stop.");
+  }
+  expect(reads).not.toHaveBeenCalled();
+  expect(act.enter).not.toHaveBeenCalled();
+  expect(await listReviewLaunches(h.reference.store, owner)).toEqual([]);
+}, 60_000);
 
 it("does not admit a redundant read after a complete result at the local admission ceiling", async () => {
   const { h, owner, base, outcomes, invoke, launch, request, target } = await launchableLocalReview(1);

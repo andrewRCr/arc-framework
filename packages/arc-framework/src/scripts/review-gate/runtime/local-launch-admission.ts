@@ -13,7 +13,7 @@ import type { OrderedLocalRead } from "../../../lib/git/review-read-input.js";
 import { createLocalReviewAdmission, type LocalReviewAdmission, type LocalReviewAdmissionInput } from "../core/local-operation.js";
 import type { ReviewLaunchRequest } from "../core/review-launch-command-schema.js";
 import { allocateFreshReviewPass, pendingReviewPassBlocker, pendingReviewPassRemedy, type ReviewPassClaim } from "../core/review-pass-allocation.js";
-import { recordReviewLaunch } from "./review-launch-command.js";
+import { recordedLaunchId, recordReviewLaunch } from "./review-launch-command.js";
 import { readPriorLaunchMarks } from "./review-launch-marks.js";
 import { resolveReviewInvocation, type ReviewInvocationInput } from "./invocation.js";
 import type { ReviewTarget } from "../core/gate-contract-v2-schema.js";
@@ -65,6 +65,7 @@ type LaunchContext = ReviewInvocationInput & { store: Store; workItem: OwnerIden
 
 /** a stored local launch selected for the next authorized preparation */
 export interface LocalLaunchReplay {
+  id: string;
   headSha: string;
   codeRead: LocalCodeRead;
 }
@@ -74,16 +75,18 @@ export interface LocalLaunchAdmissionPort {
   requiresLaunch(lineage: LaneSubjectLineage, localCodeReaderUnavailable?: true): Promise<boolean>;
   readClaims(): Promise<readonly ReviewPassClaim[]>;
   read(id: string): Promise<LocalLaunchReplay>;
-  findRead?(requestId: string): Promise<LocalCodeRead | undefined>;
+  /** the launch that recorded a request, where one did */
+  findRead?(requestId: string): Promise<LocalLaunchReplay | undefined>;
   requestIds(): Promise<ReadonlySet<string>>;
   /** the design text a design unit's launch bound for this request, refusing one that moved since */
   readDesign?(requestId: string, relaunch: (launchId: string) => string): Promise<ReviewLaunchDesign | undefined>;
+  /** record the launch, or find it recorded, and give its ID */
   publish(request: ReviewLaunchRequest | undefined, admission: LocalReviewAdmission, baseTipSha: string,
-    supersedes?: string, orderedRead?: OrderedLocalRead): Promise<void>;
+    supersedes?: string, orderedRead?: OrderedLocalRead): Promise<string>;
 }
 
 async function publishCodeOnlyLaunch(input: LaunchContext, target: ReviewTarget, codeRead: LocalCodeRead,
-  previous: ReviewLaunch | undefined): Promise<void> {
+  previous: ReviewLaunch | undefined): Promise<string> {
   const { branch, headSha } = await readReviewLaunchHead(input);
   const { basis, observed } = await readReviewLaunchSource(input, branch);
   if (headSha !== target.headSha || !sameOwner(basis.owner, input.workItem)
@@ -98,6 +101,12 @@ async function publishCodeOnlyLaunch(input: LaunchContext, target: ReviewTarget,
     ? { ...header, binding: { kind: "errand", headSha } }
     : { ...header, binding: { kind: "singleton", singleton: { headSha, workUnit: basis.owner.name, uid: basis.owner.uid } },
       artifacts: basis.artifacts, criteria: prior?.criteria ?? [], ...(moved ? { criteriaMarking: "re-mark-after-read" } : {}) }, observed);
+  return header.id;
+}
+
+function projectLocalLaunch(launch: ReviewLaunch & { codeRead: LocalCodeRead }): LocalLaunchReplay {
+  const { id, binding, codeRead } = launch;
+  return { id, headSha: binding.kind === "singleton" ? binding.singleton.headSha : binding.headSha, codeRead };
 }
 
 /** whether a launch holds the answers a fix round carries, for the approval the round names */
@@ -124,14 +133,15 @@ export function createLocalLaunchAdmissionPort(input: LaunchContext,
       if (launches.some(launch => launch.supersedes === id)) {
         throw new LocalPrepareCommandError("the local request was superseded; use the new launch to retry preparation");
       }
-      const launch = launches.find(value => value.id === id);
-      if (launch?.codeRead?.kind !== "local") {
-        throw new LocalPrepareCommandError("the launch must name a local request of this review owner");
-      }
-      return { headSha: launch.binding.kind === "singleton" ? launch.binding.singleton.headSha : launch.binding.headSha,
-        codeRead: launch.codeRead };
+      const launch = launches.find((value): value is ReviewLaunch & { codeRead: LocalCodeRead } =>
+        value.id === id && value.codeRead?.kind === "local");
+      if (launch === undefined) throw new LocalPrepareCommandError("the launch must name a local request of this review owner");
+      return projectLocalLaunch(launch);
     },
-    findRead: async requestId => (await findLaunch(requestId))?.codeRead,
+    findRead: async requestId => {
+      const launch = await findLaunch(requestId);
+      return launch === undefined ? undefined : projectLocalLaunch(launch);
+    },
     requestIds: async () => reviewLaunchRequestIds(await readLaunches()),
     readDesign: async (requestId, relaunch) => {
       const launch = await findLaunch(requestId);
@@ -151,19 +161,19 @@ export function createLocalLaunchAdmissionPort(input: LaunchContext,
       if (matching !== undefined) {
         // a fix round's launch is derived from the round alone, so the same round at the same request is its replay
         const replay = request === undefined || (request.fixRound !== undefined && replaysFixRound(matching, request.fixRound));
-        if (replay && isDeepStrictEqual(matching.codeRead, codeRead)) return;
+        if (replay && isDeepStrictEqual(matching.codeRead, codeRead)) return matching.id;
         throw new LocalPrepareCommandError(`launch ${matching.id} already names this request; prepare using its exact launch ID`);
       }
-      if (request !== undefined) await recordReviewLaunch(request, input, { target, supersedes, codeRead });
-      else await publishCodeOnlyLaunch(input, target, codeRead, launches.at(-1));
+      if (request === undefined) return publishCodeOnlyLaunch(input, target, codeRead, launches.at(-1));
+      return recordedLaunchId(await recordReviewLaunch(request, input, { target, supersedes, codeRead }));
     },
   };
 }
 
-/** recover the admitted read for a pending or ended local attempt */
+/** recover the launch that admitted a pending or ended local attempt's read */
 export async function readLocalAttemptLaunch(input: { request: LocalPrepareRequest; dependencies: Pick<LocalPrepareDependencies, "launches"> },
-  attempt: LaneProgressState["attempts"][number]): Promise<LocalCodeRead | undefined> {
-  if (input.request.launchReplay !== undefined) return input.request.launchReplay.codeRead;
+  attempt: LaneProgressState["attempts"][number]): Promise<LocalLaunchReplay | undefined> {
+  if (input.request.launchReplay !== undefined) return input.request.launchReplay;
   const requestId = reviewAttemptLaunchRequestId(attempt);
   return requestId === null ? undefined : input.dependencies.launches?.findRead?.(requestId);
 }
@@ -252,7 +262,7 @@ async function requireCancelledApprovalRetry(request: LocalPrepareRequest, launc
     const requestId = reviewAttemptLaunchRequestId(attempt);
     const read = held === undefined || requestId === null ? undefined : await launches.findRead?.(requestId);
     const sameApproval = (conditional !== undefined && attempt.admittedBy === conditional)
-      || (held !== undefined && held === read?.heldPass);
+      || (held !== undefined && held === read?.codeRead.heldPass);
     if (!sameApproval) continue;
     const outcome = await facts.outcomes.read(attempt.attemptId);
     if (outcome === null || !await cancelledLocalOutcome(facts.decisions, outcome.value)) return;
@@ -267,7 +277,7 @@ function readReusableLocalIntent(replay: LocalLaunchReplay | undefined, target: 
   if (replay?.headSha !== target.headSha || replay.codeRead.baseTipSha !== baseTipSha) return undefined;
   const { logicalPass, retryGeneration } = replay.codeRead;
   return claims.some(claim => claim.lineage.kind !== "delivery-member"
-    && claim.logicalPass === logicalPass && claim.retryGeneration >= retryGeneration) ? undefined : replay.codeRead;
+    && claim.logicalPass === logicalPass && claim.retryGeneration >= retryGeneration) ? undefined : replay;
 }
 
 /** select launched progress and check the observation before reusing unadmitted intent */
@@ -310,14 +320,14 @@ export async function localLaunchProgress(input: {
   }
   const retry = await readRetryOfLaunch(input.request, launches, owner, input.dependencies.operationStore.nativeFacts);
   if (reused === undefined) await requireCancelledApprovalRetry(input.request, launches, owner, input.dependencies.operationStore.nativeFacts, retry);
-  const allocation = reused ?? (retry === undefined ? allocateFreshReviewPass(claims)
+  const allocation = reused?.codeRead ?? (retry === undefined ? allocateFreshReviewPass(claims)
     : { logicalPass: retry.attempt.logicalPass, retryGeneration: retry.attempt.retryGeneration + 1 });
   const launched = await launches.requestIds();
   const attempts = owner?.attempts.filter(attempt => launched.has(reviewAttemptLaunchRequestId(attempt) ?? "")) ?? [];
   const completedPasses = new Set(attempts.filter(attempt => attempt.terminalProducer).map(attempt => attempt.logicalPass)).size;
   const counts = await input.dependencies.operationStore.nativeFacts?.readLaunchedPassProgress?.();
   return { allocation, counts, retry: retry?.attempt, owner: owner === null ? null : { ...owner, attempts, completedPasses },
-    publish: async (admission: LocalReviewAdmissionInput, orderedRead?: OrderedLocalRead) => {
+    publish: async (admission: LocalReviewAdmissionInput, orderedRead?: OrderedLocalRead): Promise<string> => {
       const resolved = createLocalReviewAdmission(admission);
       if (retry !== undefined && (!retryTermsMatch(resolved, retry.local) || localLaunchRequestId(createLocalReviewAdmission({
         ...admission, retryGeneration: retry.attempt.retryGeneration,
@@ -325,15 +335,15 @@ export async function localLaunchProgress(input: {
         throw new LocalPrepareCommandError("the replacement changes the failed review's terms; retry the original terms or launch a fresh review");
       }
       if (reused !== undefined) {
-        if (localLaunchRequestId(resolved) !== reused.requestId || !isDeepStrictEqual(orderedRead ?? null, reused.orderedRead)) {
+        if (localLaunchRequestId(resolved) !== reused.codeRead.requestId || !isDeepStrictEqual(orderedRead ?? null, reused.codeRead.orderedRead)) {
           throw new LocalPrepareCommandError("the requested local review does not match the launch; retry its original review terms");
         }
-        return;
+        return reused.id;
       }
       if (retry?.local !== undefined && retry.attempt.admittedBy !== input.request.policyJudgment?.ceilingOverride?.conditionalPassAuthorizationId) {
         throw new LocalPrepareCommandError("the replacement uses a different approved-fix decision; retry using the original approval "
           + "or launch a fresh review with the new approval");
       }
-      await launches.publish(request, resolved, baseTipSha, input.request.launchId, orderedRead);
+      return launches.publish(request, resolved, baseTipSha, input.request.launchId, orderedRead);
     } };
 }

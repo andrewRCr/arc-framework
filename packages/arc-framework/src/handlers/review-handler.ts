@@ -11,6 +11,8 @@ import { FrontlineReviewWorkError } from "../lib/store/kinds/review/stored-front
 import { reviewCommandError, type ReviewFamilyMode, type ReviewHandlerErrorPhase } from "./review-handler-errors.js";
 import type { GitExec } from "../lib/git/exec.js";
 import { requireUnreplacedGitObjects } from "../lib/git/replacement-refs.js";
+import { stampSteps, withGeneration, withoutGeneration } from "../scripts/review-gate/core/run-fields.js";
+import { readCommandRun } from "../scripts/review-gate/runtime/review-run.js";
 import type { ReviewCommandReads } from "../scripts/review-gate/runtime/command-reads.js";
 
 /** require the original Git object view before deriving coordinates or returning a saved review */
@@ -81,6 +83,8 @@ export async function executeReviewHandler(input: {
   remedyFor?(error: unknown, submittedRequest: unknown): SpineRemedy | undefined;
   /** name the command an ordinary result's next action runs, given the request it answered */
   continueWith?(request: unknown, result: unknown): unknown;
+  /** leave the run's generation in the request, for the command that checks its act by it */
+  checksGeneration?: true;
 }): Promise<void> {
   const errorSchema = input.errorSchema ?? ReviewCommandErrorEnvelopeSchema;
   const operand = ReviewCommandInputSchema.safeParse({ input: input.source });
@@ -115,20 +119,24 @@ export async function executeReviewHandler(input: {
     return;
   }
 
+  // what a caller gave is never printed back: each result and refusal carries the generation this command read
+  const given = withoutGeneration(request);
   let rawResult: unknown;
   try {
-    const execute = () => input.execute(request, root);
+    const execute = () => input.execute(input.checksGeneration === true ? request : given, root);
     rawResult = await (input.commandReads?.run(execute) ?? execute());
   } catch (error) {
     if (error instanceof FrontlineReviewWorkError) await error.completeVehicle();
-    const remedy = reviewFailureRequestRemedy(input.mode, error, submittedRequest)
-      ?? input.remedyFor?.(error, submittedRequest);
-    emitReviewCommandError(input.mode, error, "execution", input.dependencies, errorSchema, remedy, submittedRequest);
+    const resubmitted = withoutGeneration(submittedRequest);
+    const remedy = reviewFailureRequestRemedy(input.mode, error, resubmitted) ?? input.remedyFor?.(error, resubmitted);
+    emitReviewCommandError(input.mode, error, "execution", input.dependencies, errorSchema, remedy, resubmitted,
+      (await readCommandRun(input.commandReads))?.generation);
     return;
   }
 
   try {
-    const result = input.resultSchema.parse(input.continueWith?.(request, rawResult) ?? rawResult);
+    const { generation } = await readCommandRun(input.commandReads) ?? {};
+    const result = input.resultSchema.parse(withGeneration(input.continueWith?.(given, rawResult) ?? rawResult, generation));
     input.dependencies.write(`${JSON.stringify(result)}\n`);
   } catch (error) {
     emitReviewCommandError(input.mode, error, "output", input.dependencies, errorSchema);
@@ -143,9 +151,11 @@ function emitReviewCommandError(
   errorSchema: ZodType,
   remedy?: SpineRemedy,
   submittedRequest?: unknown,
+  generation?: string,
 ): void {
   const remedyFor = remedy === undefined ? undefined : () => remedy;
   const requestError = reviewContinuationRequestError(mode, error, phase === "request");
-  dependencies.write(`${JSON.stringify(reviewCommandError(mode, requestError, phase, errorSchema, remedyFor, submittedRequest))}\n`);
+  const envelope = stampSteps(reviewCommandError(mode, requestError, phase, errorSchema, remedyFor, submittedRequest), generation);
+  dependencies.write(`${JSON.stringify(envelope)}\n`);
   dependencies.setExitCode(1);
 }

@@ -117,6 +117,12 @@ Promise<z.infer<typeof ReviewLaunchEnvelopeSchema>> {
   return (await prepareReviewLaunch(request, options, admission))();
 }
 
+/** the ID of the launch a command recorded or found recorded, for a caller that admitted the launch's own code read */
+export function recordedLaunchId(result: LaunchResult): string {
+  if (result.state !== "recorded") throw new Error("An admitted code read has no recorded launch.");
+  return result.payload.launch.id;
+}
+
 /** validate the complete launch before entering any other admission writes */
 export async function prepareReviewLaunch(submitted: ReviewLaunchRequest, options: ReviewInvocationInput,
   admission?: CodeReadAdmission): Promise<() => Promise<z.infer<typeof ReviewLaunchEnvelopeSchema>>> {

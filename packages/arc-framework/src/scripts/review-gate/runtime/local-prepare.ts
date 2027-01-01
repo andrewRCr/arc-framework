@@ -12,7 +12,7 @@ import { canonicalize } from "../../../lib/kernel/index.js";
 
 import { LocalTargetDerivationError, type LocalTargetConfirmation } from "../hosts/local/repository-target.js";
 import { bindLocalPrepareObservation } from "./local-prepare-observation.js";
-import type { LocalReviewPolicyBindingResolution } from "../policy/local-review-policy.js";
+import type { LocalReviewPolicyBinding, LocalReviewPolicyBindingResolution } from "../policy/local-review-policy.js";
 import type { NextPassFacts } from "../policy/next-pass-facts-schema.js";
 import type { LocalReviewGuidance } from "../policy/local-review-guidance.js";
 import type { ReviewMethodActivity, ReviewAssuranceInput } from "../policy/assurance-schema.js";
@@ -27,9 +27,7 @@ import {
   type ReviewPolicyRequest,
 } from "../policy/review-policy-driver.js";
 import { createReviewRequirement } from "../core/gate-contract-v2.js";
-import {
-  type ReviewTarget,
-} from "../core/gate-contract-v2-schema.js";
+import type { ReviewTarget } from "../core/gate-contract-v2-schema.js";
 import {
   createLocalReviewAdmission,
   resolveLocalReviewAdmission,
@@ -57,12 +55,10 @@ import type {
   ReviewOutcomePort,
 } from "../core/ports.js";
 import { isReviewVersionConflict, REVIEW_VERSION_RETRY_ATTEMPTS } from "../core/version-conflict.js";
-import type { LocalReviewPolicyBinding } from "../policy/local-review-policy.js";
 import type { LaneSubjectLineage } from "../core/lane-admission.js";
 import { requireSettledErrandPredecessor } from "../hosted-settlement-stop.js";
 import { selectErrandCorrectionPredecessor } from "../status-errand.js";
-import type { CandidateSupersessionAncestor } from
-  "../../../lib/work-unit/candidate-attestation.js";
+import type { CandidateSupersessionAncestor } from "../../../lib/work-unit/candidate-attestation.js";
 import {
   readLaneProgressOwner,
   readLaneProgressOwnerVersioned,
@@ -90,7 +86,8 @@ import { completedReplayAttemptMatches, localReplayAdmissionMatches, localReques
 import { replayCompletedNativeLocalAdmission, replayEndedLocalLaunch } from "./local-completed-replay.js";
 import { LocalPrepareRequestSchema, type LocalPrepareRequest } from "./local-prepare-request.js";
 import type { LaunchedReviewPassProgress } from "../core/review-pass-allocation.js";
-import { bindLocalLaunchReplay, localLaunchProgress, readLocalAttemptLaunch, readLocalReviewerDesign, type LocalLaunchAdmissionPort } from "./local-launch-admission.js";
+import type { ReviewActPort } from "./review-act.js";
+import { bindLocalLaunchReplay, localLaunchProgress, readLocalAttemptLaunch, readLocalReviewerDesign, type LocalLaunchAdmissionPort, type LocalLaunchReplay } from "./local-launch-admission.js";
 import { bindOrderedLocalRead, confirmLocalComparisonSelection, type LocalComparisonOrder } from "./local-ordered-read.js";
 export { LocalPrepareRequestSchema, type LocalPrepareRequest } from "./local-prepare-request.js";
 export { LocalPrepareCommandError } from "./local-prepare-error.js";
@@ -109,6 +106,8 @@ type AssuranceComposition =
 
 export interface LocalPrepareDependencies {
   launches?: LocalLaunchAdmissionPort;
+  /** the run this look is part of, which releases it and logs it. a caller that leaves it out launches under no grant */
+  act?: ReviewActPort;
   resolvePassJudgments?: (request: LocalPrepareRequest, deriveTarget?: LocalPrepareDependencies["deriveTarget"]) => Promise<LocalPrepareRequest>;
   sweep(): Promise<void>;
   withLocalReviewLock<T>(action: () => Promise<T>): Promise<T>;
@@ -275,7 +274,7 @@ async function replayPendingLocalAdmission(supplied: PendingLocalReplayInput): P
   }
   await confirmReservedLocalReplay({ request: input.request, state, lineage: input.lineage,
     dependencies: input.dependencies });
-  const codeRead = await readLocalAttemptLaunch(input, attempt);
+  const launch = await readLocalAttemptLaunch(input, attempt), codeRead = launch?.codeRead;
   const receipts = (await input.dependencies.readReceipts(state.targetId)).receipts
     .filter((receipt) => receipt.requestId === state.requestId);
   if (receipts.length > 1) {
@@ -291,6 +290,7 @@ async function replayPendingLocalAdmission(supplied: PendingLocalReplayInput): P
     if (codeRead?.orderedRead == null && receipt.result === "clean" && state.requirement.retrigger === "full-final"
       && state.coverageAdmission.requestedCoverage === "incremental"
       && input.request.coverageAdmission === undefined && input.request.deliveryAdmission === undefined) return null;
+    await input.dependencies.act?.enter(launch?.id);
     return LocalPrepareEnvelopeSchema.parse({
       schemaVersion: 1,
       mode: "review-local-prepare",
@@ -305,6 +305,7 @@ async function replayPendingLocalAdmission(supplied: PendingLocalReplayInput): P
       },
     });
   }
+  await input.dependencies.act?.enter(launch?.id);
   return replayReadyLocalAdmission(input, state, persisted.version, codeRead);
 }
 
@@ -324,7 +325,7 @@ async function replayReadyLocalAdmission(
   input: PendingLocalReplayInput,
   state: LocalReviewState,
   persistedVersion: number,
-  codeRead: Awaited<ReturnType<typeof readLocalAttemptLaunch>>,
+  codeRead: LocalLaunchReplay["codeRead"] | undefined,
 ): Promise<z.infer<typeof LocalPrepareEnvelopeSchema>> {
   const source = await input.dependencies.sourceStore.readSource(state.sourceRef);
   if (source === null
@@ -795,7 +796,8 @@ async function settleLocalPreparation(input: LocalAdmissionSettlementInput) {
     if (orderedRead !== undefined && dependencies.readBaseTip !== undefined) {
       await dependencies.ensureOrderedObjects?.(target, await dependencies.readBaseTip(target.baseRef), orderedRead);
     }
-    await launch.publish?.(admissionInput, orderedRead);
+    const launchId = await launch.publish?.(admissionInput, orderedRead);
+    await dependencies.act?.enter(launchId);
     const admitted = await admitLocalPreparation(selectedInput, admissionInput);
     await recordPreparedLocalAdmission(selectedInput, admitted, ownerVersion);
     return admitted === null ? null : { ...admitted, readInput: orderedRead?.input };
@@ -919,7 +921,9 @@ export async function prepareLocalReview(
   requestInput: unknown,
   dependencies: LocalPrepareDependencies,
 ): Promise<z.infer<typeof LocalPrepareEnvelopeSchema>> {
-  const request = LocalPrepareRequestSchema.parse(requestInput);
+  const { autonomyGeneration, ...request } = LocalPrepareRequestSchema.parse(requestInput);
+  // the run answers before any launch is looked for, so a look found again needs its release too
+  await dependencies.act?.check(autonomyGeneration);
   requireNativeReviewDecisionReferences(() => dependencies.operationStore.stateOffBranch === true, request.policyJudgment, request.deliveryAdmission);
   try {
     const observed = bindLocalPrepareObservation(dependencies);

@@ -16,13 +16,13 @@ import type { ReviewCompositionContext } from "./composition-context.js";
 import { hostedFollowUpLaunch, recordedHostedScope, HostedLaunchRepairError, HostedWholeTargetRequiredError, type HostedLaunchInput } from "./hosted-request-input.js";
 import type { LaneSubjectLineage } from "../core/lane-admission.js";
 import type { ReviewInvocationInput } from "./invocation.js";
-import { prepareReviewLaunch } from "./review-launch-command.js";
+import { prepareReviewLaunch, recordedLaunchId } from "./review-launch-command.js";
 import { readHeldAdditionalPass } from "../../../lib/store/kinds/review/decision/held-additional-pass.js";
 import { reviewDecisionKey } from "../../../lib/store/kinds/review/decision/key.js";
 import { readAttestedLocalFailure, usesLaunchedReviewAuthority } from "./accepted-stop-policy.js";
 import { ReviewOwnerSelectionError, ReviewRemarkingRequiredError } from "../../../lib/store/kinds/review/errors.js";
 
-export type HostedLaunchRead = Extract<ReviewLaunchCodeRead, { kind: "hosted" }> & { stopped?: boolean };
+export type HostedLaunchRead = Extract<ReviewLaunchCodeRead, { kind: "hosted" }> & { id: string; stopped?: boolean };
 
 class HostedLaunchError extends Error {
   readonly code = "invalid-input";
@@ -68,7 +68,7 @@ export async function readHostedLaunch(
     throw new HostedLaunchError("Select the exact current hosted launch of this review owner, then retry.");
   }
   const stopped = await readStoppedHostedLaunches({ ...input, owner, repositoryId }, [found.value]);
-  return { ...found.value.codeRead, stopped: stopped.has(found.value.id) };
+  return { ...found.value.codeRead, id: found.value.id, stopped: stopped.has(found.value.id) };
 }
 
 /** require the launch to describe the target and base tip observed for this request */
@@ -91,11 +91,23 @@ function hostedLaunchRequestId(admission: HostedAdmission) {
     logicalPass: admission.logicalPass, retryGeneration: 0 });
 }
 
-/** publish the launch before reserving its request so an interruption leaves a retry reference */
+/** find the launch that records an admitted hosted request, for a request found again with no launch named */
+export async function findHostedLaunchId(input: Pick<ReviewCompositionContext, "workItem" | "store">,
+  admission: HostedAdmission): Promise<string | undefined> {
+  const launches = await listLiveReviewLaunches(input.store, requireReviewWorkItem(input.workItem, "A hosted launch"));
+  const requestId = hostedLaunchRequestId(admission);
+  return launches.find(({ value }) => value.codeRead?.requestId === requestId)?.value.id;
+}
+
+/**
+ * publish the launch before reserving its request so an interruption leaves a retry reference
+ * @param reserve - takes the admission with its request's identity and the launch that records it, stored by then
+ */
 export function hostedLaunchWriter(input: ReviewInvocationInput & { sources: readonly string[] }, requested: HostedLaunchInput,
-  replay: HostedLaunchRead | undefined, observe: () => AdmittedHostedReviewRequest | undefined, reserve: (admission: HostedAdmission, requestId: HostedLaunchRead["requestId"]) => Promise<void>,
+  replay: HostedLaunchRead | undefined, observe: () => AdmittedHostedReviewRequest | undefined,
+  reserve: (admission: HostedAdmission, requestId: HostedLaunchRead["requestId"], launchId: string | undefined) => Promise<void>,
 ) {
-  let published: string | undefined;
+  let published: { requestId: string; launchId: string } | undefined;
   return async (admission: HostedAdmission) => {
     const observed = observe();
     if (observed === undefined) throw new Error("Missing hosted request observation.");
@@ -106,14 +118,13 @@ export function hostedLaunchWriter(input: ReviewInvocationInput & { sources: rea
       }
     }
     const requestId = hostedLaunchRequestId(admission);
-    const write = requested.launch === undefined || published === requestId ? undefined
+    const write = requested.launch === undefined || published?.requestId === requestId ? undefined
       : await prepareHostedLaunch(requested.launch, input, admission, observed, requestId);
     if (write !== undefined) {
       await requireNoFailedLocalLook(input, admission);
-      await write();
-      published = requestId;
+      published = { requestId, launchId: recordedLaunchId(await write()) };
     }
-    await reserve(admission, requestId);
+    await reserve(admission, requestId, replay?.id ?? published?.launchId);
   };
 }
 

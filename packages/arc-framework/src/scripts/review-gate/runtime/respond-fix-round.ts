@@ -8,6 +8,7 @@
  * @module
  */
 import { z } from "zod";
+import { AutonomyGenerationShape } from "../core/run-fields.js";
 import { sameOwner } from "../../../lib/store/identity.js";
 import { spineRemedy } from "../../integration/spine-refusal.js";
 import { currentApprovedDispositionNode, type ApprovedDispositionRecord } from "../core/advisory-records.js";
@@ -27,6 +28,7 @@ const LAUNCH_ARGV = ["arc", "review", "launch", "-"] as const;
 
 export const RespondFixRoundRequestSchema = z.strictObject({
   schemaVersion: z.literal(1),
+  ...AutonomyGenerationShape,
   fixRound: ReviewFixRoundReferenceSchema,
   verifiedFix: z.strictObject({
     checkResult: z.unknown().describe("The JSON of arc check new-head at the committed fix head."),

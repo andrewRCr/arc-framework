@@ -1,6 +1,7 @@
 /** Cancel one local dispatch while retaining its immutable request and unmet review obligation. */
 
 import { z } from "zod";
+import { AutonomyGenerationShape } from "../core/run-fields.js";
 import { ReviewIdentifierSchema } from "../core/gate-contract-v2-schema.js";
 import { LocalCancelEnvelopeSchema } from "../core/local-cancel-envelope.js";
 import { assertLocalReviewClaimBinding } from "../core/local-operation.js";
@@ -13,6 +14,7 @@ import { readLocalReviewReceipts } from "./local-outcome-receipts.js";
 
 export const LocalCancelRequestSchema = z.strictObject({
   schemaVersion: z.literal(1),
+  ...AutonomyGenerationShape,
   operationId: ReviewIdentifierSchema,
   operationRef: NativeReviewOperationRefSchema.optional(),
 }).refine(request => request.operationRef === undefined

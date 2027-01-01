@@ -1,5 +1,6 @@
 /** JSON inputs for preparing a local review */
 import { z } from "zod";
+import { AutonomyGenerationShape } from "../core/run-fields.js";
 import { GitObjectIdSchema, ReviewIdentifierSchema } from "../core/gate-contract-v2-schema.js";
 import { LocalReviewCoverageAdmissionSchema } from "../core/local-review-coverage.js";
 import { ReviewLaunchRequestSchema } from "../core/review-launch-command-schema.js";
@@ -10,6 +11,7 @@ import type { LocalLaunchReplay } from "./local-launch-admission.js";
 
 export const LocalPrepareRequestSchema = z.strictObject({
   schemaVersion: z.literal(1),
+  ...AutonomyGenerationShape,
   evaluatorIdentity: ReviewIdentifierSchema,
   routingFacts: LocalReviewRoutingInputSchema,
   launch: ReviewLaunchRequestSchema.optional(),

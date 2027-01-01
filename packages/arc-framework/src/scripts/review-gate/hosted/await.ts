@@ -1,6 +1,7 @@
 /** Bounded passive wait contract for hosted pull-request reviews. */
 
 import { z } from "zod";
+import { AutonomyGenerationShape } from "../core/run-fields.js";
 import { CanonicalDigestSchema } from "../../../lib/kernel/schema/vocabulary.js";
 import {
   boundedWait,
@@ -214,6 +215,7 @@ const TimeoutMsSchema = z.int().positive().max(AWAIT_TIMEOUT_LIMIT_MS);
 const PollIntervalMsSchema = z.int().positive().max(AWAIT_POLL_INTERVAL_LIMIT_MS);
 
 export const HostedAwaitEnvelopeSchema = HostedAwaitRequestSchema.safeExtend({
+  ...AutonomyGenerationShape,
   timeoutSeconds: TimeoutSecondsSchema.optional(),
   initialPollIntervalSeconds: InitialPollIntervalSecondsSchema.optional(),
   continueAfterAttention: z.literal(true).optional(),

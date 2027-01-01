@@ -1,5 +1,6 @@
 /** present and answer the attestation boundary's exact separation-failure stop */
 import { z } from "zod";
+import { AutonomyGenerationShape } from "../core/run-fields.js";
 import { canonicalDigest } from "../../../lib/kernel/index.js";
 import { activeReviewLaunches, listLiveReviewLaunches } from "../../../lib/store/kinds/review/launch/access.js";
 import { reviewLaunchRequestId } from "../../../lib/store/kinds/review/launch/request-id.js";
@@ -22,6 +23,7 @@ import { SHOW_REPORT_WHOLE } from "./response-report.js";
 
 export const RespondSeparationRequestSchema = z.strictObject({
   schemaVersion: z.literal(1),
+  ...AutonomyGenerationShape,
   pendingLocalAttestation: LocalAttestRequestSchema,
   separationReply: z.discriminatedUnion("action", [
     z.strictObject({ ...ReviewAskIdentityShape, action: z.literal("accept"),

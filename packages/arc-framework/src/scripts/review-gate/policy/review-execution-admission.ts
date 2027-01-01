@@ -13,6 +13,7 @@ import {
 } from "./review-policy-driver.js";
 import { consistentReviewDecisionReference } from "./review-grant-references.js";
 import type { ReviewAdditionalPassAuthorization } from "./review-additional-pass.js";
+import type { ReviewBreakOut } from "../core/run-fields.js";
 
 interface StandardExecutionInput {
   readonly target: ReviewPolicyRequest["target"];
@@ -44,6 +45,8 @@ export class ReviewDriverAdmissionError extends Error {
   readonly reason: string | null;
   /** The policy request the driver evaluated, when the refusing producer composed one. */
   readonly request: ReviewPolicyCommandRequest | null;
+  /** the stop this refusal made on the change's run, set by the command that raises it again */
+  breakOut?: ReviewBreakOut;
 
   constructor(message: string, resolution: ReviewResolveEnvelope, request?: ReviewPolicyCommandRequest) {
     super(message);

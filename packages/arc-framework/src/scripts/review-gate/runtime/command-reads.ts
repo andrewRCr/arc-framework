@@ -89,6 +89,11 @@ export class ReviewCommandReads {
     return selected;
   }
 
+  /** each checkout the command has read so far */
+  opened(): readonly ReviewCheckoutReads[] {
+    return [...this.checkouts.values()];
+  }
+
   /** compose the operation's result, closing every checkout on success or failure */
   async run<T>(action: () => Promise<T>): Promise<T> {
     const outcome = await Promise.resolve().then(action).then(result => ({ result }), (error: unknown) => ({ error }));

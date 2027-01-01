@@ -6,6 +6,7 @@ import type { Remedy } from "../../../lib/store/refusal.js";
 import { spineRemedy, type SpineRemedy } from "../../integration/spine-refusal.js";
 import { reviewContinuation, type ReviewContinuation } from "../core/review-continuation.js";
 import { ReviewCommandModeSchema, type ReviewCommandMode } from "../core/review-command-envelope.js";
+import { ReviewRunRefusalError } from "./review-act.js";
 import { composeHostedRequest, HostedLaunchRepairError, HostedRequestInputSchema, HostedWholeTargetRequiredError } from "./hosted-request-input.js";
 
 // Pre-publication takes its work unit as an operand, not a request, and supplies its own retry.
@@ -51,9 +52,12 @@ export function reviewRequestRetryArgv(mode: ReviewCommandMode): readonly string
 
 /**
  * Build a review command's request-bearing retry for a native typed refusal: a project-identity failure, a work-item
- * selection refusal, or an off-branch store's refusal. Other failures and other command families get none.
+ * selection refusal, or an off-branch store's refusal. A refusal by the change's own run keeps its boundary instead.
+ * Other failures and other command families get none.
  */
 export function reviewFailureRequestRemedy(mode: string, error: unknown, submittedRequest?: unknown): SpineRemedy | undefined {
+  // the run is asked about at its boundary, whichever review command it stopped
+  if (error instanceof ReviewRunRefusalError) return error.remedy;
   if (mode === "review-hosted-request" && error instanceof HostedLaunchRepairError) {
     const parsed = HostedRequestInputSchema.safeParse(submittedRequest);
     if (parsed.success) return repairHostedRequest(error, parsed.data);

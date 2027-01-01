@@ -1,5 +1,6 @@
 /** Command orchestration for one local advisory review attestation. */
 import { finishLocalCancellation, readEndedLocalCancellationMark, readLocalCancellation } from "../../../lib/store/kinds/review/decision/local-cancellation.js";
+import { AutonomyGenerationShape } from "../core/run-fields.js";
 import type { ReviewDecisionPort } from "../core/ports.js";
 
 import { z } from "zod";
@@ -57,6 +58,7 @@ import type { DeliveryLocalReviewAdmission } from "../policy/delivery-local-revi
 
 export const LocalAttestRequestSchema = z.strictObject({
   schemaVersion: z.literal(1),
+  ...AutonomyGenerationShape,
   operationId: ReviewIdentifierSchema,
   operationRef: NativeReviewOperationRefSchema.optional(),
   result: LocalReviewEvaluatorResultSchema,

@@ -100,7 +100,7 @@ import {
   resolveCompletedCandidateOwners,
 } from "../../../handlers/candidate-mutation-owner.js";
 import { ownsBoundCandidate, readRespondCandidate, selectRespondCandidateWorkUnits } from "./respond-candidate-selection.js";
-import { resolveConfiguredLanePolicy } from "../policy/lane-policy-config.js";
+import { readLanePolicy } from "./review-run.js";
 import { resolveEvidenceBoundReviewPolicyContinuation } from
   "../policy/review-policy-evidence.js";
 import {
@@ -623,7 +623,7 @@ function createBoundRespondDependencies(input: ReviewInvocationInput & ReviewInv
   const readObservedBaseTip = async () =>
     readLocalReviewBaseTip({ ...input, baseRef: (await settings())["branch.base"] });
   const readConfiguredLanePolicy: RespondCommandDependencies["readConfiguredLanePolicy"] = async (lane) => {
-    return resolveConfiguredLanePolicy({ lane, settings: await settings() });
+    return readLanePolicy(input, { lane, settings: await settings() });
   };
   const transitionPrefixes = (record: CandidateManagedRecordV1): CandidateManagedRecordV1[] =>
     Array.from({ length: record.transitions.length + 1 }, (_, length) =>

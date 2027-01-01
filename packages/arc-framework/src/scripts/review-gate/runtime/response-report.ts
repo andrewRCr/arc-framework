@@ -156,7 +156,8 @@ export function renderResponseReviewNotes({ refusedHostedCompletion, closure }: 
   ];
 }
 
-const additionalPassCommand = {
+/** the command that stores the Owner's choice of another complete pass, by where the change stands */
+export const additionalPassCommand = {
   "design-unit-read-locally": "arc review pre-publication with standard.additionalPassAuthorization in the lane file",
   "errand-before-opening": "arc review resolve with additionalPassAuthorization in the request",
   published: "arc review status --additional-pass once the pull request is open",

@@ -22,6 +22,7 @@ import { countCompleteLogicalPasses, readLaneResponsePerformance } from "../lane
 import { deriveReviewNextPassContext } from "../policy/review-next-pass.js";
 import type { ReviewNextPassContext } from "../policy/review-next-pass-schema.js";
 import { parseReviewSourceIds } from "../policy/lane-policy-config.js";
+import { readLanePolicy } from "./review-run.js";
 import { projectReviewLaneRead, type ReviewLaneReadRequest, type ReviewLaneReadEnvelope } from "../lane-read.js";
 import { createLocalReviewSubjectResolver } from "./local-review-subject.js";
 import { resolveLocalPolicyTarget, createLocalContributionConfirmation } from "./local-correction-context.js";
@@ -116,7 +117,7 @@ async function readResolvedLane(request: ReviewLaneReadRequest, input: LaneReadB
       sources, operationStore, dispositionStore, publisher, readObservedBaseTip, fullErrand: settings["branch.protection"] === "full" });
   return projectReviewLaneRead({ ...history, ...next, lineage, target: coordinates, sources,
     localCodeReaderUnavailable: request.localCodeReaderUnavailable,
-    ceiling: Number(settings["review.standard_max_passes"]), exec: input.reads?.rawExec(input.rawGit) ?? input.rawGit ?? createRawGitExec(input.cwd) });
+    ceiling: (await readLanePolicy(input, { lane: "standard", settings })).maxPasses, exec: input.reads?.rawExec(input.rawGit) ?? input.rawGit ?? createRawGitExec(input.cwd) });
 }
 
 const LANE_READ_RETRY = ["arc", "review", "lane", "read", "-"] as const;

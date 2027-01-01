@@ -37,7 +37,7 @@ export const errandStandardReview = { obligation: "required", reasons: ["sensiti
 export const errandRoutingFacts = { ...localPrepareRequest().routingFacts, reviewRisk: "sensitive" };
 
 /** the lane's progress the session carries: the complete passes and the last concluded read */
-export interface LaneProgress { completedPasses: number; attempts: { sourceId: string; outcome: string; reviewOperationId: string }[] }
+export interface LaneProgress { completedPasses: number; attempts: { sourceId: string; outcome: string; reviewOperationId?: string }[] }
 const NO_PROGRESS: LaneProgress = { completedPasses: 0, attempts: [] };
 
 /**
@@ -112,7 +112,8 @@ export async function fullErrand(options: { sources?: readonly string[]; ceiling
       const [merge] = await host.merges();
       return git(cwd, ["--git-dir", origin, "rev-parse", `${merge ?? ""}^2`]);
     },
-    session: () => errandSession({ cwd, env, files, git: args => git(cwd, args), interlocks: options.interlocks }),
+    /** a session of its own, in the Errand's checkout unless the case names one in another clone */
+    session: (at = cwd) => errandSession({ cwd: at, env, files, git: args => git(at, args), interlocks: options.interlocks }),
   };
 }
 

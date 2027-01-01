@@ -40,10 +40,11 @@ export async function replayCompletedNativeLocalAdmission(input: StablePendingRe
     lineage: input.lineage, dependencies: input.dependencies });
   const receipt = validateReviewReceipt(outcome.target, outcome.requirement, local.request, local.receipt);
   await replay.readRetainedSource();
-  const codeRead = await readLocalAttemptLaunch(input, attempt);
+  const launch = await readLocalAttemptLaunch(input, attempt), codeRead = launch?.codeRead;
   if (codeRead?.orderedRead == null && receipt.result === "clean" && outcome.requirement.retrigger === "full-final"
     && local.requestedCoverage === "incremental"
     && input.request.coverageAdmission === undefined && input.request.deliveryAdmission === undefined) return null;
+  await input.dependencies.act?.enter(launch?.id);
   return LocalPrepareEnvelopeSchema.parse({ schemaVersion: 1, mode: "review-local-prepare", diagnostics: [],
     state: "review-complete", nextAction: "reduce", payload: { operationId: outcome.attemptId,
       persistedVersion: input.persistedVersion, target: outcome.target,
@@ -56,7 +57,7 @@ export async function replayEndedLocalLaunch(request: LocalPrepareRequest,
   if (request.launchReplay === undefined || dependencies.outcomes === undefined) return null;
   const listing = await dependencies.outcomes.list();
   if (listing.status !== "complete") throw reviewFactListingError(listing);
-  const { codeRead } = request.launchReplay;
+  const { id, codeRead } = request.launchReplay;
   const matches = listing.records.filter(record => reviewOutcomeLaunchRequestId(record.value) === codeRead.requestId);
   if (matches.length > 1) throw new LocalPrepareCommandError("multiple outcomes match this local launch request");
   const stored = matches[0];
@@ -71,6 +72,7 @@ export async function replayEndedLocalLaunch(request: LocalPrepareRequest,
   const replay = bindEndedLocalReview(stored, value.local, dependencies,
     () => new LocalPrepareCommandError("local review source reference mismatch"));
   await replay.readRetainedSource();
+  await dependencies.act?.enter(id);
   const { version } = await dependencies.operationStore.readOperation(value.attemptId);
   return LocalPrepareEnvelopeSchema.parse({ schemaVersion: 1, mode: "review-local-prepare", diagnostics: [],
     state: "review-complete", nextAction: "reduce", payload: { operationId: value.attemptId,

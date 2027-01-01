@@ -12,6 +12,7 @@
  */
 import { z } from "zod";
 import { SpineRemedySchema, renderRemedyArgument } from "../../integration/spine-refusal.js";
+import { AutonomyGenerationShape, withoutPrintedGeneration } from "./run-fields.js";
 
 /** a stdin member the caller adds before running the continuation */
 export const ReviewContinuationSupplySchema = z.strictObject({
@@ -128,7 +129,7 @@ function continuedArms(arm: ResultArm, kept: ReadonlySet<string>): ResultArm[] {
 }
 
 /** a command result whose ordinary arms carry their continuation */
-export type ContinuedResult<Result> = Result | (Result & { continuation: ReviewContinuation });
+export type ContinuedResult<Result> = (Result | (Result & { continuation: ReviewContinuation })) & { autonomyGeneration?: string };
 
 /** whether a result's next action leaves its caller a command to run */
 export function isOrdinaryResult(result: unknown): result is { nextAction: string } {
@@ -153,23 +154,36 @@ export function continueResult<Result>(inner: z.ZodType<Result>,
   };
 }
 
+/** a printed arm with the generation on it, and on the action that is the next command's whole input */
+function carriesGeneration(arm: z.ZodObject): z.ZodObject {
+  const { action } = arm.shape;
+  return arm.safeExtend({ ...AutonomyGenerationShape, ...(action instanceof z.ZodType ? { action: takesGeneration(action) } : {}) });
+}
+
+function takesGeneration(action: z.ZodType): z.ZodType {
+  if (action instanceof z.ZodReadonly) return takesGeneration(action.unwrap() as z.ZodType).readonly();
+  return action instanceof z.ZodObject && !Object.hasOwn(action.shape, "autonomyGeneration") ? action.safeExtend(AutonomyGenerationShape) : action;
+}
+
 /**
  * the command-layer form of a result union: every arm whose next action is not terminal requires its continuation.
  *
  * the inner result stays as it is wherever another result embeds it; only what the command prints gains the
  * continuation, and the original schema still checks everything else about the printed result. A kept state, or a
  * kept `state nextAction` pair, prints as it did: one only another vehicle's own route reaches, which names its next
- * command in its own members, or one whose next request no single command line carries.
+ * command in its own members, or one whose next request no single command line carries. Every arm can also carry the
+ * generation of the grant the command read, which no embedded result does.
  */
 export function continuedResultSchema<Schema extends z.ZodType>(original: Schema,
   options: { kept?: readonly string[] } = {}): z.ZodType<ContinuedResult<z.output<Schema>>> {
   const kept = new Set(options.kept ?? []);
-  const arms = commandResultArms(original).flatMap(arm => continuedArms(arm, kept));
+  const arms = commandResultArms(original).flatMap(arm => continuedArms(arm, kept)).map(carriesGeneration);
   const [first, second, ...rest] = arms;
   if (first === undefined || second === undefined) throw new Error("A command result needs at least two arms.");
   return z.union([first, second, ...rest]).superRefine((value, context) => {
-    if (original.safeParse(value).success) return;
-    const { continuation, ...inner } = value;
+    const printed = withoutPrintedGeneration(value);
+    if (original.safeParse(printed).success) return;
+    const { continuation, ...inner } = printed;
     void continuation;
     const checked = original.safeParse(inner);
     for (const issue of checked.error?.issues ?? []) context.addIssue({ ...issue, code: "custom", message: issue.message });

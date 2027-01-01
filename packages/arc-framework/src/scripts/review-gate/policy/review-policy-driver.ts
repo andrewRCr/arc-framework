@@ -1,6 +1,7 @@
 /** Pure lane, source, pass, and scope resolution for configured review policy. */
 
 import { z } from "zod";
+import { AutonomyGenerationShape } from "../core/run-fields.js";
 
 import { CompletedReviewPassCountSchema, ReviewPassSchema } from "../core/review-pass.js";
 import { ReviewScopeModeSchema } from "../core/review-primitives.js";
@@ -261,6 +262,7 @@ export const ErrandReviewActSchema = z.enum(["push", "merge"]);
 /** Live resolve requests carry the standard lane. Stored requests use the shared schema. */
 export const StandardReviewPolicyCommandRequestSchema = z.strictObject({
   ...ReviewPolicyRequestBaseShape,
+  ...AutonomyGenerationShape,
   errandAct: ErrandReviewActSchema.optional(),
   localCodeReaderUnavailable: z.literal(true).optional(),
   lane: z.literal("standard"),

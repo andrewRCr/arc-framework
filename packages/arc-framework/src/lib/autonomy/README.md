@@ -101,6 +101,12 @@ whole ask of a break-out from its entry in the log, so any session can put it ag
 `log-entries.ts` lists the log with what this build can't read in its place, and `show-text.ts` puts it all into words.
 A new term in `terms.ts` does not compile until it has words there too.
 
+A review is checked and entered by the commands that launch it, `arc review local prepare` and `arc review hosted
+request`, through `review-act.ts` in the review gate. `review-run.ts` beside it reads the run once for each review
+command. The cap on complete passes is applied there and nowhere else, and it holds until the run ends.
+`run-break-out.ts` logs a stop where review's own answer asks for a person, with the code that
+`arc autonomy note --break-out` uses.
+
 `boundary.ts` answers a session at `commit`, `publish` and `merge`: go on, stop for a person, or break out. It asks the
 log first, then the grant, then the one check every acting command makes, and nothing of the host. A stop is composed
 before it is logged and logged before it is returned. Where a record changed before its write, all of it is read and

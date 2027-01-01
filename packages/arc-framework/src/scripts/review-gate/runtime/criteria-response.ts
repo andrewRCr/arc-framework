@@ -1,5 +1,6 @@
 /** compose and release a findings ask whose only dispositions belong to the criteria read */
 import { z } from "zod";
+import { AutonomyGenerationShape } from "../core/run-fields.js";
 import { readConfigSettings } from "../../../lib/config/status-reader.js";
 import { reviewFactListingError } from "../../../lib/store/kinds/review/fact-access.js";
 import { reviewOutcomeLaunchRequestId } from "../../../lib/store/kinds/review/launch/request-id.js";
@@ -49,6 +50,7 @@ const CriteriaApprovalReplySchema = ReviewAskApprovalReplySchema.extend({
 });
 export const RespondCriteriaRequestSchema = z.strictObject({
   schemaVersion: z.literal(1),
+  ...AutonomyGenerationShape,
   source: CriteriaResponseProposalSchema.safeExtend({ kind: z.literal("criteria") }),
   groups: z.array(ReviewFindingGroupSchema).min(1).optional(),
   edits: z.array(CriteriaAskEditSchema).min(1).optional(),

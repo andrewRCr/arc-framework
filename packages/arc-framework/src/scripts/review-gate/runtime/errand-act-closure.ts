@@ -20,6 +20,7 @@ import { projectReviewTerms } from "../review-resolve-envelope.js";
 import { closureStepWithReturn, resolveAgain } from "../review-resolve-continuations.js";
 import { readReviewLaunchHead } from "./review-launch-source.js";
 import type { ReviewInvocationContext, ReviewInvocationInput } from "./invocation.js";
+import { readLanePolicy, readReviewRun } from "./review-run.js";
 import { StaleReviewTargetError } from "./review-policy-remedy.js";
 import { createReviewCompositionContext } from "./composition-context.js";
 import { answerErrandMergeAct, mergeMethodSupply, type ErrandMergeActReads, type ErrandMergeDraft } from "./errand-merge-act.js";
@@ -123,7 +124,7 @@ export async function readErrandDifferenceRoute(input: Invocation & Pick<ReviewS
   }
   const { settings } = await readConfigSettings(input.cwd);
   if (settings["branch.protection"] !== "full") return undefined;
-  const { sources, maxPasses } = resolveConfiguredLanePolicy({ lane: "standard", settings });
+  const { sources, maxPasses } = await readLanePolicy(input, { lane: "standard", settings });
   if (sources.length === 0) return { state: "settled", detail: "Standard review is off.", comparison };
   const passes = await createReviewCompositionContext(input).family.ports.inFlight.nativeFacts?.readLaunchedPassProgress?.();
   const { target, pullRequest, standardReview } = input;
@@ -186,6 +187,7 @@ async function openErrandAct(input: Invocation, requested: Request) {
     readLocalReviewLiveContext(input), readReviewLaunchHead(input), readConfigSettings(input.cwd),
   ]);
   const owner = corroborateLocalReviewOwner(input.workItem, live);
+  await readReviewRun({ ...input, workItem: owner });
   const errand = live.errandRecord;
   if (owner === undefined || errand === undefined || errand.branch !== branch || settings["branch.protection"] !== "full") {
     throw wrongErrand("An Errand act requires an active stored claim on a full-protection branch.");
