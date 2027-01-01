@@ -59,6 +59,14 @@ The spec states it (§ D6). The choices behind it, with what was set aside:
   in any other form was passed over without a word. Seventeen ordinary ways to write a second `Work` line each lost the
   entry. Reading more forms does not end that list, so the check stands where ARC decides to remove. None of the 51
   entries of this repository's order had such text when the rule was made.
+- **The second look reads shipped units too** (A8). For a day the design said that this look reads open units only, so that
+  it never costs more as work finishes. ARC then decided from what the first listing said of the shipped units, and a
+  shipped unit can be renamed too. Listing everything again is one rule with nothing to keep up to date. It is paid only
+  when two saves meet, and took 0.3 seconds over 346 units.
+- **A document with a broken conflict marker waits whole.** Saving the entries around the marker, as the inboxes do, lost
+  an entry in three reviews in a row, each time in another way. The items of an order stand in one sequence, so a broken
+  marker leaves more than one of them in doubt. Other edits stay in the file and go through once the marker is repaired.
+  In the inboxes an entry whose ID still stands in the file is never taken for gone.
 
 - **One rule in place of a list of cases.** The cost account, the repair after a split, and the remedy for an entry that
   another one covers were each wrong somewhere for as long as they listed cases. Each now states the rule that decides.
