@@ -21,7 +21,7 @@ what was tried and failed, the risks accepted, and what the sibling units still 
   Coordination). The sign for a lost wait cannot be counted today, since nothing records a `prepare` that answers for a
   look already pending.
 
-## The amendments, A1 to A27
+## The amendments, A1 to A28
 
 They fit the spec to `review-orchestration-right-sizing`'s code. Every decision was read against that code, which was
 not run. Every code name the spec cites still exists there, and the decisions no amendment names hold as written. What
@@ -353,17 +353,25 @@ ask that the spec or the list had not named.
   before this unit lands, so the rule and the trials could not both hold. A build that does not know an entry releases
   nothing on that log, which is what the rule was for.
 
-### A27. Two rules of A26 stated for every case
+### A27 and A28. Three rules that now live in one place each
 
-A26 repaired the case each finding named. Two of its repairs held for other cases too.
+Three points had drawn a finding in at least three looks each. Every repair had fixed the place a finding named, and the
+next look found another. A28 leaves one place for each.
 
-- **An approval counts only where the settings allow a run.** The offer of the next entry reads the queue and the
-  entries, and neither the ceiling nor the protection. With either one against a run, an entry would have been offered
-  a confirmation whose yes is refused, and an automatic start would have changed nothing and read the same offer again.
-  The open had the first fault too, so the offer and the open now make the same checks.
-- **One rule for every ask that no boundary makes.** A26 had named the findings asks alone. A push that a setting
-  holds, the author check's ask, the ones for a pass the policy does not owe and for a review source that is
-  unavailable, and a recovery stop are logged the same way. None of them had been told to show the level and the range.
+- **Only the open judges a queued approval.** A26 had the offer at a close say whether the approval matches, and A27
+  added the ceiling and the protection to it. But the offer is made from the main checkout and the open can run in
+  another, whose settings may differ. And an approval left in place at a start without a run could be used after all,
+  once a setting was put back. The offer now says only that an approval exists. The open judges it, and where it cannot
+  be used, the open's own result is the ask. A start without a run always withdraws the approval first.
+- **One rule for every ask that no boundary makes, in `DEV-RULES.ARC`.** A26 named the findings asks, and A27 listed
+  every ask by file. The list still missed the one `review-response` makes when an approved fix is corrected before its
+  commit. A rule in the file every session loads covers them all. The price is that a session can more easily miss it
+  there than in the workflow it is following. `session-recover` keeps its own line, since a stopped recovery may not
+  have reloaded the rules.
+- **The two commands after a conflict take no generation.** They only check the merge and name the review it owes. A26
+  kept the generation out of the saved conflict, and A27 left it out of the printed commands, which made the next
+  command fail wherever the grant still stood: the session may add only what a result names, and that result can name
+  nothing (`SpineRemedySchema`).
 
 ## What was cut from the first aim
 
@@ -621,11 +629,15 @@ The spec's limits (D2.11) say what would close each. These units narrow one with
   which is about that unit's own commands; F2, a quoted empty ceiling, which passes validation while runs are refused
   with the setting named; F3, a new approval that arrives from a second machine between the two commands of a start
   without a run.
-- **What follows.** One more fix check, of these four edits alone, is approved. If it finds nothing major, the review
-  ends there without a fourth full pass, and the list comes back for its approval. If it does, the next step is a cut
-  to the text and not another repair. Until then the unit stays in `generate-tasks` and `arc finalize generate-tasks`
-  waits. What ending there leaves unread: a fourth pass would probably find a few more gaps of this kind, where the
-  plan meets existing code. The build works in that code, with its own tests and code review.
+- **Fix check, round 2 since pass 3:** 4 major and 1 minor, all fixed by three cuts (A28). F1, F2 and F5 came from
+  round 1's own repairs; F3 and F4 are older gaps that those left open. Each of the three causes had then been found in
+  at least three looks. Going back to design for them was offered and declined, since each cut leaves one place that
+  decides and no decision changes.
+- **What follows.** One more fix check, of these cuts alone, is approved. The review ends after it, without a fourth
+  full pass, unless it shows that a decision is wrong, and the list comes back for its approval. Until then the unit
+  stays in `generate-tasks` and `arc finalize generate-tasks` waits. What ending there leaves unread: a fourth pass
+  would probably find a few more gaps of this kind, where the plan meets existing code. The build works in that code,
+  with its own tests and code review.
 - **Kept files,** in this unit's scratch folder under `adversarial-review/`: pass 1's prompt
   `f6d4a6480143fa9c1e98e055959f1c0c37c179e0f906446d7f8427abfc0a3602.md` and report
   `7e7598055228021d2ecf3d82536fb50cf25bb5fbd06bafb10f4ddfea7359fc2f.md`; round 1's prompt
@@ -646,4 +658,6 @@ The spec's limits (D2.11) say what would close each. These units narrow one with
   `b63b3600ff0547def6a02ab87b11b6355ebceec99fbbbd1042704a32bf4f8ea3.md` and report
   `ec962b63e0109920f61211e499624e123918620646767bbaf6cd7b951bd715c2.md`; its round 1's prompt
   `f28de05aa90f59663c0e9b66d7cf203a3e69ed4814aeb17a1e856171ce9e7943.md` and report
-  `812e4e4800a857b608202858f06ca3d6e3f047d2e29a9b4e6c8faa265cbe72ee.md`.
+  `812e4e4800a857b608202858f06ca3d6e3f047d2e29a9b4e6c8faa265cbe72ee.md`; round 2's prompt
+  `86604dd6297c64710b904302746a34386ca5c94e5f0a2a82d80693f1bb23bb3c.md` and report
+  `19c5dcf5f307bebf65794d300f05f29ef4405188cd96aeea6fe5a456106fe82e.md`.
