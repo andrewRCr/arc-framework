@@ -8,6 +8,8 @@ holds those entries and their one parser. This folder reads and writes the log f
   an entry this build does not know, and it still gives every entry it can read. The entry list finds the first two, and
   the parser finds the third. Two entries that share an ID are both unknown. Beside a malformed entry, a repeated ID
   makes the whole log unreadable, and so does a comment outside the entries anywhere, since it can hide one.
+- `standing-word.ts` decides from a log alone whether a word stands for one merge. It answers with that word, with every
+  part of the rule that failed, or, for a log it can't read whole, with each cause and the word that is still possible.
 - `errand-log-append.ts` adds one entry to the stored log. Given the log's version and conflicts as its caller read
   them, or that there was no log, it writes only if that still holds, and answers `version-conflict` otherwise. Given
   neither, it lets the store merge in an entry that landed since its own read. A word whose list of endings no longer
