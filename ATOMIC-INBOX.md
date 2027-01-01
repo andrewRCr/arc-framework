@@ -5219,3 +5219,30 @@ A person who gives an entry a long opening sentence gets it stored as one line, 
 - _Approach:_ wrap the sentence at 120 columns where it is written. `22c1f455` covers entries that arrive with long lines
   of their own.
 - _Captured during:_ `shared-inbox-model`, landing.
+
+### `[ ]` **Leave out the details of another person's conflict from a state move's report**
+
+- _Created:_ `2026-12-31`
+- _Captured by:_ `andrew`
+- _Kind:_ `Fix`
+- _Area:_ `Storage and sync`
+- _Id:_ `86c88c43`
+
+Someone who moves a project's stored state to another remote sees the details of conflicts in other people's personal records.
+
+- _Observation:_ a move between remotes fetches everyone's published personal records (`fetchMigrationRemote`). When two
+  addresses hold clashing copies of one person's record, `migrate-copy.ts` passes the notice on whoever owns it. The
+  report, and a trial's, then print that record's reference, the entry ID, both clone labels, the save times and the
+  conflict token. The entry's text isn't printed. Reproduced with a personal direction document at `5c878fc04a`; the
+  code is the same on `main` and serves every personal record.
+- _How much it matters:_ little. Whoever runs the move can already fetch the same records from those addresses, so
+  nothing new is exposed. The details are noise to that person, who can't settle the conflict, and a pasted report
+  carries them further.
+- _Approach:_ in the move's own path, where `migrateNoticeFromPull` converts a notice, check who owns the record. For
+  another person's record, name only the person and say that their own next sync shows the conflict to settle. Keep the
+  full notice for the runner's own records and for shared ones. Changing only the wording in `conflict-diagnostics.ts`
+  would not be enough, since `migrateNoticeFromPull` also prints the record and conflict references as JSON.
+- _Check in the plan:_ that the owner really is told of the conflict after the move, by a sync or by `arc status`.
+- _Not here:_ a notice about a conflict in the runner's own record, such as the one `arc status --project --fetch`
+  prints. The fetch filed it, and its owner has to hear about it.
+- _Captured during:_ `goal-aware-direction`'s criteria review.
