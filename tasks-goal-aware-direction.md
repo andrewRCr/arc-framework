@@ -24,6 +24,8 @@ random-merge test passes, and every other entry list merges byte for byte as it 
         - `ListEntry.item` says what an item is and where it stands. `section` is only for showing a reader.
         - `withLastListLast` writes the last list at the end. It leaves a text alone while a comment in it is never
           closed, since anything moved below that comment would be hidden.
+        - A second- or third-level heading with no title, or one indented by one to three spaces, is refused at the write.
+          Read past, it made the item under it part of the one above, and the two left together.
 
     - `[x]` **1.1.b Fields, by the item they belong to**
         - `fieldLines`, `changeEntryFields` and `splitEntryText` take the fields a list admits, which `itemFields` gives
@@ -31,6 +33,10 @@ random-merge test passes, and every other entry list merges byte for byte as it 
           forgets them adds a second `Work` line.
         - `readOrderConfirmed` and `writeOrderConfirmed` handle the line above the first item. Several `Work` lines read
           as one list, and a date without its backticks is refused.
+        - Every value of `By` and of `Order confirmed` is checked, not only the first, and a second, different `By` is
+          refused.
+        - A new ID goes below a field's wrapped lines also where they are indented by one space or a tab. Before, it stood
+          between them and cut the value short. Every entry list shares `headingFieldsEnd`.
 
     - `[x]` **1.1.c A version of the item alone**
         - `entryVersion` leaves the section out for an item. A test pins the version of a stored list's entry.
@@ -103,6 +109,7 @@ random-merge test passes, and every other entry list merges byte for byte as it 
     - `[x]` **1.5.b After an edit of the file**
         - `confirmEditedOrder` runs once the IDs are restored. A date typed by hand gives way to today's when an item was
           added, moved or removed, and stands when it was typed over `unconfirmed`.
+        - A line reading `unconfirmed` comes back when an edit takes it out without a date in its place.
 
 ### `[x]` **1.6 Merge whole documents at random — D2.1, D2.2, D2.3**
 
@@ -219,6 +226,9 @@ _Mode:_ `slice` through Phase 3 — closes on the project's order kept in its fi
         - An item with broken markers gets its last good text back where it stands in the file. The whole file is held
           when they are in a text around the items, in a new outcome or in an item that changed kind, since the entries
           below would change their outcome.
+        - A text with a missing or repeated ID holds that one file back with a reason (`entryMergeRefusal`), where it threw
+          at the start of every command in the checkout. New entries with the same text take their IDs in order.
+        - A merge that would give two items one ID keeps both whole versions in one conflict over the document.
 
 ### `[x]` **2.5 Publish, fetch and sync it — D2.4, D3.4**
 
@@ -291,6 +301,7 @@ shows every entry with its state, label and flags, and a session started on a na
         - `renderDirectionBlock` in `lib/direction/render.ts`. An entry in conflict is printed also past the tenth, since
           it waits for a person.
         - A conflict over the whole document, or over an item it no longer holds, is flagged on the order itself.
+        - An order that holds no item but has a conflict shows the conflict, not that nobody has written one.
 
     - `[x]` **3.3.b The same in `--json`**
         - `direction` is a schema of its own in the registry. State kept in the checkout has no such document, so it
@@ -308,6 +319,7 @@ shows every entry with its state, label and flags, and a session started on a na
       a refusal with exit code 1, and one that nobody has written is no error.
     - `judgeConfirmation` says whether the order is due to be confirmed. An absent order never is, nor one dated in the
       future. The text says when the order was confirmed, and `--json` alone says whether it is due.
+    - A stored order with no item reads as absent without a listing of design units.
     - Flags name `arc direction check` and `arc direction tidy`, which later tasks register. Until then
       `command-surface-documentation.test.ts` lists both as awaited.
 
@@ -319,12 +331,15 @@ shows every entry with its state, label and flags, and a session started on a na
     - `[x]` **3.5.a Every unit that holds the name, or held it**
         - `readNameRecords` in `lib/direction/name-records.ts` gives everything that has the name or had it, and what
           this clone lacks. A record that can't be read may have had any name, so it holds back every repair.
+        - A chain of renames is followed by UID, and by name alone only where no other unit has or had that name. A conflict
+          on any record along it holds the repair back.
         - A history read gives each version's `author` and `date` when asked by `attribution`, from the commits it holds.
 
     - `[x]` **3.5.b What each case says**
         - `arc direction check <name>` gives the answer (`readNameCheck` in `lib/direction/name-check.ts`). It lists each
           entry that names it, with its `Work` line before and after. An entry in conflict gets no edit until that is
           settled.
+        - The printed edit holds the whole of a comment that goes on below the line.
         - ARC records no reason for abandoning a unit, so the answer gives the date and says that no reason is recorded.
         - When no design unit's record can be read, the command refuses, since any of them may have had the name.
 
@@ -346,6 +361,7 @@ shows every entry with its state, label and flags, and a session started on a na
     - `[x]` **3.6.b The line**
         - The surface `direction` stands after `locus`. A unit named only by entries in conflict gets the command that
           settles them, because "in no entry" would be false.
+        - A conflict over the whole document gets a line of its own beside the order as it reads.
 
     - `[x]` **3.6.c The offer when a unit starts**
         - `compileStartDirection` reads the document of the project whose unit starts. When it can't be read, the start
@@ -362,6 +378,7 @@ shows every entry with its state, label and flags, and a session started on a na
       no list.
     - A dependency renamed since it was written down counts as missing here, because following the name takes more reads.
       The project view may show that unit as ready.
+    - Readiness is worked out only when an entry names a unit that could be on the list.
 
 ### `[x]` **3.8 Hold the reads steady as work finishes**
 
@@ -406,6 +423,7 @@ changes hold, the delivered entry is gone with its reason recorded, and the land
     - `[x]` **4.1.a Placing one**
         - `direction-place.ts` reads the place a request names and works out what it comes to. `direction-draft.ts` holds
           the document between its read and its one write, and reads that write back whole before it is sent.
+        - A comment above the heading of a new item is refused, as text there is, since neither would be kept.
         - `resolveEntryList` refuses the document by name, and `resolveAnyList` admits it for a command that takes one.
         - An item pasted with an ID gets a new one, because the old one belongs to the item it was copied from.
 
@@ -476,6 +494,8 @@ changes hold, the delivered entry is gone with its reason recorded, and the land
 
     - `direction-refusals.ts` holds what the commands answer that don't take this list. For a move in or out it says to
       add a new item there and then to remove the old one as `folded`.
+    - For several parts it gives an order of adding them that comes out right, and for a move to the personal inbox the
+      section that one needs.
     - `direction-named-commands.test.ts` takes every command that this list's code can name and has the CLI's own parser
       accept it.
     - `inboundSelector` in `store/list-names.ts` holds the names that select a list, so a design unit called
@@ -487,8 +507,9 @@ changes hold, the delivered entry is gone with its reason recorded, and the land
   because of it.
 
     - `[x]` **4.7.a In the archive's closeout**
-        - `followLanding` makes the decision that `arc direction tidy` makes, on the listing that the closeout reads.
-          `settleDirection` in `archive-store.ts` then publishes once more when an entry left.
+        - `followLanding` takes out each entry that names the unit that landed, by the decision that `arc direction tidy`
+          makes for every entry, on the listing that the closeout reads. `settleDirection` in `archive-store.ts` then
+          publishes once more when an entry left.
         - `followAct` in `direction/after-act.ts` is what all three acts go through, and the one place that names the
           project's document.
 
@@ -627,6 +648,7 @@ own order in one of them.
     - `[x]` **5.6.a What one version changed**
         - `compareDirections` in `changes.ts` works from two texts alone. A change in form only, such as a comment on a
           field's line, shows the item's whole text before and after.
+        - A comment changed along with a title or a field is listed beside it.
         - A version that can't be read as a direction document is listed as one, and the next is compared with the last
           that can.
 
@@ -658,6 +680,9 @@ the third. A run over this repository's own order then leaves nothing in it that
         - An order that still holds is confirmed before any other answer is carried out, since each other change gives the
           document a new version.
         - Edits go in one request for each document, so nothing of a person's own order stands in one about the project's.
+        - An entry that has no replacement yet, or is in conflict, goes to the ask. Once a conflict is settled, the names
+          left on that document are checked again and the tidy runs again. `arc direction tidy` exits 1 when a record that
+          can't be read is all that holds an entry back.
 
     - `[x]` **6.1.b The step, run**
         - `inbox-workflow-requests.e2e.test.ts` runs every command and request of the step for both documents, with a refused
@@ -673,6 +698,7 @@ the third. A run over this repository's own order then leaves nothing in it that
           by itself. The other texts name the document and point there.
         - `discover-next-work.md` proposes from the order's first entry that can be taken up. With no order, it shows the
           Ready tier and leaves the choice to the person.
+        - Where a group was cut, a session reads `arc direction` before it chooses.
         - `decompose-design-unit.md` shows the preview's direction beside what is approved, and keeps a person's own entries
           out of anything shared.
 
