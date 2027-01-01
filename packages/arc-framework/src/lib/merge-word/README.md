@@ -1,0 +1,14 @@
+# Merge word
+
+A merge word is a person's approval of one exact head of an Errand, given before the merge is ready. It is stored in the
+Errand's autonomy log with the endings that stop it, the merges it admits and the landing. `store/kinds/autonomy-log/`
+holds those entries and their one parser. This folder reads and writes the log for the commands that go by it.
+
+- `errand-log-read.ts` reads the log's text. It tells apart a log it can't read at all, an entry that is malformed and
+  an entry this build does not know, and it still gives every entry it can read. The entry list finds the first two, and
+  the parser finds the third. Two entries that share an ID are both unknown. Beside a malformed entry, a repeated ID
+  makes the whole log unreadable, and so does a comment outside the entries anywhere, since it can hide one.
+- `errand-log-append.ts` adds one entry to the stored log. Given the log's version and conflicts as its caller read
+  them, or that there was no log, it writes only if that still holds, and answers `version-conflict` otherwise. Given
+  neither, it lets the store merge in an entry that landed since its own read. A word whose list of endings no longer
+  fits is refused as `endings-do-not-fit`, and any later word would have to list at least as many.
