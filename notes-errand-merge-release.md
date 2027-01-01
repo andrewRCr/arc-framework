@@ -293,6 +293,94 @@ changed: in D2, criterion 3 and criterion 10.
   (capture `41e9d70b`), and the count decides two things: whether one answer for a list of merges is built, and whether
   any ask outside the three should give a word. None of the 37 merges that pass met a base conflict.
 
+## The replay's 70 merges
+
+Success Criterion 5's table is made from these rows. Each holds the pull request, its merge commit, what happened to the
+branch in order, and the verdict. The merged head is the merge commit's second parent. Each entry names the head it
+left:
+
+- `gate`: the change gate. Its answer gave the word, but for the three marked `no word`, where an answer before the
+  first commit was something other than yes.
+- `fixes`: a findings ask or the author check's, whose answer approved fixes and gave the word again at the head that
+  holds them.
+- `other`: a later ask that can give no word. It ends the one that stood.
+- `commit`: a commit that no ask accounts for. The word does not reach its head.
+
+A merge that breaks more than one rule is listed under the first of path, size and word. 37 pass, 24 stop on a path, 2
+on size and 7 on the word.
+
+- #1435, `c77ef5c474`: gate `d93037b488`. Passes.
+- #1438, `a7cda68d9a`: gate `659a469392`. Passes.
+- #1439, `faaf1623ec`: gate `e0b75edd4a`. Path.
+- #1440, `2d79a94eb1`: gate `548b5eef26`. Path.
+- #1442, `6ce6ecd1be`: gate `232a0f3393`. Passes.
+- #1443, `4d3241edb1`: gate `1f6c8c1d5c`. Path.
+- #1444, `d0ef96ca4e`: gate `5b46b8462f`. Path.
+- #1446, `0d8d09d32d`: gate `de614b3c52`. Passes.
+- #1447, `598aeb0fd4`: gate `816240942b`. Passes.
+- #1448, `d4262bbeb8`: gate `e383f83d96`. Path.
+- #1450, `4567dd3e76`: gate `c6262073c9`. Size.
+- #1451, `a41f704162`: gate `eb18936004`, fixes `822f614570`, other `822f614570`. Word.
+- #1453, `e4f846c610`: gate `8305aa32fd`. Path.
+- #1454, `61a8dd3003`: gate `b9d7844d80`. Path.
+- #1455, `0c18201c28`: gate `03ec19f349`. Passes.
+- #1457, `f9e0869ab5`: gate (no word) `4fd02eb41e`. Word.
+- #1458, `2f62d8f573`: gate `6317a94c69`. Passes.
+- #1460, `a876435882`: gate `9c0e2cf59c`. Passes.
+- #1463, `84e42fb09e`: gate (no word) `538672c20d`. Path.
+- #1464, `413ebc05da`: gate `cc402711a8`. Passes.
+- #1467, `b40a98de22`: gate `3cccb0f801`. Passes.
+- #1468, `2bb82765b1`: gate `15ac339e83`. Path.
+- #1470, `bab79775fd`: gate `0c91cbfcfa`. Passes.
+- #1471, `2318da7624`: gate `cdbfe4251d`. Path.
+- #1472, `a6cb1bece0`: gate `2bdfae6196`, fixes `c70143c69e`, other `c70143c69e`. Word.
+- #1474, `a20ab07a22`: gate `b345a8be42`. Passes.
+- #1484, `151ff981f5`: gate `ccbcb6ec64`. Passes.
+- #1485, `4f1c606d84`: gate `7daf20980f`. Passes.
+- #1490, `962a358861`: gate `b3b1ac32b9`. Passes.
+- #1498, `b4ba075a72`: gate `c71cbad828`. Passes.
+- #1499, `3dfb9b3491`: gate `97aa9fcc42`. Passes.
+- #1500, `30c871babf`: gate `e376f23816`. Passes.
+- #1502, `d7ba1f2d66`: gate `11100645ab`. Passes.
+- #1503, `d439cfc094`: gate `4ed83e14d2`. Passes.
+- #1504, `6effef5dda`: gate `f73e0a8c7c`. Path.
+- #1514, `092150db0f`: gate `d0bc2a218b`. Path.
+- #1516, `cabf5640a0`: gate `18d77f0793`, fixes `6716290bfa`, other `6716290bfa`. Word.
+- #1518, `a83ccaa85a`: gate `c86e4c510d`. Passes.
+- #1519, `a7f9b839bd`: gate `9ab0556086`. Passes.
+- #1520, `0dd4325d11`: gate `25b5d47346`. Passes.
+- #1522, `ed04be855a`: gate `c86f85bb56`. Passes.
+- #1524, `fc21567024`: gate `0080bd6902`. Passes.
+- #1526, `0cbaf6fb51`: gate `f15eb657fa`. Passes.
+- #1528, `575a731235`: gate `ed5e4e82ad`, fixes `b0cf11febf`, other `b0cf11febf`. Word.
+- #1531, `420149ccce`: gate `687ee0e435`, fixes `9712427afc`. Passes.
+- #1532, `195b4a8c54`: gate `3bc20d6486`. Passes.
+- #1542, `e89d65d9b0`: gate `55439ab223`. Path.
+- #1543, `c6feca0b00`: gate `623ba5abd5`. Path.
+- #1545, `45ac8a6cf1`: gate `075c0b0700`. Passes.
+- #1546, `acc3be3ae0`: gate `af9834e1ff`. Path.
+- #1547, `aa62f3fb8e`: gate `aabd333872`. Size.
+- #1551, `4f57233f84`: gate `c385b7b1e5`. Path.
+- #1552, `84bba43c82`: gate `c18c64ca51`. Passes.
+- #1553, `8517356bc8`: gate `843112c54a`. Path.
+- #1554, `9882ddf83e`: gate `87c62a53c2`. Path.
+- #1555, `6e8228c50b`: gate `ab2646e59a`, fixes `b3f086881c`, fixes `33cb64653d`, fixes `0534dd129d`, fixes
+  `d0b91eea17`, fixes `81550809b8`, fixes `cd743be73e`, other `cd743be73e`. Path.
+- #1556, `5b1fc01488`: gate (no word) `c02b1274ea`. Path.
+- #1558, `2718564075`: gate `f7de508725`. Path.
+- #1560, `d97eac0efb`: gate `5aa4004443`, other `5aa4004443`. Word.
+- #1566, `8c3ab53733`: gate `73c7a9f6c6`. Passes.
+- #1568, `77e10e154b`: gate `277740a4b7`. Passes.
+- #1573, `f40c842813`: gate `5552c7087e`, commit `b0607a1bbd`. Word.
+- #1575, `9d965e4ea4`: gate `39017f8a24`. Path.
+- #1581, `01452e2c63`: gate `924b3bb61d`. Passes.
+- #1583, `549e998efe`: gate `44dcdcf60e`, commit `244501b4e6`. Path.
+- #1586, `7113bd1c9c`: gate `a0192e921c`. Path.
+- #1587, `a072d7b51f`: gate `6f4c51aaeb`. Passes.
+- #1589, `bb00e081c0`: gate `edd03a9614`. Passes.
+- #1591, `5c9cbbd096`: gate `49ad3084f7`. Passes.
+- #1599, `601b34fdf4`: gate `8572016676`. Passes.
+
 ## For the build
 
 - **The path list needs a setting type of its own.** The base branch now has one for a list of free text
@@ -340,3 +428,15 @@ and no fix is new design. Prompt `4cf991d4`, report `6f12df37`. A fix check of t
 Corrections made while the fixes were checked against the code: F4's second cost reached these notes; F8 reached a test
 line of Task 4.3; F6's temporary stop is marked as retired in Phase 4, and Task 4.2 names what replaces it; F18 says
 that the policy still allows the method.
+
+**Fix check, round 1 after pass 1, independent.** Six findings, all confirmed at source: 2 major and 4 minor. Five are
+fixed and one is declined, and no fix is new design. Prompt `95fdc170`, report `0b77e014`. Round 2 follows.
+
+- **F1** (major): the 70 rows are in these notes, and Task 3.5 takes its table from them.
+- **F2** (major): in Task 3.6 neither reading counts an ask that no record shows.
+- **F3** (minor, the cost test's cause for a second look): the sync case has both copies change one item, and every case
+  that is there for one read shows that the read ran.
+- **F4** (minor): the test line on a method forbidden during a run is cut from Task 4.3.
+- **F5** (minor): where the lock cannot be put back, that result comes before the ask.
+- **F6** (minor, declined): a log's first entry written while the close is retiring the Errand can be archived with no
+  close entry. It takes a second command inside that moment, and the Errand's own record still names the landing.
