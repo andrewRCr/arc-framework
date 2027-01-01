@@ -700,9 +700,8 @@ that a merge was never sent.
 
 1. This change lands with the step off. No project's behavior changes.
 2. A later change turns it on in this repository, once: the tests of Success Criteria 5 to 7 have passed; the overlap
-   repairs have landed (the Errand `errand-overlap-coverage`); a repair to how review records a result has landed, which
-   the project manager names when it does; and the cost test passes with no read named. Until then the project manager
-   reruns the replay weekly as merges are added, and this design builds nothing for that.
+   repairs have landed (the Errand `errand-overlap-coverage`); and the cost test passes with no read named. Until then
+   the project manager reruns the replay weekly as merges are added, and this design builds nothing for that.
 3. That change names this repository's list, the one the replay used:
    `[*src/lib/store/*, *hooks*, *lock*, *migrat*, *schema*, *.github/workflows*, *DEV-RULES*, *release/*, *arc-checks*]`.
 4. The default, the switch and the starting limit are looked at again with the count of the first 30 merges where a word
