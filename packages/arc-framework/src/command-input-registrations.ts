@@ -26,6 +26,7 @@ import {
   errandMergeCommandInputPolicyDeclarations,
   errandMergeCommandInputRegistration,
 } from "./handlers/errand-merge.js";
+import { errandMergeWordCommandInputPolicyDeclarations, errandMergeWordCommandInputRegistrations } from "./handlers/errand-merge-word.js";
 import { installationCommandInputPolicyDeclarations } from "./handlers/installation.js";
 import {
   integrationCommandInputPolicyDeclarations,
@@ -124,6 +125,7 @@ export const commandInputRegistrations = [
   attestCommandInputRegistration,
   ...errandCommandInputRegistrations,
   errandMergeCommandInputRegistration,
+  ...errandMergeWordCommandInputRegistrations,
   ...locusCommandInputRegistrations,
   ...deliveryCommandInputRegistrations,
   ...deliveryExecutionCommandInputRegistrations,
@@ -163,6 +165,7 @@ export const commandInputPolicyDeclarations = [
   ...configCommandInputPolicyDeclarations,
   ...errandCommandInputPolicyDeclarations,
   ...errandMergeCommandInputPolicyDeclarations,
+  ...errandMergeWordCommandInputPolicyDeclarations,
   ...initCommandInputPolicyDeclarations,
   ...installationCommandInputPolicyDeclarations,
   ...integrationCommandInputPolicyDeclarations,

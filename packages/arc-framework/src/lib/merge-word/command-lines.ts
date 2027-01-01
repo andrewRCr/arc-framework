@@ -12,3 +12,8 @@ export function mergeWordAskArgv(slug: string, at: MergeWordAsk): string[] {
 export function mergeWordWithdrawArgv(slug: string): string[] {
   return ["arc", "errand", "merge-word", "withdraw", slug, "--json"];
 }
+
+/** store an approval given ahead, once its answer is carried out. what it approves is read from stdin. */
+export function mergeWordGiveArgv(slug: string): string[] {
+  return ["arc", "errand", "merge-word", "give", slug, "-", "--json"];
+}

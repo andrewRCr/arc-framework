@@ -1,79 +1,28 @@
 /** whether a merge approval can be given ahead, read from a real repository and its stored Errand, with a stand-in for the host */
-import { access, mkdir, rm, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { access, rm } from "node:fs/promises";
+import { join } from "node:path";
 
 import { describe, expect, it, onTestFinished } from "vitest";
 
 import { createErrandMergeWordReads } from "../../src/handlers/errand-merge-word-reads.js";
-import { serializeTransientIdentityRecord, TransientIdentityRecordSchema } from "../../src/lib/errand/identity-record.js";
 import type { GitExec } from "../../src/lib/git/exec.js";
-import { ensureWorktreeMarkerIgnored, nodeWorktreeMarkerIgnoreFs, writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
-import { canonicalDigest, SlugSchema } from "../../src/lib/kernel/index.js";
+import { canonicalDigest } from "../../src/lib/kernel/index.js";
 import { parseGivenAheadSettings } from "../../src/lib/merge-given-ahead/settings.js";
 import { readWordOffer, type WordOfferReads } from "../../src/lib/merge-word/offer.js";
 import { ConflictRecordSchema } from "../../src/lib/store/conflict.js";
-import { OwnerIdentitySchema, RecordReferenceSchema, recordReferences } from "../../src/lib/store/index.js";
-import { getOrCreateMachineId, machineIdPath, readMachineIdFile } from "../../src/lib/store/machine-id.js";
-import type { HostedProcessRunner } from "../../src/scripts/review-gate/hosted/gh-process.js";
+import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/index.js";
+import { machineIdPath, readMachineIdFile } from "../../src/lib/store/machine-id.js";
 import { ReviewCommandReads } from "../../src/scripts/review-gate/runtime/command-reads.js";
 import { errandLog, MERGE_ENTRIES, OTHER_CLONE } from "../fixtures/merge-word-log.js";
-import { githubBranchWithoutClassicRules } from "../helpers/github-branch-rules.js";
-import { cleanupTempDir, createTempRepo, makeGitExec, readFile } from "../helpers/integration.js";
+import { cleanupTempDir, createTempRepo, makeGitExec } from "../helpers/integration.js";
+import { allowing, BRANCH, CLAIM, cloneOf, COMMON, CONFIG, errandCheckout as openErrandCheckout, failing, files, IDENTITY, numbered, ON, SLUG } from "../helpers/merge-word-checkout.js";
 import { seedStore } from "../helpers/store/seed-store.js";
 
-const SLUG = "tidy-imports", BRANCH = "chore/tidy-imports", CLAIM = "ab".repeat(16), identity = SlugSchema.parse("test-user");
-const TIME = "2026-12-23T00:00:00Z";
-const COMMON = "branch.base: main\nbranch.protection: full\nreview.standard_sources: [delegated-agent]\n";
-const ON = `${COMMON}merge.given_ahead: true\nmerge.given_ahead_excluded_paths: [secrets/*]\nmerge.given_ahead_max_lines: 20\n`;
-const CONFIG = ".arc/system/arc-config.yml";
-const numbered = (count: number) => Array.from({ length: count }, (_, index) => `line ${index}\n`).join("");
+const identity = IDENTITY, TIME = "2026-12-23T00:00:00Z";
 
-/** GitHub's answers for a base branch that requires the check `test` and takes a merge commit or a squash */
-const allowing: HostedProcessRunner["run"] = async args => {
-  const endpoint = args.at(-1) ?? "", print = (value: unknown) => ({ stdout: JSON.stringify(value), stderr: "" });
-  if (args[1] === "graphql") return print(githubBranchWithoutClassicRules);
-  if (endpoint === "repos/owner/repo") return print({ allow_merge_commit: true, allow_rebase_merge: false, allow_squash_merge: true });
-  if (endpoint === "repos/owner/repo/branches/main") return print({ name: "main", protected: false });
-  if (endpoint.startsWith("repos/owner/repo/rules/branches/main")) return print([[{ type: "required_status_checks",
-    parameters: { strict_required_status_checks_policy: false, required_status_checks: [{ context: "test" }] } }]]);
-  throw new Error(`Unexpected GitHub request: ${args.join(" ")}`);
-};
-const files = { readFile: (path: string) => readFile(path, "utf8") };
-/** the ID this clone has, or gets */
-const cloneOf = (cwd: string) => getOrCreateMachineId({ commonGitDir: join(cwd, ".git"), identity, fs: files });
-const failing: HostedProcessRunner["run"] = async () => { throw new Error("The host is out of reach."); };
-
-/** a clone whose checkout holds an open Errand, over an origin whose base branch has the settings given */
-async function errandCheckout(baseConfig = ON) {
-  const cwd = await createTempRepo("arc-merge-word-reads-");
-  onTestFinished(() => cleanupTempDir(cwd));
-  const exec = makeGitExec(cwd), git = async (...args: string[]) => (await exec("git", args)).stdout.trim();
-  const write = async (path: string, content: string) => {
-    await mkdir(dirname(join(cwd, path)), { recursive: true });
-    await writeFile(join(cwd, path), content);
-  };
-  const commit = async () => { await git("add", "-A"); await git("commit", "-m", "change"); };
-  await write(CONFIG, baseConfig);
-  await write(".gitignore", "*.log\n");
-  await commit();
-  // the address names the repository on the host, and Git itself goes to a folder
-  const origin = join(cwd, ".git", "fixture-origin.git");
-  await git("init", "--bare", "--initial-branch=main", origin);
-  await git("remote", "add", "origin", "https://github.com/owner/repo.git");
-  await git("config", `url.${origin}.insteadOf`, "https://github.com/owner/repo.git");
-  await git("push", "origin", "main");
-  await git("config", "remote.origin.arc-state", "push");
-  await git("config", "arc.identity", identity);
-  await git("switch", "-c", BRANCH);
-  const [stored] = await seedStore(cwd, identity, [{ reference: RecordReferenceSchema.parse({ kind: "work-item/record", owner: { type: "work-item", name: SLUG } }),
-    placement: { kind: "active" }, content: serializeTransientIdentityRecord(TransientIdentityRecordSchema.parse({ version: 3, kind: "errand", purpose: "errand",
-      slug: SLUG, claimId: CLAIM, createdAt: TIME, updatedAt: TIME, intent: "Sort the imports.", branch: BRANCH, owner: identity, origin: "description",
-      originEntry: null, state: "open", savedHead: null, changeRequest: null })) }]);
-  if (stored === undefined) throw new Error("The Errand was not stored");
-  await ensureWorktreeMarkerIgnored(cwd, exec, nodeWorktreeMarkerIgnoreFs);
-  await writeWorktreeMarker(cwd, { spawnedByArc: false, spawningIdentity: identity, createdAt: TIME, createdFor: { kind: "errand", slug: SLUG, claimId: CLAIM }, provisioning: "ready" });
-  const log = recordReferences["work-item/autonomy-log"](stored.reference.owner);
-
+/** the checkout with an Errand in it, and a way to ask there as a command does */
+async function errandCheckout(baseConfig?: string) {
+  const checkout = await openErrandCheckout(baseConfig), { cwd, exec } = checkout;
   /** ask as a command does, in reads of its own, and keep each Git and host call */
   const ask = async (run = failing) => {
     const gitCalls: string[][] = [], hostCalls: string[][] = [];
@@ -86,9 +35,7 @@ async function errandCheckout(baseConfig = ON) {
     });
     return { offer, gitCalls, hostCalls };
   };
-  const holdsLog = async () => (await new ReviewCommandReads(exec).forCheckout(cwd).live.read({ reference: log })).status === "ok";
-  return { cwd, git, write, commit, log, ask, holdsLog, owner: stored.reference.owner,
-    seedLog: (content: string) => seedStore(cwd, identity, [{ reference: log, content }]) };
+  return { ...checkout, ask };
 }
 
 it("fetches nothing and never calls the host where the base branch has the step off, whatever the checkout's copy says", async () => {

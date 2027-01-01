@@ -17,5 +17,14 @@ holds those entries and their one parser. This folder reads and writes the log f
 - `offer.ts` says whether an approval can be offered for an Errand here and, where it can't, the one reason why. Its
   seven reads run in a fixed order and stop at the first that fails, so the host is asked last. An offer carries all that
   storing an approval takes.
-- `command-lines.ts` builds the commands that write the log, so that each step or repair that names one prints the same
-  line.
+- `ask.ts` records that a person is being asked about an Errand, and offers the approval with the ask where that ask can
+  give it. The ending is stored before the offer is returned, against the log as the offer read it, so the list of
+  endings in the offer is exact. An ask that offers nothing still leaves an ending in a log that holds an approval, an
+  earlier ending or anything this build can't read.
+- `ending.ts` adds an ending for whoever asks or takes an approval back. Where it isn't stored, the answer says so, and
+  says whether an approval given before it still stands.
+- `give-step.ts` holds the input an offer prints, the step that carries it, and the entry it becomes. An approval that
+  would be too long to store is found here before its ask is recorded, and is not offered.
+- `offer-text.ts` is the text a person is shown with an offer. It speaks of the merge, and never of how the approval is
+  kept.
+- `command-lines.ts` holds the commands' lines as a step or a repair prints them.

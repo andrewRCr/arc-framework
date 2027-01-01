@@ -45,6 +45,7 @@ import type {
 import type { ErrandLinkOptions } from "./lib/errand/link-input.js";
 import type { ErrandOpenOptions } from "./lib/errand/open-input.js";
 import type { ErrandMergeOptions } from "./handlers/errand-merge.js";
+import type { ErrandMergeWordAskOptions } from "./handlers/errand-merge-word.js";
 import type {
   BaseDriftOptions,
   BaseMergeOptions,
@@ -954,6 +955,23 @@ errand
     { machineReadable: (opts) => opts.json === true },
     async (context, slug: string, input: string, opts: ErrandMergeOptions) => {
       await (await import("./handlers/errand-merge.js")).handleErrandMerge(slug, input, opts, context);
+    },
+  ));
+
+const errandMergeWord = errand
+  .command("merge-word")
+  .description("Approve an Errand's merge ahead of time, at an ask that comes before it");
+
+errandMergeWord
+  .command("ask <slug>")
+  .description("Record that a person is being asked about an Errand, which ends every merge approval given ahead before it, and "
+    + "offer the approval with the ask where it can be given")
+  .option("--at <ask>", "The ask about to be shown: change-gate, findings, author-check, or other (required)")
+  .option("--json", RESULT_JSON_HELP)
+  .action(withInteractionContext(
+    { machineReadable: (opts) => opts.json === true },
+    async (context, slug: string, opts: ErrandMergeWordAskOptions) => {
+      await (await import("./handlers/errand-merge-word.js")).handleErrandMergeWordAsk(slug, opts, context);
     },
   ));
 

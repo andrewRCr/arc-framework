@@ -22,7 +22,7 @@ const namespaces: Readonly<Record<string, readonly (readonly [string, readonly s
   ],
   errand: [
     ["Find and open work:", ["queue", "next", "check", "open", "link", "materialize"]],
-    ["Pause and finish work:", ["leave", "merge", "close", "abandon", "promote"]],
+    ["Pause and finish work:", ["leave", "merge-word", "merge", "close", "abandon", "promote"]],
   ],
   release: [
     ["Commit and push:", ["commit", "push"]],

@@ -81,6 +81,8 @@ export const COMMAND_SUMMARIES: Readonly<Record<string, string>> = {
   "errand leave": "Preserve an Errand and release its checkout",
   "errand materialize": "Check out a remote-only Errand generation",
   "errand merge": "Merge an approved Errand target",
+  "errand merge-word": "Approve an Errand's merge ahead of time",
+  "errand merge-word ask": "Record an ask, and offer the approval with it",
   "errand close": "Complete an Errand by slug or UID",
   "errand abandon": "Abandon a preserved Errand by slug or UID",
   "errand promote": "Promote an Errand to a design unit",
