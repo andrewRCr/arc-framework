@@ -94,6 +94,18 @@ describe("an Errand left in one clone and resumed in the other", () => {
     saidBy(await errand.open(b));
     expect(await errand.standing(b)).toMatchObject({ state: "suspended", changed: [], logged: [{ id: "aaaaaaaa" }], run: { here: true } });
   });
+  it("takes its grant along from a clone that never left it, where the other one opened it, left it and opened it again", async () => {
+    const errand = await errandToLeave(), { h: { a, b } } = errand;
+    await errand.sync(a, b);
+    await errand.fetchBranch(b);
+    saidBy(await errand.open(b));
+    expect(await errand.standing(b)).toMatchObject({ run: { clone: CLONE_IDS[0], here: false }, release: null });
+    await errand.leave(b);
+    // no record says which clone left it, so this reads as a leave by the clone that runs it
+    expect(saidBy(await errand.open(b))).toContain(`Its run is in this clone now, and no longer in the clone ${CLONE_IDS[0]}.`);
+    expect(await moves(errand, b)).toMatchObject([{ clone: CLONE_IDS[1], reason: expect.stringContaining(CLONE_IDS[0]) }]);
+    expect(await errand.standing(b)).toMatchObject({ state: "in-force", run: { clone: CLONE_IDS[1], here: true } });
+  });
   it("writes the Errand's record alone where the grant names this clone already", async () => {
     const errand = await errandToLeave(), { h: { a } } = errand;
     await errand.leave(a);
