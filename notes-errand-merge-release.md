@@ -244,8 +244,10 @@ The specification says what each rule is. These are the choices behind them, and
   tried. It named the wrong cause where the checkout's own `merge.strategy` had changed, since both give the same
   refusal.
 - **ADR-051 is annotated and not superseded,** as it did itself to parts of ADR-029 and ADR-034.
-- **What the awaited review repair does is not described.** Whoever switches the step on confirms with the project
-  manager that it has landed.
+- **The review repair that switching on waited for has landed as #1683,** so the specification no longer names it. A
+  reviewer of a local review returns the ID of the target it was given, and `arc review local attest` checks that before
+  it records the result. Before that, a result could be recorded for a target its reviewer had not read, and a word goes
+  by review's record with nobody looking.
 
 Left as they are, each with what it can cost:
 
@@ -301,3 +303,9 @@ changed: in D2, criterion 3 and criterion 10.
   to #1690. A local source reviewed 21 of them, the hosted one reviewed #1666, and 17 had findings.
 - **A close that runs later.** A merge that landed without its close finishing is closed by `arc errand close`
   (`closeApart`), which is one of the two routes that write the close entry.
+- **The last read of the host comes after the draft lock is lifted.** `host-policy-evidence` lands first in the merge
+  files. On its branch `arc errand merge` lifts the lock, asks the host for its verdict once more and puts the lock back
+  if the answer is no (`sendErrandMerge`, `stopOnHostAnswer`). So an act entry can stand with no merge sent. A failed
+  check or a missing required review can also first appear there, after the conditions passed, and D7's rule that such a
+  refusal asks covers it: test it at that read too. That branch has a review still to come, so reread the code once it
+  is on the base branch.
