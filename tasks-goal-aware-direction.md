@@ -35,6 +35,8 @@ random-merge test passes, and every other entry list merges byte for byte as it 
           as one list, and a date without its backticks is refused.
         - Every value of `By` and of `Order confirmed` is checked, not only the first, and a second, different `By` is
           refused.
+        - A bad `Order confirmed` value is refused at the write alone (`parseForWrite`). A stored one still reads, as an
+          order that nobody confirmed.
         - A new ID goes below a field's wrapped lines also where they are indented by one space or a tab. Before, it stood
           between them and cut the value short. Every entry list shares `headingFieldsEnd`.
 
