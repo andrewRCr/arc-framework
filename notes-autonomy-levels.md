@@ -322,9 +322,9 @@ needs a change to how a sync reads the archive before this unit could merge.
 
 ### A25. The overlap and archive reads have landed
 
-#1697 repaired the overlap read (`eaf24b5e`), and #1698 the last two archive reads the spec had named (`f9354e0e`).
-Both were read at `e3114431c6`, with everything else `main` took since A22. Nothing outside this unit holds its build
-or its merge now, apart from the first step for D3.11.
+The overlap read was repaired by #1697 (`eaf24b5e`), and the last two archive reads the spec had named by #1698
+(`f9354e0e`). Both were read at `e3114431c6`, with everything else `main` took since A22. Nothing outside this unit
+holds its build or its merge now, apart from the first step for D3.11.
 
 - **The overlap read is repaired and not complete.** It covers every owner's work, and the design unit a session came
   from, so an Errand launched from a unit that changes the same path now meets that overlap. What is left is small: the
@@ -465,8 +465,8 @@ Faults this unit's review found in other work, each fixed where it is held:
 - the archive readers scan a quarter again for each folder: project inbox `3f4ee1e2`;
 - a moved base strands a pending hosted review: `review-request-contracts`' entry `ba66a68d`.
 
-One fault is open in other work and is no prerequisite: a sync that pushes a reopened unit's branch ahead of its read (capture
-`f25f79ad`). It loses the order of a read and never the read, so it can land at any time.
+One fault is open in other work and is no prerequisite: a sync that pushes a reopened unit's branch ahead of its read
+(capture `f25f79ad`). It loses the order of a read and never the read, so it can land at any time.
 
 ## What this unit and `errand-merge-release` still owe each other
 
