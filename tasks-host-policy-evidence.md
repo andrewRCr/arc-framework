@@ -401,7 +401,7 @@ repository and for one that can merge.
 
 ## **Phase 6:** Verification
 
-### `[ ]` **6.1 Complete verification** — load and follow `verify-design-unit.md`
+### `[x]` **6.1 Complete verification** — load and follow `verify-design-unit.md`
 
 - _Note:_ Keep the design's amendment rows A1, A2 and A3 at `pending → verify-design-unit` until the merge has landed.
   Then change each to `verify-design-unit` and save, before the archive. The review launch binds the design's exact
