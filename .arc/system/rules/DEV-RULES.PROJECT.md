@@ -131,10 +131,10 @@ Its verification attests only on a passing run whose `headSha` is that head, rec
 record's `_Quality gates:_` entry, and in the verification commit body when verification makes one. Dispatch again after
 any later code change; planning-only commits need no new run.
 
-**A run dispatched with a diagnostic input attests nothing,** whatever the change: `portability_timing_only` runs only
-the Linux, Windows and macOS timing job, `store_per_change` narrows the store run to its per-change form,
-`portability_files` runs only the named files on the Windows/macOS pair, and `run_full_portability_pair` adds the
-whole-suite pair for measurement, so each such run passes for its own purpose.
+**A run dispatched with a diagnostic input attests nothing.** The `run_portability_pair` input runs the targeted pair
+and the timing job, `portability_timing_only` runs the Linux, Windows and macOS timing job alone, `store_per_change`
+narrows the store run to its per-change form, `portability_files` runs only the named files on the Windows/macOS pair,
+and `run_full_portability_pair` adds the whole-suite pair for measurement.
 
 ### Test execution
 
@@ -150,22 +150,23 @@ conclusion records whether its commit has a non-timeout failure the known-failur
 (`packages/arc-framework/portability-known-failures.json`) does not hold, a listed failure that has passed three
 scheduled nightlies in a row, or a failing timing suite, or that the run could not reach a verdict. Green does not mean
 the suite passes: the check job's summary opens with what the list excused (ADR-050). The weekly schedule and an
-explicit `run_portability_pair=true` dispatch run the targeted pair. For a platform-sensitive change outside a work
-unit's phase-close process, push the branch and run
-`gh workflow run ci.yml --ref <branch> -f run_portability_pair=true`. Check both platforms' results on the pushed head
-before the integration interlock.
+explicit `run_portability_pair=true` dispatch run the targeted pair and the timing job. For a platform-sensitive change
+outside a work unit's phase-close process, run `gh workflow run ci.yml --ref <branch> -f run_portability_pair=true` after
+pushing the branch. Check both platforms' results on the pushed head before the integration interlock. The pair dispatch
+skips the regular Linux jobs, including the concurrency guards. The pull request supplies their results, including those
+for the store suites the change reaches.
 
 CI's `test:store` check runs the store suites, every `store-ref-*` integration file. A pull request runs those the
-change reaches; a push to `main` or a dispatch by hand makes a full run, all but the timing and burst suites. This
-departs from the quality-gates strategy's complete suite at the merge gate, so a suite the reach misses can fail first
-on `main`, after merge. `arc check run test:store --range` gives earlier feedback on a change to the store itself. The
-integration tier and the Linux pull-request portability job leave the store suites out, as does a dispatched portability
-run whose change reaches none of them. `ARC_STORE_CHECK=full` asks for a full run, and `ARC_STORE_CHECK=every` for every
-suite in its per-change form.
+change reaches. A push to `main` or a plain dispatch runs all but the timing and burst suites. This departs from the
+quality-gates strategy's complete suite at the merge gate, so a suite the reach misses can fail first on `main`, after
+merge. `arc check run test:store --range` gives earlier feedback on a change to the store itself. The
+integration tier and the Linux pull-request portability job leave the store suites out. The Windows/macOS targeted
+pair selects store suites by reach. `ARC_STORE_CHECK=full` asks for a full run, and `ARC_STORE_CHECK=every` for every suite
+in its per-change form.
 
 CI's `test:e2e:landing` check runs the landing review tests, every `landing-review-*` E2E file, on the same terms: a pull
 request runs them all when it changes review or landing code, their own helpers, or build and test settings, and none
-otherwise. A push to `main` or a dispatch by hand always runs them all. The folders and file names that count are listed
+otherwise. A push to `main` or a plain dispatch always runs them all. The folders and file names that count are listed
 in `__tests__/reach/landing-review-suites.json`, and a source file only they use counts too. Code that other commands
 also use does not, so a break in storage or Git handling can fail first on `main`, after merge. The E2E tier leaves them
 out. `ARC_LANDING_CHECK=full` asks for them all.
