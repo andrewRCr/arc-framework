@@ -25,6 +25,10 @@ holds those entries and their one parser. This folder reads and writes the log f
   says whether an approval given before it still stands.
 - `give-step.ts` holds the input an offer prints, the step that carries it, and the entry it becomes. An approval that
   would be too long to store is found here before its ask is recorded, and is not offered.
+- `give.ts` stores the approval once its answer is carried out, at the head the branch is at by then. One ask gives one
+  approval: a second run gives the first back at the same head, and writes nothing at a later one. It writes only
+  against the log it checked, so of two runs that overlap one is refused. It stores nothing that would count for
+  nothing, such as an approval whose list misses an ending.
 - `offer-text.ts` is the text a person is shown with an offer. It speaks of the merge, and never of how the approval is
   kept.
 - `command-lines.ts` holds the commands' lines as a step or a repair prints them.

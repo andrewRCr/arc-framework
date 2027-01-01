@@ -131,6 +131,11 @@ export const COMMAND_HELP: Readonly<Record<string, HelpPage>> = {
     notes: [["Input and output:", "Read the exact approved merge request from a JSON file or - for stdin. "
       + "Use --json for the typed result; otherwise render the terminal outcome and continuation guidance."]],
   },
+  "errand merge-word give": {
+    summary: COMMAND_SUMMARIES["errand merge-word give"],
+    notes: [["Input and output:", "Read the step's JSON input, as arc errand merge-word ask printed it, from a file or - for stdin. "
+      + "Use --json for the typed result; otherwise read what was stored, or why nothing was."]],
+  },
   "": {
     purpose: "Plan, run, review, and land development work with ARC.",
     examples: [

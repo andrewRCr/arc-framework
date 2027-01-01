@@ -78,6 +78,7 @@ export const NO_INPUT_MATRIX: readonly NoInputMatrixCase[] = Object.freeze([
   { commandPath: "delivery top-remedy", args: ["delivery", "top-remedy", "-"], stdin: "{}\n", fixture: "arc-project", expected: { exitCode: 1, outputIncludes: "invalid-command-input" } },
   { commandPath: "demote", args: ["demote", "matrix"], expected: { exitCode: 1 } },
   { commandPath: "errand merge", args: ["errand", "merge", "matrix", "-", "--json"], stdin: "{}\n", fixture: "arc-project", expected: { exitCode: 64, outputIncludes: "\"reason\":\"invalid-input\"" } },
+  { commandPath: "errand merge-word give", args: ["errand", "merge-word", "give", "matrix", "-", "--json"], stdin: "{}\n", fixture: "arc-project", expected: { exitCode: 64, outputIncludes: "\"code\":\"invalid-input\"" } },
   { commandPath: "errand close", args: ["errand", "close", "matrix", "--json"], fixture: "arc-project", expected: { exitCode: 0, outputIncludes: '"operation":"errand-close"' } },
   { commandPath: "errand open", args: ["errand", "open", "matrix", "--from-inbox", "personal:00000000"], fixture: "arc-project", expected: { exitCode: 1, outputIncludes: "Entry personal:00000000 is no longer in that list" } },
   { commandPath: "finalize", args: ["finalize", "invalid"], expected: { exitCode: 1 } },

@@ -83,11 +83,20 @@ export async function errandCheckout(baseConfig = ON) {
     seedLog: (content: string) => seedStore(cwd, IDENTITY, [{ reference: log, content }]) };
 }
 
-/** run one command at its handler with `--json`, and keep what it answered, its exit code and each Git and host call */
+/**
+ * run one command at its handler with `--json`, and keep what it answered, its exit code and each Git and host call
+ * @param afterGit - what happens once a Git call has answered, before the command sees the answer
+ */
 export async function runMergeWord({ cwd, exec }: Pick<Awaited<ReturnType<typeof errandCheckout>>, "cwd" | "exec">,
-  run: (dependencies: Partial<ErrandMergeWordDependencies>) => Promise<void>, host = failing) {
+  run: (dependencies: Partial<ErrandMergeWordDependencies>) => Promise<void>, host = failing, afterGit: (args: readonly string[]) => Promise<void> = async () => {}) {
   const gitCalls: string[][] = [], hostCalls: string[][] = [], printed: string[] = [], exitCodes: number[] = [];
-  await run({ resolveRoot: () => cwd, exec: (command, args, options) => { gitCalls.push(args); return exec(command, args, { cwd, ...options }); },
+  await run({ resolveRoot: () => cwd,
+    exec: async (command, args, options) => {
+      gitCalls.push(args);
+      const answer = await exec(command, args, { cwd, ...options });
+      await afterGit(args);
+      return answer;
+    },
     hostedRunner: { run: (args, options) => { hostCalls.push(args); return host(args, options); } },
     write: text => { printed.push(text); }, setExitCode: code => { exitCodes.push(code); } });
   const [exitCode] = exitCodes;

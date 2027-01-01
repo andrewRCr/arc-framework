@@ -45,7 +45,7 @@ import type {
 import type { ErrandLinkOptions } from "./lib/errand/link-input.js";
 import type { ErrandOpenOptions } from "./lib/errand/open-input.js";
 import type { ErrandMergeOptions } from "./handlers/errand-merge.js";
-import type { ErrandMergeWordAskOptions } from "./handlers/errand-merge-word.js";
+import type { ErrandMergeWordAskOptions, ErrandMergeWordOptions } from "./handlers/errand-merge-word.js";
 import type {
   BaseDriftOptions,
   BaseMergeOptions,
@@ -972,6 +972,18 @@ errandMergeWord
     { machineReadable: (opts) => opts.json === true },
     async (context, slug: string, opts: ErrandMergeWordAskOptions) => {
       await (await import("./handlers/errand-merge-word.js")).handleErrandMergeWordAsk(slug, opts, context);
+    },
+  ));
+
+errandMergeWord
+  .command("give <slug> <input>")
+  .description("Store the merge approval that an ask offered, at the commit its answer left. Run it as the offer printed it, "
+    + "only where the answer gives the merge in words, and once that answer is carried out")
+  .option("--json", RESULT_JSON_HELP)
+  .action(withInteractionContext(
+    { machineReadable: (opts) => opts.json === true },
+    async (context, slug: string, input: string, opts: ErrandMergeWordOptions) => {
+      await (await import("./handlers/errand-merge-word.js")).handleErrandMergeWordGive(slug, input, opts, context);
     },
   ));
 
