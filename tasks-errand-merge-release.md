@@ -224,28 +224,12 @@ merges give the replay's verdicts, and the reviewed Errands give the same verdic
 - _Goal:_ A merge nobody is looking at goes ahead only where ARC has read all the work in flight that this clone can
   see, and none of it changes the same files.
 
-- _Context:_ #1697 landed the four repairs this read rests on. Every owner's work is read, paths are separated by NUL, a
-  missing identity is refused and the unit a session came from is included. What remains is the complete answer.
-
-    - One reader serves this read and `arc errand check`, which keeps its output, its exit codes and its lack of a
-      fetch.
-    - The complete read fetches the code remote's branches, takes one snapshot of refs, records and checkouts, and reads
-      every path from it. It takes the change's paths as code targets, so none is set aside as state.
-    - For each item it reads the local branch, its remote-tracking ref where the two differ, and uncommitted work. Today
-      one of the two refs is read (`projectInFlightToOverlapRoster`), and an edit that an index mark hides is not
-      (`readHiddenEdits`).
-    - It answers `clean` with the number of items read, `overlap` with the items and paths, or `incomplete` with what it
-      could not show. A failed fetch is told apart from `incomplete`, since it halts where the other asks.
-    - Build `test-first` (one behavior at a time):
-        - an overlap is found at a local tip, at a remote tip that is ahead, and in uncommitted work
-        - an untracked file is found under `status.showUntrackedFiles=no`, and so are an edit an index mark hides, both
-          ends of a rename, a path Git quotes, a changed submodule and another owner's work
-        - a paused item is read, and a parked one is neither read nor listed
-        - each reason for `incomplete` gives it alone: no identity, a skipped item, an indeterminate one, a note, any
-          warning but `branch-residue`, and a tip that could not be read
-        - a branch no record names leaves the answer `clean`
-        - a change that touches only `.arc/` files is still compared
-        - `arc errand check` gives the same output as before on the same work, and makes no fetch
+- _Outcome:_ `readInFlightOverlap` in `src/lib/errand/store-overlap.ts` is the reader that `autonomy-levels` built as
+  its Task 2.6.a, taken whole so that one is left when both units land. Its answer carries what became of the fetch,
+  and only `clean` after a fetch that was made may pass. It is also `incomplete` where ARC cannot tell yet whether a
+  branch belongs to active work. Every path read now shows changed submodules through one option of the Git executor,
+  in place of the flag #1702 added to one of them. `arc errand check` reports two overlaps it used to miss: one only a
+  remote copy shows, and one an index mark hides.
 
 ### `[x]` **3.3 Show that a required check ran and succeeded — D8**
 
