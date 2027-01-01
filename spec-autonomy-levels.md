@@ -475,9 +475,10 @@ ID covers every one (D2.8), and a start carries them over from an entry's grant,
 
 #### D2.3 — What suspends a grant, and what ends it
 
-**A changed coordinate suspends it.** The coordinates are the terms D2.2 marks as suspending, and the project ceiling,
-which is read live. Each boundary and each acting command compares them with what it finds. A change the grant makes
-itself, such as the change request it opened, is recorded as its coordinate and is no change.
+**A changed coordinate suspends it.** The coordinates are the terms D2.2 marks as suspending, and two settings that are
+read live: the project ceiling, and `branch.protection`, where anything but `full` suspends (D3.1; A26). Each boundary
+and each acting command compares them with what it finds. A change the grant makes itself, such as the change request
+it opened, is recorded as its coordinate and is no change.
 
 **A grant that stands but cannot be used holds everything.** That is one that is suspended, in conflict, or unreadable
 to this build. It releases nothing, and no act goes around it: each boundary and each acting command stops with the
@@ -540,9 +541,12 @@ cannot settle breaks out (D3.9; A3). A break-out leaves the grant in force and h
     - Its refusal names the condition and the boundary to ask.
 - **A result that names an act carries the generation it read.** That holds for a boundary's `continue`, for the answer
   to a stop, and for each review result from `arc review resolve` on. So the first review of a run has its generation
-  although the session writes that first request by hand, and no command passes on one it was given.
+  although the session writes that first request by hand, and no command passes on one it was given. It travels beside
+  a request, and no saved request that a later call compares holds it, since a grant can end or be resumed in between
+  (A26).
 - **The base merge that a merge result names carries it too (A4).** The input of that command holds it under a name of
-  its own, since `request.identity.generation` there is the claim's.
+  its own, since `request.identity.generation` there is the claim's. So a conflict resolved by hand goes on after its
+  answer ended the grant (`bindConflictResume`).
 - **It writes one act entry as it admits the act:** the kind, the exact target, the boundary or the earlier result that
   named it, and what released it. That is the grant's generation, or a merge word where there is no grant, and never
   both (A20). For a merge given ahead the entry also holds the evidence, in the form D2.5 gives. The effect is proved
@@ -616,8 +620,8 @@ grant.
   until it has its answer.
 - **Every ask of a run is a stop in this log,** whichever command or workflow composes it (A11). One that no boundary
   makes, such as a findings ask, is logged with `arc autonomy note` before the person sees it. The verb returns what
-  that ask leads with: what is owed, and that a merge given ahead has ended. The reply is logged with `arc autonomy
-  answer` before the session acts on it.
+  goes above that ask: the level, what is owed, that a merge given ahead has ended, and the span's range with any work
+  not yet committed (D2.7; A26). The reply is logged with `arc autonomy answer` before the session acts on it.
 - **A provisional decision leads the next ask,** and is owed until the person confirms or reverses it. No merge goes
   ahead before then (D2.4).
 - **A reversal is direction, like any answer, and nothing is owed after it.** The session carries it out and logs what
@@ -928,8 +932,9 @@ confirmation that lists each entry by ID, title and concern, and one answer gran
 - **It covers exactly those entries,** at the versions shown (`entryVersion`). An entry queued later has no grant.
 - **Only a `determinate` entry is offered.** The session leaves out one whose approach needs settling and says which.
 - **An entry grant counts only while its entry is in the giver's queue.** Dropping the entry withdraws it: the queue
-  command removes it with the member (`setErrandQueue`). One whose entry left the queue some other way is never used,
-  and the next change to the queue removes it.
+  command removes it with the member (`setErrandQueue`). `set task`, given the entry's ID, withdraws it and leaves the
+  entry queued. One whose entry left the queue some other way is never used, and the next change to the queue removes
+  it.
 - **An entry whose text differs from what was approved has no grant,** a new label included. The version is a digest of
   that text, so an edit put back exactly leaves the grant as it was. A list name or a label anyone can edit carries no
   authority.
@@ -964,13 +969,20 @@ confirmation that lists each entry by ID, title and concern, and one answer gran
 - **An Errand opened from several entries has no grant.** No command makes such a start today, and the change that adds
   one settles how several approvals combine.
 - **An Errand opened with no entry** takes its grant once it is open, on the person's word and the same confirmation.
+- **Only a start moves a grant.** Linking an entry to an open Errand uses the same code (`prepareErrandLinkEntry`,
+  `planErrandCapture`) and moves none. It changes the Errand's concern, so it suspends a grant that is there (D2.2),
+  and an Errand that has none stays at today's stops (A26).
 
 **At a close, the next approved entry starts with no further ask.** The offer comes from `arc errand close`, or from
 `arc errand next` after a merge, since the merge command closes the Errand and its result carries no offer (A4). Each
 gives the first entry in the queue that is ready to start, and reports each one it passed over
 (`selectQueueExecutionOffer`). Each now says whether a matching grant holds for that entry. If one does, the result's
-continuation is the open. If not, it is offered as today, and an entry that changed since its approval is offered with
-the change and a new confirmation in the same question.
+continuation is the open. If not, it is offered as today, and one whose approval no longer matches is offered with what
+changed and a new confirmation in the same question.
+
+That confirmation is the queued entry's (D3.4), since no Errand is open yet. A yes approves the entry as it now stands,
+and the start then finds a matching grant. Where the person wants it started without a run, its old approval is
+withdrawn first, so the Errand opens with no grant and nothing more to ask (A26).
 
 That open is today's start from an offer, which goes ahead only while the queue still offers that entry at the version
 shown (`readErrandStartRecords`, `judgeErrandStartEntry`). It also needs the matching grant, since the person was not
@@ -1256,8 +1268,8 @@ rewrite, and an inbox capture for that rewrite records the change.
   results and holds no condition about levels. It is just inside the 39,000 bytes that `lint:arc:read-budget` allows,
   and other queued work edits it too, so the text it gains is paid for in full by text it loses (A3).
 - **`code-review`:** its rule that publication keeps its ask whatever a result prints gains a grant as its exception,
-  and an Errand's findings asks lead with what is owed (A3) and are logged with their answers (A11). It is within a few
-  bytes of the same limit, on the same terms.
+  and an Errand's findings asks are logged with their answers (A11), each below what `arc autonomy note` returned for
+  it (D2.5). It is within a few bytes of the same limit, on the same terms.
 - **`drain-inbox` and `choose-errands`,** the two workflows that set the queue (A22): once one has set it, it offers
   the approval of the queued entries as a decision of its own, and names each one it leaves out because its approach
   needs settling (D3.4).
@@ -1356,7 +1368,7 @@ the text, the records and the sweep. Nothing offers a grant to a person until th
 log's one parser, the act and close entries of a merge in D2.5's form, the merge command's writing of them, and the
 halt on an entry a build does not know. The other extends them. The first step's own change builds the function that
 checks the conditions, and D3.11 calls it (A23). The check that a log shows a grant is built here in either order,
-since D2.4 needs it. Each entry type's schema reaches `main` before any build writes one.
+since D2.4 needs it.
 
 ## Alternatives & Rationale
 
@@ -1464,7 +1476,7 @@ and status on any other checkout do nothing new.
 ### Testing
 
 - **The model:** a table test over kinds of stop, levels and settings, against the boundary's answer for each.
-- **Suspension:** each coordinate changed and changed back, then the resume.
+- **Suspension:** each coordinate changed and changed back, the ceiling and the protection included, then the resume.
 - **Moving a run:** left in one clone and resumed in another, with a merge given ahead, with a stop unanswered, and with
   a local and a hosted review pending; moved without leaving, then a late entry from the first clone, synced in either
   order, with the conflict left, cleared and discarded; each acting command and writing verb in the clone the grant does
@@ -1479,7 +1491,8 @@ and status on any other checkout do nothing new.
   after the condition is repaired; a command told of no grant while one stands; and the first review of a run, after a
   released commit and after a held one.
 - **Stop reports:** a span with uncommitted work, one with a base merge inside, and one with both; and a second report
-  in another session, one after a findings ask and one after a held commit.
+  in another session, one after a findings ask and one after a held commit; and the part above a findings ask, for each
+  of those spans.
 - **Commits and pushes:** absent, chosen and unreadable values of each setting, with the wrapper opt-in and without it,
   which changes only the command; an approved fix's commit and push, and the push after a resolved conflict and at a
   handoff; with only the commit command always on, one grant carried from one set of values to another, publication
@@ -1487,15 +1500,17 @@ and status on any other checkout do nothing new.
   review would follow it, which stops (D3.9), and a base reconcile under held commits.
 - **Entry grants:** a matching start, an edited entry, a session intent that differs from the entry, a changed base
   branch or configured source, a dropped member, another identity, a start repeated, a start rolled back, an approval
-  withdrawn between the start's read and its claim, an approval that gains a conflict there, and a queue reordered or an
-  entry edited between a close and the start.
+  withdrawn between the start's read and its claim, an approval that gains a conflict there, a queue reordered or an
+  entry edited between a close and the start, a changed entry offered at a close, started with a run and without, and
+  an approved entry linked to an open Errand with a grant and to one with none.
 - **The merge ask:** each review answer in D3.10, and review switched off after a look that still counts, with and
   without something riding; and the merge command run with no such ask, or on an answer for another change request, base
   branch, head or method.
 - **Every answer that is not `act-ready` (A3):** a clean base merge, one that leaves a read owed, and one made by hand,
   clean and in conflict, before publication, after it, with an approved fix still unread, and asked for by the command
-  that opens the change request; a remedy outside the list; review still open; a wait that ends and a host that cannot
-  be read; and a failed check. Each is run with a merge given ahead and without one.
+  that opens the change request; a conflict that goes on after its answer ended the grant, and after a resume; a remedy
+  outside the list; review still open; a wait that ends and a host that cannot be read; and a failed check. Each is run
+  with a merge given ahead and without one.
 - **A merge given ahead:** each condition failed in turn; a path, the size limit, the merge method or the methods the
   host allows changed after the confirmation; one taken back, where a sync keeps the copy of the grant that says so and
   where it drops it; one after each kind of stop, answered and not: a boundary's, a break-out, a held commit, a
@@ -1718,6 +1733,9 @@ None blocks the build. Each is implementation detail this design leaves open.
   _Trigger:_ door. _Work:_ generate-tasks. _Revalidated:_ pending → verify-design-unit.
 - **A25** — 2026-12-31 — spec-depth: the overlap and archive reads have landed, and what each still leaves.
   _Supersedes:_ § Prerequisites; D2.10. _Trigger:_ door. _Work:_ generate-tasks. _Revalidated:_ pending →
+  verify-design-unit.
+- **A26** — 2026-12-31 — spec-depth: rules of a grant that had not reached a link, a saved request or a findings ask.
+  _Supersedes:_ D2.3-D2.5; D3.4; D3.5; D4.5. _Trigger:_ pass 3 review. _Work:_ generate-tasks. _Revalidated:_ pending →
   verify-design-unit.
 
 ---
