@@ -56,19 +56,19 @@ cost test names every read that grows with finished logs.
           unread. It fetches nothing, and a file that is not UTF-8 is unread. The folder knows nothing of a stored
           word, since both ways to give a merge ahead use it. `matchesGlob` is exported and escapes `?`.
 
-### `[ ]` **1.4 Measure what a finished log costs every ordinary command — Cross-cutting: Cost**
+### `[x]` **1.4 Measure what a finished log costs every ordinary command — Cross-cutting: Cost**
 
 - _Goal:_ A test that stays in the suite shows what finished Errands with a log add to every command the project's cost
   rule names, and fails on any growing read that it does not name with its repair.
 
-    - `[ ]` **1.4.a Seed finished Errands and measure each command**
+    - `[x]` **1.4.a Seed finished Errands and measure each command**
         - `store-finished-errand-counts.e2e.test.ts` runs each command over 6 and 12 finished Errands in one quarter,
           with logs and without. `store-finished-errand-log-write.test.ts` measures an append and a close at the
           store. The fixture and its helpers are `autonomy-levels`' own with the grant left out, so its record joins
           them. A command that writes a log takes one row in `changeCases`. `objectReadChannel` gives each object's
           name and size.
 
-    - `[ ]` **1.4.b Hold each growing read to its name**
+    - `[x]` **1.4.b Hold each growing read to its name**
         - The one growing read is `createRefWriteViews`. It is wider than planned: any edit to a unit's own task list
           or metadata makes it, since a check looks up the checkout's claim. Session start and `arc status` make it
           too where such an edit is still unsent, and the test holds session start to it. Neither an append nor a
