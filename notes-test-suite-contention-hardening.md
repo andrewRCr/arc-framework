@@ -1455,9 +1455,10 @@ every limit tenfold, to at most 10 minutes, so no case stops early. Four named-f
 Tracing adds 37 to 55% to each family's Windows time against 7.1's nightlies, so the profile rests on its shares, not
 its minutes. A family's Git starts per case match on Windows and macOS to within 1%, the same work on both, and case
 time follows them: 57 to 98 ms a start on Windows and 11 to 20 on macOS. `cohort`'s and the non-burst `projection`
-files' setup leaves out what their cases arrange in their bodies, so their setup shares are lower bounds. The first
-run's 45% higher Windows cost per Git start for the separate store's conformance cases did not recur in the fourth, 74
-against 67 ms, so it is runner variance.
+files' setup leaves out what their cases arrange in their bodies, such as the records each `cohort` case seeds after
+`fixture()` returns, which counts as behavior, so their setup shares are lower bounds; capture `5fb4bad7` carries that.
+The first run's 45% higher Windows cost per Git start for the separate store's conformance cases did not recur in the
+fourth, 74 against 67 ms, so it is runner variance.
 
 Rows come from `52410693944`, except `projection`'s and `cohort`'s, from `52402687372` and, for the burst suites,
 `52407374474`. Shares are of each family's Windows time; Git starts are per case.
