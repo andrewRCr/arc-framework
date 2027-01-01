@@ -1,9 +1,10 @@
 /** a listing loads from finished items only what it lists, and reports damage only in what it loads */
 import { describe, expect, it } from "vitest";
-import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
+import { ArchiveQuarterSchema, SlugSchema } from "../../src/lib/kernel/index.js";
 import { createRefStore } from "../../src/lib/store/create.js";
-import { RecordReferenceSchema, recordReferences, type ListInput, type RecordReference, type StoreRecord } from "../../src/lib/store/index.js";
+import { RecordReferenceSchema, recordReferences, type ListInput, type RecordReference, type Store, type StoreRecord } from "../../src/lib/store/index.js";
 import { familyOf } from "../../src/lib/store/catalog.js";
+import { readProjectionInventory } from "../../src/lib/store/projection/inventory.js";
 import { expandStoredPath } from "../../src/lib/store/stored-path.js";
 import { createRefFixture, type RefConformanceFixture } from "../helpers/store/ref-fixture.js";
 import { capturedEntries } from "../helpers/store/ref-fixture-plant.js";
@@ -54,7 +55,7 @@ async function plantBeside(f: Fixture, item: StoreRecord, file: { path: string; 
   return folder;
 }
 
-async function loadedBy(f: Fixture, input: ListInput): Promise<string[]> {
+async function loadedBy(f: Fixture, read: ListInput | ((store: Store) => Promise<unknown>)): Promise<string[]> {
   const files = await archivedFiles(f), asked = new Set<string>();
   const store = createRefStore({ ...f.ports, rawExec: async (...args) => {
     if (args[0].includes("--batch") && args[1]?.input) {
@@ -62,7 +63,7 @@ async function loadedBy(f: Fixture, input: ListInput): Promise<string[]> {
     }
     return f.ports.rawExec(...args);
   } });
-  success(await store.list(input));
+  if (typeof read === "function") await read(store); else success(await store.list(read));
   return files.filter(({ oid }) => asked.has(oid)).map(({ name }) => name).sort();
 }
 
@@ -172,5 +173,77 @@ describe.each(["default", "separate"] as const)("listing finished items in %s la
       .toMatchObject({ status: "complete", missed: false, diagnostics: [], records: [item] });
     expect(success(await f.store.list({ family: "work-item", kind: "work-item/notes" })))
       .toMatchObject({ status: "complete", missed: true, diagnostics: [{ kind: "unreadable" }], records: [] });
+  });
+});
+
+const isMetadata = (name: string): boolean => /^metadata-[0-9a-f-]{36}\.json$/u.test(name);
+const savedAt = async (f: Fixture) => success(await f.store.version());
+
+describe("listing finished items at a saved state", () => {
+  it.each([["work-item/meta", /^meta-/u], ["work-item/notes", /^notes-/u], ["cohort/document", /^cohort-/u]] as const)(
+    "loads only folder metadata and the %s of each", async (kind, listed) => {
+      const f = await createRefFixture({}, "default");
+      for (const name of ["first", "second"]) {
+        await finish(f, "work-item/meta", `${name}-unit`);
+        await finish(f, "cohort/document", `${name}-cohort`);
+      }
+      const input: ListInput = { family: familyOf(kind), kind, asOf: await savedAt(f) };
+      const expected = (await archivedFiles(f)).map(({ name }) => name).filter(name => isMetadata(name) || listed.test(name)).sort();
+      expect(expected.filter(name => listed.test(name)).length).toBe(2);
+
+      expect(await loadedBy(f, input)).toEqual(expected);
+      expect(success(await f.store.list(input))).toMatchObject({ status: "complete", missed: false, records: [expect.anything(), expect.anything()] });
+    });
+
+  it("loads only folder metadata for active items, and reports a damaged finished one only to a listing that includes it", async () => {
+    const f = await createRefFixture({}, "separate");
+    const finished = await finish(f, "work-item/meta", "finished"), active = await seed(f, f.reference("work-item/meta", "active"));
+    await plantBeside(f, finished, { path: expandStoredPath(finished.reference).path, content: "Lost.\n" }, true);
+    const asOf = await savedAt(f);
+    const input = (locations: ("active" | "completed")[]): ListInput => ({ family: "work-item", kind: "work-item/meta", filter: { locations }, asOf });
+
+    expect(await loadedBy(f, input(["active"]))).toEqual([expect.stringMatching(/^metadata-/u)]);
+    expect(success(await f.store.list(input(["active"])))).toMatchObject({ status: "complete", missed: false, diagnostics: [], records: [active] });
+    expect(success(await f.store.list(input(["completed"])))).toMatchObject({ status: "complete", missed: true, records: [],
+      diagnostics: [{ kind: "unreadable", remedy: { text: expect.stringContaining("retry this saved state") } }] });
+  });
+
+  it("refuses a listing of a saved state whose archive can't be read", async () => {
+    const f = await createRefFixture({}, "default");
+    await finish(f, "work-item/meta", "finished");
+    const asOf = await savedAt(f), scope = f.gitDir ? [`--git-dir=${f.gitDir}`] : [];
+    await removeLooseObject(f.root, (await f.ports.exec("git", [...scope, "rev-parse", `${archive}^{tree}`])).stdout.trim(), f.gitDir);
+
+    expect(await f.store.list({ family: "work-item", kind: "work-item/meta", asOf })).toMatchObject({ status: "refused",
+      refusal: { condition: expect.stringContaining(archive), stateVersion: asOf } });
+  });
+});
+
+describe("laying every file from a saved state", () => {
+  const unlaid = [{ kind: "work-item/autonomy-log", content: "# Autonomy Log\n\n## Log\n" }, { kind: "work-item/autonomy-grant", content: "{}" }] as const;
+
+  it("loads no finished record that a checkout never lays, and still reads one on request", async () => {
+    const f = await createRefFixture({}, "default");
+    const active = await seed(f, f.reference("work-item/meta", "design")), { owner } = active.reference;
+    const [log] = await Promise.all(unlaid.map(async ({ kind, content }) => seed(f, RecordReferenceSchema.parse({ owner, kind }), content)));
+    await seed(f, evidenceOf(owner), JSON.stringify({ reviewed: "design" }));
+    await seed(f, recordReferences["work-item/notes"](owner), "Notes.\n");
+    success(await f.store.write({ ...update(f, active), placement: { kind: "completed", quarter } }));
+    const version = await savedAt(f), names = (await archivedFiles(f)).map(({ name }) => name);
+    expect(names).toEqual(expect.arrayContaining([expect.stringMatching(/^autonomy-log-/u), expect.stringMatching(/^autonomy-grant-/u),
+      expect.stringMatching(/^review\/evidence-/u)]));
+
+    const inventory = (store: Store) => readProjectionInventory(store, SlugSchema.parse("andrew"), version);
+    expect(await loadedBy(f, inventory)).toEqual(names.filter(name => isMetadata(name) || /^(?:meta|notes)-/u.test(name)).sort());
+
+    const laid = await inventory(f.store);
+    expect(laid.diagnostics).toEqual([]);
+    expect(laid.records.map(({ reference }) => reference.kind).sort()).toEqual(["work-item/meta", "work-item/notes"]);
+    if (!log) throw new Error("The log was not stored");
+    expect(success(await laid.source.read({ reference: log.reference }))).toMatchObject({ content: log.content });
+    expect(success(await laid.source.list({ family: "work-item", kind: "work-item/autonomy-log" }))).toMatchObject({ status: "complete",
+      records: [{ reference: log.reference }] });
+    expect(success(await laid.source.list({ family: "work-item" }))).toMatchObject({ status: "complete",
+      records: expect.arrayContaining([expect.objectContaining({ reference: log.reference })]) });
   });
 });

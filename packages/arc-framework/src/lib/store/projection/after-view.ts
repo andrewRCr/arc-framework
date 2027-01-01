@@ -1,7 +1,7 @@
 /** Overlay one pending content write on the store's read-only view. */
 import { familyOf } from "../catalog.js";
 import { RecordReferenceSchema, RecordVersionSchema, recordReferences, sameOwner, sameReference, type OwnerIdentity, type RecordReference } from "../identity.js";
-import type { ListInput, ReadInput, StoreRecord } from "../read.js";
+import { listsKind, type ListInput, type ReadInput, type StoreRecord } from "../read.js";
 import { KIND_REGISTRY } from "../registry.js";
 import type { StoreResult } from "../refusal.js";
 import type { StoreView, WriteCheckInput } from "../write-check.js";
@@ -56,7 +56,7 @@ async function readAfter(input: WriteBackAfterInput, query: ReadInput,
 }
 
 function matches(query: ListInput, reference: RecordReference): boolean {
-  return query.family === familyOf(reference.kind) && (query.kind === undefined || query.kind === reference.kind);
+  return query.family === familyOf(reference.kind) && listsKind(query, reference.kind);
 }
 
 async function matchesOwner(input: WriteBackAfterInput, owner: OwnerIdentity | undefined): Promise<boolean> {

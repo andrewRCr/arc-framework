@@ -33,8 +33,8 @@ it.each(["live", "saved"] as const)("decodes only selected records in a %s listi
       const { mode, reference } = JSON.parse(key) as { mode: string; reference: typeof selected.reference };
       return [reference.owner.name, mode];
     });
-    // a live listing leaves an excluded finished item unread; one of a saved state still validates it
-    const read = [active, planned, completed].filter(record => record === selected || record !== completed || source === "saved");
+    // a listing leaves a finished item its filter excludes unread
+    const read = [active, planned, completed].filter(record => record === selected || record !== completed);
     expect(modes.sort()).toEqual(read.map(record => [
       record.reference.owner.name, record === selected ? "listing" : "validation",
     ]).sort());

@@ -7,6 +7,8 @@ import type { Slug } from "../../kernel/index.js";
 import type { RefusedMark } from "./index-schema.js";
 import { markStoreRefusal } from "./refusal-mark.js";
 import type { ProjectionSource } from "./record-source.js";
+import { listsKind } from "../read.js";
+import { listedWorkItemKinds, unlistedWorkItemKinds } from "./listed-kinds.js";
 
 const families: readonly FamilyId[] = ["work-item", "cohort", "project-inbox", "personal"];
 /** A materialization's positive records, completeness evidence, and reads answered from its own listing. */
@@ -22,6 +24,7 @@ export async function readProjectionInventory(source: ProjectionSource, identity
   options: { includeCompleted?: boolean } = {}): Promise<ProjectionInventory> {
   const results = await Promise.allSettled(families.map(async family => ({ family,
     listing: await source.list({ family, asOf: version,
+      ...(family === "work-item" ? { kinds: listedWorkItemKinds } : {}),
       ...(family === "work-item" && options.includeCompleted === false ? { filter: { locations: ["active", "planned", "provisional"] as const } } : {}),
       ...(family === "personal" ? { owner: OwnerIdentitySchema.parse({ type: "person", name: identity }) } : {}) }) })));
   const listings = new Map<FamilyId, StoreResult<ListingOutcome>>();
@@ -44,6 +47,7 @@ export async function readProjectionInventory(source: ProjectionSource, identity
     version: () => Promise.resolve({ status: "ok", result: version }), changes: input => source.changes(input),
     read: async input => {
       if (input.asOf !== undefined && input.asOf !== version || !listings.has(familyOf(input.reference.kind))) return source.read(input);
+      if (unlistedWorkItemKinds.includes(input.reference.kind)) return source.read({ ...input, asOf: version });
       if (input.reference.kind === "cohort/document" && input.reference.owner.type === "cohort" && input.reference.owner.uid === undefined) {
         return source.read({ ...input, asOf: version });
       }
@@ -61,6 +65,7 @@ export async function readProjectionInventory(source: ProjectionSource, identity
         && (input.filter?.locations === undefined || input.filter.locations.includes("completed"))) return source.list(input);
       const listing = listings.get(input.family);
       if (listing === undefined || input.asOf !== undefined && input.asOf !== version || input.filter?.heldHere !== undefined) return source.list(input);
+      if (input.family === "work-item" && unlistedWorkItemKinds.some(kind => listsKind(input, kind))) return source.list({ ...input, asOf: version });
       return filterListing(listing, input);
     },
   };
@@ -77,7 +82,7 @@ export function projectionListingComplete(listing: StoreResult<ListingOutcome> |
 function filterListing(listing: StoreResult<ListingOutcome>, input: ListInput): StoreResult<ListingOutcome> {
   if (listing.status !== "ok" || listing.result.status !== "complete") return listing;
   const result = listing.result;
-  const records = result.records.filter(record => (input.kind === undefined || record.reference.kind === input.kind)
+  const records = result.records.filter(record => listsKind(input, record.reference.kind)
     && (input.owner === undefined || sameOwner(record.reference.owner, input.owner))
     && (input.filter?.locations === undefined || input.filter.locations.some(location => location === (record.placement?.kind === "backlog"
       ? record.placement.commitment : record.placement?.kind))));

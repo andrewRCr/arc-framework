@@ -456,6 +456,9 @@ for a backlog owner. A clash is reported once per command where a plan settles i
 precedes a sync. Once the shown owner leaves, the next plan covering the left-out one lays it, at the latest that
 restoration.
 
+`listed-kinds.ts` names the work-item kinds an inventory lists. The rest, such as cut maps and autonomy logs, are never
+laid, and finished items keep theirs for good, so a rebuild leaves them unread.
+
 `materialization.ts` lays the complete visible inventory into one target worktree holding no usable index, under its
 lease: at a spawn (`spawn-materialization.ts`), where a spawn over a usable index refreshes it instead, and where a
 checkout `ownership.ts` finds eligible holds none. At `arc sync` (`sync-materialization.ts`) it restores only deleted

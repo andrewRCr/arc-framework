@@ -82,6 +82,19 @@ function* batchBlobs(bytes: Uint8Array): Generator<string> {
   }
 }
 
+/** the archived files a checkout's refresh loads once one of its open items has finished */
+async function refreshAfterClose(h: Prepared): ReturnType<typeof loadedBy> {
+  const checkout = h.cloneA;
+  const refresh = async (store: Store) => {
+    expect(await startProjection({ checkout, store })).toMatchObject({ kind: "ready" });
+    await endProjection({ checkout, store });
+  };
+  await configureEngineCheckout(checkout);
+  await refresh(h.a.store);
+  await close(h.a, h.first);
+  return loadedBy(h.a, refresh);
+}
+
 const steps: Record<string, (h: Prepared) => ReturnType<typeof loadedBy>> = {
   "pulling a finished item's moved history": async (h) => {
     await editNotes(h.a, h.finished, "Edited in one clone.\n");
@@ -112,16 +125,10 @@ const steps: Record<string, (h: Prepared) => ReturnType<typeof loadedBy>> = {
     const to = success(await h.a.store.version());
     return loadedBy(h.a, async (store) => success(await store.changes({ from, to })));
   },
-  "refreshing a checkout after a close": async (h) => {
-    const checkout = h.cloneA;
-    const refresh = async (store: Store) => {
-      expect(await startProjection({ checkout, store })).toMatchObject({ kind: "ready" });
-      await endProjection({ checkout, store });
-    };
-    await configureEngineCheckout(checkout);
-    await refresh(h.a.store);
-    await close(h.a, h.first);
-    return loadedBy(h.a, refresh);
+  "refreshing a checkout after a close": (h) => refreshAfterClose(h),
+  "refreshing a checkout that shows its cohort's units after a close": async (h) => {
+    await h.a.git(["config", "arc.inflightView", "cohort"]);
+    return refreshAfterClose(h);
   },
   "pushing a close": async (h) => {
     await close(h.a, h.first);
