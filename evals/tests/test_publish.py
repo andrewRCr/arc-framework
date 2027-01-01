@@ -64,7 +64,8 @@ class Fixture(unittest.TestCase):
         self.result = self.root / "result"
         self.enterContext(patch.dict(os.environ, ARC_EVALS_HOME=str(self.root / "work")))
 
-    def attempt(self, folder, number=1, *, checks=None, left_out=None, verdict="valid", tokens=None, **changes):
+    def attempt(self, folder, number=1, *, checks=None, judged=(), left_out=None, verdict="valid", tokens=None,
+                **changes):
         """keep one attempt in the files that the harness leaves"""
         tokens = {role: usage() for role in MODELS} | (tokens or {"agent": usage(cache_read=90, output=10)})
         row = dict(arc_commit="a" * 40, scenario_commit="c" * 40, runner_version="0.1", program_version="2.1",
@@ -76,7 +77,7 @@ class Fixture(unittest.TestCase):
         (path / "attempt.json").write_text(json.dumps({k: v for k, v in row.items() if v is not Ellipsis}))
         path.with_suffix(".json").write_text(json.dumps(dict(calls={"agent": {"made-up": {}}}, use=tokens)))
         if verdict == "valid":
-            score = dict(checks=checks if checks is not None else {"score": 3}, judged={}, left_out=left_out)
+            score = dict(checks=checks if checks is not None else {"score": 3}, judged=dict(judged), left_out=left_out)
             (path / "score.json").write_text(json.dumps(score))
 
     def batch(self, name, *versions, rehearsal=False, **changes):
@@ -119,10 +120,50 @@ class CollectTests(Fixture):
                                  kind="comparison", gate="earlier:shelf-gate")
         self.attempt(folder)
         self.collect("first")
-        self.assertEqual(self.rows("runs"), [dict(
+        [run] = self.rows("runs")
+        self.assertEqual([run], [dict(
             set="first", name="first:shelf/red", scenario="shelf", case="red", kind="comparison", commit="b" * 40,
             planned="2", ended="1", started="2026-01-02T03:04:05+00:00", gate="earlier:shelf-gate", status="dropped",
-            reason="The key was wrong.", tokens="100")])
+            reason="The key was wrong.", counts_only=run["counts_only"], tokens="100")])
+        self.assertTrue(run["counts_only"])
+
+    def test_a_run_says_why_it_can_only_be_counted(self):
+        for name, changes in (("first", {}), ("second", dict(kind="comparison", gate="nowhere:shelf/red"))):
+            for folder in self.batch(name, ("arc", 1), **changes):
+                self.attempt(folder)
+        self.collect("first", "second")
+        sound, without_gate = (run["counts_only"] for run in self.rows("runs"))
+        self.assertEqual(sound, "")
+        self.assertIn("gate", without_gate)
+        (self.result / "account.txt").write_text("{sum trials stops set=first}")
+        publish.fill(self.result)
+        (self.result / "account.txt").write_text("{count trials set=second}, {sum trials stops set=second}")
+        with self.assertRaisesRegex(Refusal, r"\{sum .*second:shelf/red can only be counted .*gate"):
+            publish.fill(self.result)
+
+    def test_a_complete_run_that_lost_a_trial_is_refused(self):
+        for name, damaged, text in (("first", "score.json", "{"), ("second", "attempt.json", "{"),
+                                    ("third", "score.json", None)):
+            kept, lost = self.batch(name, ("arc", 1), ("arc", 2))
+            self.attempt(kept)
+            self.attempt(lost)
+            path = lost / "try-0001" / damaged
+            path.write_text(text) if text else path.unlink()
+            with self.subTest(damaged=damaged, text=text):
+                with self.assertRaisesRegex(Refusal, rf"Cannot read {re.escape(str(path))}.*{name}:shelf/red"):
+                    publish.collect(self.result, [name])
+                self.assertFalse(self.result.exists())
+
+    def test_what_the_judge_decided_stays_without_its_words(self):
+        [folder] = self.batch("first", ("arc", 1))
+        self.attempt(folder, judged={"blocker": {"credited": True, "quote": "It waits for you."},
+                                     "answer.next": {"credited": False, "quote": None}})
+        [row] = self.collect("first")
+        self.assertEqual(json.loads(row["judged"]), {"blocker": True, "answer.next": False})
+        (self.result / "account.txt").write_text(
+            "{count trials judged.blocker=true}, {list trials judged.answer.next}")
+        publish.fill(self.result)
+        self.assertEqual((self.result / "README.md").read_text(), "1, no")
 
     def test_a_run_counts_the_tokens_of_every_attempt(self):
         [folder, unfinished] = self.batch("first", ("arc", 1), ("arc", 2), status="dropped", reason="The key was wrong.")
@@ -150,7 +191,8 @@ class CollectTests(Fixture):
         self.assertEqual([row["void_because"] for row in rows], ["Reason 1; Reason 2", "The suite never failed"])
         for row, spent in zip(rows, ("200", "100")):
             self.assertEqual((row["verdict"], row["uncounted_tokens"]), ("missing", spent))
-            self.assertEqual({row[key] for key in ("tokens", "agent_cache_read", "seconds", "stops", "checks")}, {""})
+            self.assertEqual({row[key] for key in ("tokens", "agent_cache_read", "seconds", "stops", "checks", "judged",
+                                                   "writer")}, {""})
             self.assertEqual(row["not_recorded"], "")
 
     def test_two_sessions_make_one_trial(self):
@@ -161,6 +203,26 @@ class CollectTests(Fixture):
         self.assertEqual([row[key] for key in ("tokens", "stops", "tool_calls", "checks", "uncounted_tokens")],
                          ["200", "4", "4", '{"score": 5}', "0"])
         self.assertEqual(row["arc_commit"], "a" * 40)
+
+    def test_what_the_writer_used_stands_beside_the_total(self):
+        both, plain, no_document = self.batch("first", ("arc", 1), ("plain", 1), ("arc", 2),
+                                              readers={"arc": ["reader", "PLAN.md"]})
+        written = dict(tokens={"agent": usage(output=200), "slip": usage(output=7)}, seconds=50.04, stops=4, replies=3)
+        self.attempt(both, checks={}, has_artifact=True, **written)
+        self.attempt(both / "reader", tokens={"agent": usage(output=12)}, stops=1, replies=0)
+        self.attempt(no_document, has_artifact=False, **written)
+        self.attempt(plain)
+        rows = self.collect("first")
+        writers = [json.loads(row["writer"] or "null") for row in rows]
+        self.assertEqual([row["tokens"] for row in rows], ["219", "100", "207"])
+        for writer in writers[::2]:
+            used = dict(tokens=207, slip_output=7, seconds=50.0, stops=4, replies=3, tool_calls=2)
+            self.assertEqual({key: writer[key] for key in used}, used)
+        self.assertIsNone(writers[1])
+        (self.result / "account.txt").write_text(
+            "{sum trials writer.tokens version=arc} of {sum trials tokens version=arc}")
+        publish.fill(self.result)
+        self.assertEqual((self.result / "README.md").read_text(), "414 of 426")
 
     def test_a_field_the_attempt_lacks_is_named(self):
         old, plain = self.batch("first", ("arc", 1), ("plain", 1))
@@ -275,7 +337,7 @@ sleep 5
     def test_tables_line_up_once_their_figures_are_filled(self):
         account = """| Kind | Stops |
 | --- | --- |
-| all \\| any | {count stops reply=bare} |
+| all \\| any | {count stops reply=bare left_out=} |
 
 ```text
 | a | b |
@@ -337,9 +399,10 @@ sleep 5
 class FigureTests(AccountTests):
     def test_a_count_and_a_share(self):
         for figure, printed in (
-                ("{count stops}", "4"), ("{count stops reply=bare}", "2"), ("{count stops left_out=}", "3"),
-                ("{count stops reply!=bare left_out=}", "1"), ("{count stops reply='a question'}", "1"),
-                ("{count stops lines>3 left_out=}", "2"), ("{count? stops reply=change}", "0"),
+                ("{count stops left_out=@left_out}", "4"), ("{count stops reply=bare left_out=}", "2"),
+                ("{count stops left_out=}", "3"), ("{count stops left_out!=}", "1"),
+                ("{count stops reply!=bare left_out=}", "1"), ("{count stops reply='a question' left_out=}", "1"),
+                ("{count stops lines>3 left_out=}", "2"), ("{count? stops reply=change left_out=}", "0"),
                 ("{share stops reply=bare of left_out=}", "2 of 3 (67%)"),
                 ("{share stops reply=bare\n  stage=code of left_out=}", "1 of 3 (33%)")):
             with self.subTest(figure=figure):
@@ -356,20 +419,29 @@ class FigureTests(AccountTests):
         self.refused("{count? read second=@first}", "read has no column first", read=read)
 
     def test_a_filter_that_matches_nothing_is_refused(self):
-        for figure in ("{count stops reply=change}", "{share stops reply=change of left_out=}",
-                       "{share stops reply=bare of stage=plan}"):
+        for figure in ("{count stops reply=change left_out=}", "{share stops reply=change of left_out=}",
+                       "{share stops reply=bare of stage=plan left_out=}"):
             with self.subTest(figure=figure):
                 self.refused(f"A\n\n{figure}\n", rf"line 3: {re.escape(figure)}: no row", stops=STOPS)
 
+    def test_a_figure_says_what_it_does_with_rows_that_were_left_out(self):
+        for figure in ("{count stops}", "{count? stops reply=bare}", "{sum stops lines stage=code}",
+                       "{share stops reply=bare of stage=code}"):
+            with self.subTest(figure=figure):
+                self.refused(figure, "stops has rows that were left out.*left_out=.*left_out!=", stops=STOPS)
+
     def test_an_unknown_table_or_column_is_refused(self):
-        for figure, named in (("{count stop}", "no table stop.*stops"), ("{count? stops answer=bare}", "column answer"),
-                              ("{count? stops answer!=bare}", "column answer"), ("{sum stops line}", "column line"),
-                              ("{count? stops line>3}", "column line")):
+        for figure, named in (("{count stop}", "no table stop.*stops"),
+                              ("{count? stops answer=bare left_out=}", "column answer"),
+                              ("{count? stops answer!=bare left_out=}", "column answer"),
+                              ("{sum stops line left_out=}", "column line"),
+                              ("{count? stops line>3 left_out=}", "column line")):
             with self.subTest(figure=figure):
                 self.refused(f"A\n\n{figure}\n", rf"line 3: {re.escape(figure)}: .*{named}", stops=STOPS)
 
     def test_a_blank_is_not_a_zero(self):
-        for figure in ("{count stops lines>3}", "{sum stops lines}", "{mean stops lines}", "{list stops lines}"):
+        for figure in ("{count stops lines>3 left_out=@left_out}", "{sum stops lines left_out=@left_out}",
+                       "{mean stops lines left_out=@left_out}", "{list stops lines left_out=@left_out}"):
             with self.subTest(figure=figure):
                 self.refused(figure, "lines is empty in a row", stops=STOPS)
 
@@ -425,11 +497,13 @@ class FigureTests(AccountTests):
         work = [dict(kind="plan", allocated_hours=2, hours=3), dict(kind="code", allocated_hours=0, hours=3)]
         for figure, printed in (("{sum work allocated_hours}", "2"), ("{mean work allocated_hours}", "1.0 (0 to 2)"),
                                 ("{sum work hours+allocated_hours}", "8"), ("{list work allocated_hours}", "2, 0"),
-                                ("{count work allocated_hours>0}", "1"),
+                                ("{count work allocated_hours>0}", "1"), ("{count? work hours=@allocated_hours}", "0"),
+                                ("{count? work allocated_hours=@hours}", "0"),
                                 ("{share work kind=plan of allocated_hours!=}", "1 of 2 (50%)")):
             with self.subTest(figure=figure):
                 self.assertEqual(self.filled(figure, work=work), f"{printed} (an allocation)")
-        self.assertEqual(self.filled("{sum work hours}", work=work), "6")
+        for figure, printed in (("{sum work hours}", "6"), ("{count work kind!=allocated_hours}", "2")):
+            self.assertEqual(self.filled(figure, work=work), printed)
 
 
 class PoolingTests(AccountTests):
@@ -464,10 +538,12 @@ class PoolingTests(AccountTests):
 
     def test_a_dropped_run_gives_counts_with_its_reason(self):
         parts = dict(trials=[trial(1), trial(2)],
-                     runs=[run(status="dropped", reason="The key was\nwrong."), run("b:c")])
+                     runs=[run(status="dropped", reason="The key was\nwrong.", counts_only="it was dropped"),
+                           run("b:c")])
         for figure in ("{sum trials stops}", "{list trials checks.score}", "{share trials stops=2 of repeat=1}"):
             with self.subTest(figure=figure):
-                self.refused(figure, "the run first:shelf/red was dropped", "run!=first:shelf/red", **parts)
+                self.refused(figure, r"the run first:shelf/red can only be counted \(it was dropped\)",
+                             "run!=first:shelf/red", **parts)
         for figure, printed in (("{count trials}", "2 (dropped: The key was wrong)"), ("{sum runs planned set=b}", "3"),
                                 ("{sum runs ended}", "6 (dropped: The key was wrong)")):
             with self.subTest(figure=figure):
@@ -551,7 +627,8 @@ class BlockTests(AccountTests):
                              trials=[trial(), trial(version="plain", **{column: other})])
         self.refused(self.figure, "another model answered", prices=PRICES,
                      trials=[trial(1), trial(2, other_model="agent: tiny")])
-        self.refused(self.figure, "was dropped", prices=PRICES, trials=[trial()], runs=[run(status="dropped")])
+        self.refused(self.figure, "was dropped", prices=PRICES, trials=[trial()], runs=[
+            run(status="dropped", reason="The key was wrong.", counts_only="it was dropped")])
 
     def test_what_a_source_did_not_have_is_said(self):
         trials = [trial(stops="", not_recorded="stops agent_cache_read", agent_cache_read="")]
@@ -582,7 +659,7 @@ class CommandTests(AccountTests):
         self.assertEqual(self.run_main("check", str(self.result)), (0, ""))
 
     def test_a_readme_that_differs_fails_the_check(self):
-        self.write("{count stops} stops.\n", stops=STOPS)
+        self.write("{count stops left_out=@left_out} stops.\n", stops=STOPS)
         readme = self.result / "README.md"
         for text in (None, "5 stops.\n"):
             with self.subTest(text=text):

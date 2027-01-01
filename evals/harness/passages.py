@@ -65,7 +65,7 @@ def apply(root: Path, listing: Path, *, cut: bool) -> dict:
 
     stays = {path: (path.relative_to(root.resolve()), text) for path, text in files.items()}
     for path in root.rglob("*"):
-        if not path.is_file() or ".git" in path.parts:
+        if not path.is_file() or ".git" in path.relative_to(root).parts:
             continue
         source = path.resolve()
         if source.is_relative_to(root.resolve()):

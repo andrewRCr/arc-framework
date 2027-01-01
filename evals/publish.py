@@ -25,6 +25,15 @@ _ANSWERED = ("agent_model", "agent_level")
 _TOOLS = ("coding_tool_version", "runner_version")
 _ALIKE = ("scenario", "case", "set", *_ANSWERED, *_TOOLS)
 _PRICED = dict(tokens=_ROLES, agent_tokens=("agent",))
+# the cells that hold several values by name, which a figure reaches as cell.name
+_NAMED = ("checks", "judged", "writer")
+# each column of use, with the field of an attempt that it comes from and how the attempts of a trial add up
+_USED = {f"{role}_{kind}": ("tokens", lambda used, role=role, kind=kind: sum(
+             roles.get(role, {}).get(kind, 0) for roles in used)) for role, kind in product(_ROLES, _KINDS)} | dict(
+    agent_tokens=("tokens", lambda used: sum(sum(roles.get("agent", {}).values()) for roles in used)),
+    tokens=("tokens", lambda used: sum(batch._tokens(dict(tokens=roles)) for roles in used)),
+    seconds=("seconds", lambda seconds: round(sum(seconds), 1)), stops=("stops", sum), replies=("replies", sum),
+    tool_calls=("tool_calls", lambda calls: sum(map(len, calls))))
 _VERSION = ("set", "scenario", "case", "version")
 _NO_FORM = "no such figure. See the forms in evals/README.md"
 _ACCOUNT = re.compile(r"""
@@ -44,9 +53,10 @@ _COLUMNS = dict(
     trials=("set", "run", "scenario", "case", "version", "repeat", "arc_commit", "scenario_commit", "agent_model",
             "agent_level", "person_model", "slip_model", "judge_model", "other_model", *_TOOLS,
             *(f"{role}_{kind}" for role in _ROLES for kind in _KINDS), "agent_tokens", "tokens", "uncounted_tokens",
-            "seconds", "stops", "replies", "tool_calls", "checks", "verdict", "void_because", "not_recorded"),
+            "seconds", "stops", "replies", "tool_calls", "writer", "checks", "judged", "verdict", "void_because",
+            "not_recorded"),
     runs=("set", "name", "scenario", "case", "kind", "commit", "planned", "ended", "started", "gate", "status",
-          "reason", "tokens"))
+          "reason", "counts_only", "tokens"))
 
 
 def _joined(values: Iterable[str]) -> str:
@@ -89,16 +99,15 @@ def _trial(name: str, run: dict, plan: batch.Planned) -> dict:
     field("runner_version", "runner_version", _joined)
     for role in _ROLES:
         field(f"{role}_model", "models", lambda answered: _joined(chain(*(roles.get(role, ()) for roles in answered))))
-        for kind in _KINDS:
-            field(f"{role}_{kind}", "tokens", lambda used: sum(roles.get(role, {}).get(kind, 0) for roles in used))
-    field("agent_tokens", "tokens", lambda used: sum(sum(roles.get("agent", {}).values()) for roles in used))
-    field("tokens", "tokens", lambda used: sum(batch._tokens(dict(tokens=roles)) for roles in used))
-    field("seconds", "seconds", lambda seconds: round(sum(seconds), 1))
-    field("stops", "stops", sum)
-    field("replies", "replies", sum)
-    field("tool_calls", "tool_calls", lambda calls: sum(map(len, calls)))
+    for column, (key, read) in _USED.items():
+        field(column, key, read)
     row["uncounted_tokens"] = batch._spent([plan]) - (row["tokens"] or 0)
+    # the trial's own columns add its two sessions up, and what writing the document cost has to stay readable
+    row["writer"] = json.dumps({column: read([attempts[0][key]]) for column, (key, read) in _USED.items()
+                                if key in attempts[0]}) if counted and plan.follow else ""
     row["checks"] = json.dumps(_wordless(score["checks"]), ensure_ascii=False) if counted else ""
+    row["judged"] = json.dumps({item: found["credited"] for item, found in score.get("judged", {}).items()}
+                               ) if counted else ""
     others = {f"{role}: {model}" for attempt in attempts if attempt.get("verdict") == "valid"
               for role, answered in attempt.get("models", {}).items() for model in answered
               if models and model != models.get(role)}
@@ -109,11 +118,28 @@ def _trial(name: str, run: dict, plan: batch.Planned) -> dict:
     return row | dict(not_recorded=" ".join(absent))
 
 
-def _run(name: str, run: dict, plans: list[batch.Planned]) -> dict:
+def _ended(name: str, run: dict, plan: batch.Planned) -> bool:
+    """tell whether a trial ended, and refuse a lost one, since its row would be gone with no sign of it"""
+    damaged = None
+    for path in chain(*(sorted(stage.glob("try-*/attempt.json")) for stage in (plan.path, plan.path / "reader"))):
+        try:
+            batch._read(path)
+        except ValueError:
+            damaged = path
+    if not damaged:
+        final = plan.final()
+        if batch._finished(final) or run["status"] != "complete":
+            return batch._finished(final)
+        damaged = (final.last() or plan.path) / "score.json"
+    raise Refusal(f"Cannot read {damaged}, so {run['name']} would lose a trial",
+                  f"python3 -m evals.harness resume {name}")
+
+
+def _run(name: str, run: dict, plans: list[batch.Planned], counts_only: str) -> dict:
     return dict(set=name, name=run["name"], scenario=run["scenario"], case=run["case"], kind=run.get("kind") or "run",
                 commit=run["terms"]["commit"], planned=len(plans), started=run["started"], gate=run.get("gate"),
                 ended=sum(batch._finished(plan.final()) for plan in plans), status=run["status"],
-                reason=run.get("reason"), tokens=batch._spent(plans))
+                reason=run.get("reason"), counts_only=counts_only, tokens=batch._spent(plans))
 
 
 def _table(path: Path) -> list[dict]:
@@ -152,8 +178,8 @@ def collect(folder: Path, names: Sequence[str]) -> None:
                 raise Refusal(f"{run['name']} is neither complete nor dropped. Finish it, or drop it with a reason",
                               f"python3 -m evals.harness show {name}")
             own = [plan for plan in plans if plan.run == key]
-            trials += [_trial(name, run, plan) for plan in own if batch._finished(plan.final())]
-            runs.append(_run(name, run, own))
+            trials += [_trial(name, run, plan) for plan in own if _ended(name, run, plan)]
+            runs.append(_run(name, run, own, batch.counts_only(root, data, key)))
     folder.mkdir(parents=True, exist_ok=True)
     _replace(folder / "trials.csv", trials, names)
     _replace(folder / "runs.csv", runs, names)
@@ -174,8 +200,8 @@ def _outcome(checks: object, name: str):
 
 
 def _cell(row: dict, column: str):
-    table, _, check = column.partition(".")
-    value = _outcome(json.loads(row[table] or "{}"), check) if table == "checks" and check else row.get(column)
+    cell, _, name = column.partition(".")
+    value = _outcome(json.loads(row.get(cell) or "{}"), name) if cell in _NAMED and name else row.get(column)
     if isinstance(value, dict):
         raise _Problem(f"{column} holds several outcomes. Name one: {', '.join(value)}")
     return value
@@ -236,7 +262,7 @@ def _narrowed(table: str, rows: list[dict], filters: list[str]) -> list[dict]:
     if len(parts) < len(filters):
         raise _Problem("a filter is column=value, column!=value or column>number")
     # what can fail on a row comes last, so that the order in which the filters stand makes no difference
-    for column, sign, wanted in sorted(parts, key=lambda part: (part[1] == ">", part[0].startswith("checks."))):
+    for column, sign, wanted in sorted(parts, key=lambda part: (part[1] == ">", part[0].partition(".")[0] in _NAMED)):
         for named in (column, wanted[1:]) if wanted.startswith("@") else (column,):
             _known(table, rows, named)
         if sign == ">":
@@ -244,6 +270,12 @@ def _narrowed(table: str, rows: list[dict], filters: list[str]) -> list[dict]:
         else:
             rows = [row for row in rows if _holds(row, column, wanted) == (sign == "=")]
     return rows
+
+
+def _named(word: str) -> list[str]:
+    """give the columns that a filter or a column of a figure names, on either side of a comparison"""
+    column, _, wanted = match.groups() if (match := _FILTER.fullmatch(word)) else (word, "", "")
+    return [*column.split("+"), *([wanted[1:]] if wanted.startswith("@") else [])]
 
 
 def _known(table: str, rows: list[dict], columns: str) -> None:
@@ -300,17 +332,19 @@ class _Tables:
         fits = dict(table=column.startswith("checks."), cost=column in _PRICED)
         if verb in fits and (table != "trials" or not fits[verb]):
             raise _Problem("table shows a check of trials, such as checks.score, and cost their tokens or agent_tokens")
+        named = {name for word in (column, whole, *words) for name in _named(word)}
         rows = _narrowed(table, self.rows[table], words[split + 1:] if split else words)
         chosen = _narrowed(table, rows, words[:split])
         if not chosen and verb != "count?":
             raise _Problem("no row matches. Write count? where none is an answer")
-        for named in filter(None, (column, whole)):
-            _known(table, rows, named)
+        for asked in filter(None, (column, whole)):
+            _known(table, rows, asked)
+        if "left_out" not in named and "left_out" in self.rows[table][0]:
+            raise _Problem(f"{table} has rows that were left out. Add left_out= for the others, or left_out!= for them")
         if table == "trials":
             self.compared(rows, counts=verb in ("count", "count?"), block=verb == "table")
         reasons = "; ".join(self.dropped(table, rows).values())
-        allocated = any(name.startswith("allocated_") for word in (column, whole, *words)
-                        for name in re.split("[=!>]", word)[0].split("+"))
+        allocated = any(name.startswith("allocated_") for name in named)
         return self.printed(verb, rows, chosen, column, whole) + " (an allocation)" * allocated + (
             f" (dropped: {reasons})" if reasons else "")
 
@@ -336,8 +370,10 @@ class _Tables:
                 raise _Problem(f"another model answered in a trial of {version}. {advice}")
             if _several(whole, "agent_level"):
                 raise _Problem(f"the reasoning level differs between the trials of {version}. {advice}")
-        for run in self.dropped("trials", rows):
-            raise _Problem(f"the run {run} was dropped. It can only be counted. Leave it out with run!={run}")
+        for run in self.rows.get("runs", ()):
+            if run["counts_only"] and run["name"] in {row["run"] for row in rows}:
+                raise _Problem(f"the run {run['name']} can only be counted ({run['counts_only']}). "
+                               f"Leave it out with run!={run['name']}")
 
     def dropped(self, table: str, rows: list[dict]) -> dict[str, str]:
         """give the dropped runs among these rows, with the reason for each"""

@@ -48,7 +48,9 @@ if keyctl is None:
 libc = ctypes.CDLL(None, use_errno=True)
 if libc.syscall(keyctl, 1, None) < 0 and ctypes.get_errno() != errno.ENOSYS:
     raise SystemExit("Cannot leave the login's session keyring: " + os.strerror(ctypes.get_errno()))
-resource.setrlimit(resource.RLIMIT_CORE, (1, 1))
+# an account with core dumps off can't go above zero, and one without a limit reads as -1
+core = 1 if resource.getrlimit(resource.RLIMIT_CORE)[1] else 0
+resource.setrlimit(resource.RLIMIT_CORE, (core, core))
 os.environ.update(json.loads(env))
 if int(token) >= 0:
     with os.fdopen(int(token), "rb") as stream:

@@ -104,8 +104,8 @@ def _document(repo: Path, kind: str, doc: dict) -> bytes:
         return blob(repo, doc["commit"], doc["path"])
     uid = doc["uid"]
     path = f"{kind}-{doc['name']}.md"
-    refs = [f"refs/arc/{prefix}work/{uid}" for prefix in ("", "history/")]
-    for ref in refs:
+    names = [f"{prefix}work/{uid}" for prefix in ("", "history/")]
+    for ref in [f"refs/{owner}/{name}" for owner in ("arc", "evals") for name in names]:
         try:
             commits = _git(repo, "--literal-pathspecs", "log", "--full-history", "--format=%H", ref, "--", path)
         except subprocess.CalledProcessError:
@@ -117,8 +117,10 @@ def _document(repo: Path, kind: str, doc: dict) -> bytes:
                 continue
             if hashlib.sha256(text).hexdigest() == doc["sha256"]:
                 return text
+    # a fetch into refs/arc would change the records that ARC itself works from
     raise Refusal(f"Saved version of {path} for {uid} with SHA-256 {doc['sha256']} is unavailable",
-                  " || ".join(f"git fetch --no-tags --no-filter origin {ref}:{ref}" for ref in refs))
+                  " || ".join(f"git fetch --no-tags --no-filter origin refs/arc/{name}:refs/evals/{name}"
+                              for name in names))
 
 
 def prepared(case: Case) -> Path:

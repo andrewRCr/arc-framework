@@ -7,13 +7,16 @@ from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 from urllib.parse import urlsplit
+from uuid import uuid4
 
 import support
 from evals.harness import codingtool, judge
 
 
 TEXT = "Keep the old loans.\nThe shelf stays blue."
-KEY = "Private rubric: retain old loans and keep the shelf blue."
+# a command line is looked for among every process on the machine, where another run of these tests may be too
+RUN = uuid4().hex
+KEY = f"Private rubric {RUN}: retain old loans and keep the shelf blue."
 ITEMS = {"loans": KEY, "invented": "Look for a green shelf", "short": "Look for a color"}
 ANSWER = json.dumps({"found": {
     "loans": "KEEP  THE\n**OLD LOANS**", "invented": "The shelf is now green.", "short": "blue",
@@ -120,12 +123,13 @@ class JudgeTests(unittest.TestCase):
                 with suppress(OSError):
                     observed.append(path.read_bytes())
 
-        with support.serve({"default": [ANSWER]}, observe=observe) as server:
+        with (patch.dict(codingtool.MODELS, judge=f"claude-{RUN}"),
+              support.serve({"default": [ANSWER]}, observe=observe) as server):
             self.ask(server)
         requests = [request for request in server.requests if request.message]
         self.assertEqual(len(requests), 1)
         self.assertEqual(codingtool.offered(requests), set())
         [prompt] = [m["content"] for m in requests[0].body["messages"] if m["role"] == "user"]
         self.assertEqual(json.loads(prompt), {"text": TEXT, "items": ITEMS})
-        self.assertTrue(any(argv.split(b"\0")[0].endswith(b"/claude") for argv in observed))
+        self.assertTrue(any(argv.split(b"\0")[0].endswith(b"/claude") and RUN.encode() in argv for argv in observed))
         self.assertFalse(any(KEY.encode() in argv for argv in observed))

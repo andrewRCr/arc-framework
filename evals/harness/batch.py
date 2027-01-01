@@ -26,6 +26,7 @@ _USAGE = "Usage limit"
 _CAP = "Token cap reached"
 _FIRST = "First trial of each run has ended"
 _VOIDS = "Three void attempts in a row"
+_NO_GATE = "no gate passed on its own terms"
 
 
 @dataclass(frozen=True)
@@ -149,6 +150,7 @@ def _terms(spec: scenario.Scenario, ref: str, *, rehearsal: bool, time_limit: fl
                   if case_spec.person else None)
         documents = {name: _digest(path) if path else None for name, path in spec.documents.items()}
         terms["gate basis"] = dict(files=inputs, scorer=_digest(spec.scorer), prepare=_digest(spec.prepare),
+                                   key=_digest(case_spec.key) if case_spec.key else None,
                                    opening=full.opening, state=full.state, arc=full.arc, solo=full.solo,
                                    limits=asdict(replace(spec.limits, seconds=min(spec.limits.seconds, time_limit))),
                                    stops=list(spec.allowed_stops), requests=spec.requests,
@@ -213,13 +215,8 @@ def _meter(path: Path, ledger: dict, sessions: dict | None = None) -> dict:
 def _audit(path: Path, row: dict, *, token: bytes, sessions: dict | None = None) -> tuple[dict, list[str]]:
     ledger_path = path.with_suffix(".json")
     ledger = _read(ledger_path, {})
-    row = row | _meter(path, ledger, sessions)
     removed = ledger.setdefault("removed", [])
     secret = json.dumps(token.decode(errors="replace"))[1:-1]
-    encoded = json.dumps(row)
-    safe = json.loads(encoded.replace(secret, "[redacted]"))
-    if secret in encoded:
-        ledger["row"] = safe
 
     def save() -> None:
         _write(ledger_path, json.loads(json.dumps(ledger).replace(secret, "[redacted]")))
@@ -233,11 +230,17 @@ def _audit(path: Path, row: dict, *, token: bytes, sessions: dict | None = None)
                 # nothing would say later that a file is gone, so the attempt must not be judged as it stands
                 (path / "attempt.json").unlink(missing_ok=True)
 
-    # a full disk must not leave the token on it, so the search goes on and only the last save can fail
-    with suppress(OSError):
+    try:
+        encoded = json.dumps(row | _meter(path, ledger, sessions))
+        safe = json.loads(encoded.replace(secret, "[redacted]"))
+        if secret in encoded:
+            ledger["row"] = safe
+    finally:
+        # neither a failed reading nor a full disk may leave the token there, so the search comes before their report
+        with suppress(OSError):
+            save()
+        validity.sweep(path, token, found=found)
         save()
-    validity.sweep(path, token, found=found)
-    save()
     return safe, removed
 
 
@@ -361,11 +364,14 @@ class _Batch:
         return self.data["stop"] if slip and self.held else None
 
     def changed(self, run: dict, cause: str) -> bool:
-        key = run["selector"]
-        run["difference"] = (f"{key} terms differ ({cause}).\n"
-                             f"{_COMMAND} drop {self.root.name} {key} --reason 'Terms changed'\n"
-                             f"{_COMMAND} run {key} --commit {shlex.quote(self.data['commit_ref'])}"
-                             f" --cap {self.data['cap']} --time-limit {self.data['time_limit']}")
+        key, data = run["selector"], self.data
+        drop = f"{_COMMAND} drop {self.root.name} {key} --reason 'Terms changed'\n" * (run["status"] == "open")
+        # the stop after the first trial is used up once it has held, and the new run needs it again
+        run["difference"] = (f"{key} terms differ ({cause}).\n{drop}"
+                             f"{_COMMAND} run {key} --commit {shlex.quote(data['commit_ref'])} --cap {data['cap']}"
+                             f" --time-limit {data['time_limit']} --parallel {data['parallel']}"
+                             + " --rehearsal" * data["rehearsal"]
+                             + " --first-trial" * data.get("first_trial_asked", data["first_trial"]))
         self.save()
         return False
 
@@ -386,7 +392,7 @@ class _Batch:
     def prepare(self, selected: dict) -> None:
         if not selected:
             for key, run in self.data["runs"].items():
-                if run["status"] != "open" or _complete(run, self.plans):
+                if run["status"] == "dropped" or _complete(run, self.plans):
                     continue
                 run.pop("difference", None)
                 try:
@@ -435,6 +441,10 @@ class _Batch:
                     hidden.search_repository(path, facts)
                     checked.add((path, facts))
                 self.prepared[key, name] = path
+            for reader in {version.reader[0] for version in spec.versions.values() if version.reader}:
+                if not (self.prepared[key, reader] / "QUESTIONS.md").is_file():
+                    raise Refusal(f"{key} {reader} leaves no QUESTIONS.md for its reader",
+                                  f"${{EDITOR:-vi}} {shlex.quote(str(spec.prepare))}")
 
     def decide(self, path: Path, row: dict, verdict: validity.Verdict) -> None:
         _write(path / "attempt.json", row | {"verdict": verdict.kind, "reasons": verdict.reasons})
@@ -455,7 +465,8 @@ class _Batch:
             raise ValueError(f"Missing the counted writer's artifact: {plan.writer}")
         return prepare.reader(plan.path, document, template)
 
-    def review(self, plan: Planned, path: Path) -> None:
+    def review(self, plan: Planned, path: Path) -> str | None:
+        """decide an attempt, and give what was damaged in its session records"""
         location = path / "attempt.json"
         spec, _ = self.specs[plan.run]
         ledger_path = path.with_suffix(".json")
@@ -490,31 +501,32 @@ class _Batch:
                 row["session"] = "writer" if plan.follow and not plan.writer else "reader"
             if verdict.kind != "valid":
                 self.decide(path, row, verdict)
-                return
+                return next((session.fault for session in sessions.values() if session.fault), None)
             _write(location, row)
             self.watch()
             if self.held or self.data["runs"][plan.run].get("difference"):
-                return
+                return None
             slip = path / f"slip-pass-{uuid4().hex}"
             slip.mkdir()
             self.live[path] = slip
+        result = None
         try:
             result = self.actions.slip(record, {} if plan.writer else spec.facts, folder=slip, endpoint=self.endpoint,
                                        stop=lambda: self.poll(path, slip=True))
         finally:
-            row, removed = _audit(path, row, token=token)
-            _write(location, row)
+            # voids count in the order their checks return, so nothing else is decided until this attempt is
             with self.lock:
+                row, removed = _audit(path, row, token=token)
+                _write(location, row)
                 self.watch()
                 self.live.pop(path, None)
-        with self.lock:
-            if result.usage_limit or path in self.limited:
-                self.stop(_USAGE, hold=True)
-            if removed or not (result.stopped or result.usage_limit or path in self.limited):
-                verdict = verdict.with_reasons(*_token_reasons(removed), *result.reasons)
-                if verdict.kind == "valid" and row.get("session") == "writer":
-                    row["has_artifact"] = prepare.artifact(path, plan.follow[1]) is not None
-                self.decide(path, row, verdict)
+                if result and (result.usage_limit or path in self.limited):
+                    self.stop(_USAGE, hold=True)
+                if result and (removed or not (result.stopped or result.usage_limit or path in self.limited)):
+                    verdict = verdict.with_reasons(*_token_reasons(removed), *result.reasons)
+                    if verdict.kind == "valid" and row.get("session") == "writer":
+                        row["has_artifact"] = prepare.artifact(path, plan.follow[1]) is not None
+                    self.decide(path, row, verdict)
 
     def finish_score(self, path: Path, row: dict, token: bytes) -> None:
         row, removed = _audit(path, row, token=token)
@@ -541,15 +553,21 @@ class _Batch:
             facts = (fact.text for fact in spec.facts.values())
             hidden.search_repository(prepared, hidden.outside((prepared / "DOCUMENT.md").read_text(
                 errors="replace"), facts))
-        self.actions.attempt(
-            path, **self.identity(plan), prepared=prepared, opening=opening,
-            person=None if version.solo else spec.person, limits=limits, build=build if version.arc else None,
-            endpoint=self.endpoint, stop=lambda: self.poll(path),
-            **({"settings": (), "review_commit": build.commit} if spec.reviews else {}))
-        with self.lock:
-            self.watch()
-            self.live.pop(path)
-        self.review(plan, path)
+        try:
+            self.actions.attempt(
+                path, **self.identity(plan), prepared=prepared, opening=opening,
+                person=None if version.solo else spec.person, limits=limits, build=build if version.arc else None,
+                endpoint=self.endpoint, stop=lambda: self.poll(path), hold_back=lambda: self.data["stop"],
+                **({"settings": (), "review_commit": build.commit} if spec.reviews else {}))
+            with self.lock:
+                self.watch()
+                self.live.pop(path)
+            if fault := self.review(plan, path):
+                raise ValueError(fault)
+        except BaseException:
+            if path.exists():
+                _audit(path, {}, token=sandbox._token())
+            raise
 
     def worker(self, queue: deque) -> None:
         while True:
@@ -573,7 +591,8 @@ class _Batch:
                 self.play(plan, path)
                 with self.lock:
                     last = _read(path / "attempt.json", {})
-                    if last.get("verdict") == "cut short":
+                    # a trial that a stop held back says nothing new about that stop
+                    if last.get("verdict") == "cut short" and last.get("ended_early") != runner.CALLER_STOP:
                         self.stop("Attempt was cut short", hold=True)
                     if last.get("verdict") == "void" and plan.standing() == "owed":
                         queue.appendleft(plan)
@@ -585,9 +604,10 @@ class _Batch:
                 return
 
     def execute(self) -> None:
-        plans = [p for p in self.plans if p.run in self.specs]
-        first = [p for p in self.plans if p.path.name == "0000" and self.data["runs"][p.run]["status"] == "open"]
-        selected = [p for p in first if p.run in self.specs] if self.data["first_trial"] else plans
+        still = [p for p in self.plans if self.data["runs"][p.run]["status"] == "open"]
+        first = [p for p in still if p.path.name == "0000"]
+        selected = [p for p in (first if self.data["first_trial"] else still) if p.run in self.specs]
+        threads = ThreadPoolExecutor(max_workers=self.data["parallel"])
         try:
             for plan in (root.final() for root in selected):
                 path = plan.last()
@@ -596,19 +616,21 @@ class _Batch:
                 self.review(plan, path)
             queue = deque(p for p in (root.final() for root in selected) if p.standing() == "owed"
                           and (p.last() is None or _read(p.last() / "attempt.json", {}).get("verdict")))
-            with ThreadPoolExecutor(max_workers=self.data["parallel"]) as threads:
-                list(threads.map(self.worker, [queue] * self.data["parallel"]))
-            grading = deque(root.final() for root in plans)
+            list(threads.map(self.worker, [queue] * self.data["parallel"]))
+            grading = deque(root.final() for root in self.plans if root.run in self.specs)
             while grading and not self.held:
                 plan = grading.popleft()
                 path = plan.last()
-                if plan.standing() != "counted" or (path / "score.json").exists():
+                if plan.standing() != "counted" or _score(path) is not None:
                     continue
                 run = self.data["runs"][plan.run]
                 if run.get("difference") or not self.terms(run, self.specs[plan.run][0]):
                     continue
                 token = sandbox._token()
                 location = path / "attempt.json"
+                with suppress(FileNotFoundError):
+                    # a scorer keeps the score it finds, so one that cannot be read has to make way
+                    (path / "score.json").rename(path / "score.damaged")
                 _write(location, _read(location) | {"scoring": True})
                 try:
                     self.actions.score(path, self.specs[plan.run][0], batch=self.judge, endpoint=self.endpoint)
@@ -618,18 +640,26 @@ class _Batch:
                         cause = (_USAGE if self.judge.stopped == runner.USAGE_LIMIT
                                  else "Three judge calls without an answer")
                         self.stop(cause, hold=True)
-                if plan.standing() == "owed" and not self.data["stop"]:
+                if plan.standing() == "owed" and run["status"] == "open" and not self.data["stop"]:
                     self.worker(deque([plan]))
                     if plan.final().standing() == "counted":
                         grading.appendleft(plan.final())
+        except KeyboardInterrupt as error:
+            # the workers take from the queue until a stop stands, so this cannot wait for them
+            with self.lock:
+                self.stop("Interrupted", hold=True)
+            error.add_note(f"{_COMMAND} resume {self.root.name}")
+            raise
         except Exception as error:
             self.stop(str(error), hold=True)
+        finally:
+            threads.shutdown()
         if self.data["first_trial"] and first and all(p.final().standing() != "owed" for p in first):
             self.data["first_trial"] = False
             self.stop(_FIRST)
         for plan in self.plans:
             run = self.data["runs"][plan.run]
-            if run.get("readers") and plan.last() and run["status"] == "open":
+            if run.get("readers") and plan.last() and (run["status"] == "open" or plan.run in self.specs):
                 sessions = dict(zip(("writer", "reader") if plan.follow else ("reader",),
                                     map(_cost, plan.stages())))
                 total = {}
@@ -666,8 +696,11 @@ def run(selectors: Sequence[str], *, commit: str, cap: int | None, time_limit: f
     with _locked(name) as root:
         if (root / "batch.json").exists():
             raise Refusal(f"Batch {name} already exists", f"{_COMMAND} resume {name}")
+        if root.exists() and any(root.iterdir()):
+            raise Refusal(f"Batch folder {root} has no batch.json and is not empty",
+                          f"mv -T -- {shlex.quote(str(root))} {shlex.quote(f'{root}-lost')}")
         data = dict(cap=cap, time_limit=time_limit, parallel=parallel, rehearsal=rehearsal, first_trial=first_trial,
-                    commit_ref=commit, stop=None, cap_changes=[], runs={})
+                    first_trial_asked=first_trial, commit_ref=commit, stop=None, cap_changes=[], runs={})
         batch = _Batch(root, data, actions, endpoint)
         selected = {}
         try:
@@ -731,7 +764,7 @@ def resume(name: str, *, cap: int | None = None, actions: Actions = Actions(),
         batch = _Batch(root, data, actions, endpoint)
         data["stop"] = None
         for plan in batch.plans:
-            if data["runs"][plan.run]["status"] != "open":
+            if (status := data["runs"][plan.run]["status"]) == "dropped":
                 continue
             for stage in plan.stages():
                 if not (path := stage.last()):
@@ -740,8 +773,8 @@ def resume(name: str, *, cap: int | None = None, actions: Actions = Actions(),
                 if not row.get("verdict"):
                     # a run that its changed terms hold back is never reviewed, so its files are searched here
                     _audit(path, row, token=sandbox._token())
-                elif row["verdict"] == "valid" and (row.get("scoring") or (path / "score.json").exists()
-                                                    or any(path.glob("judge*/"))):
+                elif row["verdict"] == "valid" and (row.get("scoring") or status == "open" and (
+                        (path / "score.json").exists() or any(path.glob("judge*/")))):
                     batch.finish_score(path, row, sandbox._token())
         batch.prepare({})
         batch.save()
@@ -797,7 +830,7 @@ def show(name: str) -> str:
         lines.append(f"{key}: {status}")
         for version, duplicates in row.get("text", {}).items():
             lines.extend(f"{version} still has a cut line in {line}" for line in duplicates)
-        if row["status"] == "open" and row.get("difference"):
+        if row["status"] != "dropped" and row.get("difference") and not _complete(row, plans):
             lines.append(row["difference"])
     return _listing(data, lines)
 
@@ -864,6 +897,17 @@ def _passed_gate(root: Path, data: dict, run: dict, levels: dict | None = None) 
             and reading.gate(_outcomes(plans).get(gate["keep"], [])) == reading.PASSED)
 
 
+def counts_only(root: Path, data: dict, key: str) -> str:
+    """say why a run can only be counted, or nothing when it may give a rate"""
+    run = data["runs"][key]
+    if run["status"] != "complete":
+        return "the run was dropped" if run["status"] == "dropped" else "the run isn't complete"
+    comparable, levels = _comparable([p for p in _plans(root, data) if p.run == key], run["terms"].get("models", {}))
+    if not comparable:
+        return "another model answered or the reasoning levels differ"
+    return _NO_GATE if run.get("kind") == "comparison" and not _passed_gate(root, data, run, levels) else ""
+
+
 def _linked_read(run: dict, plans: list[Planned], counts: bool) -> Iterator[str]:
     yield f"{run['selector']}: {_spent(plans)} tokens"
     counts_only = {p.version for p in plans if p.final().standing() == "missing"}
@@ -912,7 +956,7 @@ def _changed_documents(run: dict, spec: scenario.Scenario | None = None) -> list
 def _same_scorer(run: dict, scorer: Path) -> bool:
     path = str(scorer.relative_to(workfolder.REPOSITORY))
     # one scorer can load another, so each one that came with the run is compared
-    recorded = {name: digest for name, digest in run["terms"]["scenario files"].items() if name.endswith("scorer.py")}
+    recorded = {p: saved for p, saved in run["terms"]["scenario files"].items() if p == path or p.endswith("scorer.py")}
     return (path in recorded and scorer.resolve() == scorer and run.get("scorer", path) == path
             and all(digest == _digest(workfolder.REPOSITORY / name) for name, digest in recorded.items()))
 
@@ -949,19 +993,21 @@ def read(name: str) -> str:
         summary = None
         own = [p for p in plans if p.run == key]
         models = run["terms"].get("models", {})
-        comparable, levels = _comparable(own, models)
+        _, levels = _comparable(own, models)
+        reason = counts_only(root, data, key)
         spec = None
         with suppress(Refusal):
             spec = _select(key)[1]
         changed = _changed_documents(run, spec)
-        counts = not comparable or bool(changed) or run["status"] != "complete"
+        # a comparison without its gate still says below what has changed
+        counts = bool(changed) or reason not in ("", _NO_GATE)
         if changed:
             lines.append(f"{key}: lead because its {' and '.join(changed)} changed")
         if run["status"] != "complete":
             ended = sum(_finished(p.final()) for p in own)
             label = f"dropped, counts only ({run['reason']})" if run["status"] == "dropped" else "open"
             lines.append(f"{key}: {label}, {ended} of {len(own)} ended")
-        elif not comparable and not kind:
+        elif reason and not kind:
             lines.append(f"{key}: counts only")
 
         if not counts:
@@ -997,7 +1043,7 @@ def read(name: str) -> str:
                     result = reading.screen(next(iter(outcomes.values())))
                 elif kind == "gate":
                     result = reading.gate(outcomes[run["keep"]])
-                elif _passed_gate(root, data, run, levels):
+                elif not reason:
                     full = run["keep"]
                     result = reading.comparison(outcomes[full], next(v for k, v in outcomes.items() if k != full))
             model = ", ".join([models["agent"], *sorted(levels.get("agent", ()))])

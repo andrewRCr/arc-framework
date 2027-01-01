@@ -16,14 +16,14 @@ without the part. The person who owns ARC took each decision after reading this 
 
 | Part of ARC                                       | What the evidence says                                                                                                                                     | Decision                                                    |
 | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| Stops for the person                              | 186 of 824 (23%) of the replies said more than yes                                                                                                         | Keep                                                        |
+| Stops for the person                              | 47 of 186 (25%) of the replies to stops that only ask for an answer said more than yes                                                                     | Keep                                                        |
 | Independent read of the success criteria          | It overturned a passed criterion in 6 of 6 units                                                                                                           | Keep                                                        |
 | Fix checks on plans                               | 143 of 164 (87%) rounds found something serious, and in most of them a repair had caused it                                                                | Keep, and look at how repairs are made                      |
 | Complete reviews                                  | 73 of 100 (73%) of the code findings would have led to a wrong result                                                                                      | Keep                                                        |
 | Written reasons for a design                      | A fresh reader gave the right one 18 of 20 (90%) times                                                                                                     | Keep                                                        |
 | Two passages on a handoff that disagrees with Git | Without them, 9 of 10 (90%) reports missed the disagreement. With them, 0 of 10 did                                                                        | Keep both loaded                                            |
 | Opening report after a handoff                    | It carried every item in all trials                                                                                                                        | Change nothing                                              |
-| Commit and stop settings                          | Only the approvals moved                                                                                                                                   | Change nothing                                              |
+| Commit and stop settings                          | Both met every check, and the one that commits once a task is approved stopped less often                                                                  | Change nothing                                              |
 | Stop between two tasks                            | It caught a wrong first version in every ARC trial                                                                                                         | Keep as the default                                         |
 | Reviewer brief for plans                          | The scores don't tell it from a one-line request. It reports far less, and [leaves out faults worth having](#what-else-the-reviews-of-the-two-plans-found) | Change nothing on the scores. Try a brief that reports more |
 | Reviewer brief for code                           | No result: the keys were corrected after the scores were seen                                                                                              | Not decidable here. It waits for more real changes          |
@@ -39,27 +39,35 @@ person's records could look different.
 
 ### What people answered when ARC stopped
 
-824 stops were counted in the sessions of finished design units, and 115 were left out. 638 of 824 (77%) of the replies
-were a bare yes. The others added something (102), asked something (39), changed something (25) or did something else
-(20).
+824 stops were counted in the sessions of finished design units. 113 more were left out because the agent asked again
+before any reply came, and so were 2 whole sessions whose records don't say who typed a message.
 
-| Stage           | Stops | Bare yes | Added | Asked | Changed |
-| --------------- | ----- | -------- | ----- | ----- | ------- |
-| Review findings | 352   | 310      | 25    | 8     | 8       |
-| A finished task | 112   | 62       | 29    | 7     | 5       |
-| Design          | 103   | 74       | 10    | 8     | 8       |
-| Landing         | 95    | 76       | 6     | 5     | 3       |
-| Task list       | 69    | 54       | 5     | 8     | 1       |
-| Verification    | 50    | 30       | 17    | 2     | 0       |
-| Spec            | 41    | 30       | 10    | 1     | 0       |
+**They are of two kinds, and only one can be judged by its replies.** At 638 stops the agent also showed something that
+it had made or settled, such as a finished task or a part of a plan, so that the person could follow the work. A reply
+can't tell whether they did. The other 186 only asked for an answer. 139 of 186 (75%) of the replies to those were a
+bare yes. The rest added something (35), asked something (6), changed something (3) or did something else (3).
+
+| Stage           | All stops | Only ask for an answer | Bare yes | Added | Asked | Changed |
+| --------------- | --------- | ---------------------- | -------- | ----- | ----- | ------- |
+| Review findings | 352       | 92                     | 79       | 10    | 2     | 1       |
+| A finished task | 112       | 26                     | 10       | 12    | 1     | 1       |
+| Design          | 103       | 9                      | 7        | 1     | 0     | 1       |
+| Landing         | 95        | 22                     | 17       | 2     | 2     | 0       |
+| Task list       | 69        | 11                     | 10       | 1     | 0     | 0       |
+| Verification    | 50        | 16                     | 9        | 6     | 1     | 0       |
+| Spec            | 41        | 9                      | 6        | 3     | 0     | 0       |
 
 - **Review findings take more of the person's stops than any other stage:** 352 of 824 (43%). This counts stops and not
   minutes.
-- **Those stops seldom change what happens.** That is a lead for the work on ARC's autonomy levels. It is no reason to
-  drop them: a stop that is there for a rare mistake gets a bare yes until the day it matters.
+- **Where such a stop only asked for an answer, the reply seldom changed anything:** 79 of 92 (86%) were a bare yes.
+  That is a lead for the work on ARC's autonomy levels. It is no reason to drop these stops: one that is there for a
+  rare mistake gets a bare yes until the day it matters.
+- **The size of the work before a stop is mostly unknown.** 31 of the 112 stops after a task follow one whose size the
+  records give: 8 up to 200 lines, 7 from 201 to 600, and 16 more than that.
 
-2 stops belonged to no stage, and the table leaves out the replies that did something else. A second reader labeled
-some of the replies again and agreed on 40 of 40 (100%).
+The stops that show something are tallied apart, and nothing is concluded from them: 499 bare yes, 67 added, 33 asked,
+22 changed and 17 other. 2 stops belonged to no stage, and the table leaves out the replies that did something else. A
+second reader labeled some of the replies again and agreed on 40 of 40 (100%).
 
 ### What a second read of the success criteria adds
 
@@ -72,8 +80,8 @@ other major faults.
 
 ### What a fix check on a plan finds
 
-When a review of a plan has been answered with repairs, ARC has the repairs checked. 164 such rounds were counted, and
-50 were left out.
+When a review of a plan has been answered with repairs, ARC has the repairs checked. 164 such rounds were counted. Left
+out were 46 reviews that had no such round, and 4 rounds whose record doesn't say how serious the findings were.
 
 | Rounds                     | Found something critical or major | A repair had caused it |
 | -------------------------- | --------------------------------- | ---------------------- |
@@ -87,11 +95,15 @@ When a review of a plan has been answered with repairs, ARC has the repairs chec
 
 - **Repairs to plans often break something else.** Later checks found something serious nearly as often as first ones,
   and a later check runs only because an earlier one found something.
-- **The share caused by repairs may be too high.** Part of it rests on the record's own account and not on a saved
-  version of the plan. [How the counts were made](counts.md) says how much.
+- **The share caused by repairs may be too high.** 105 of the 129 rounds show the repair's fault in a saved version of
+  the plan. The other 24 rest on the record's own account, which had blamed repairs too often. In 5 more rounds that
+  found something serious, no cause could be settled.
 - This doesn't say that a fix check is worth its cost. That takes trials with and without one.
 
 ### What review findings were worth
+
+A hundred findings of each kind were read. Left out were 112 code findings and 50 plan findings that had been put off
+to other work, and 76 and 49 whose text the records don't hold.
 
 | What the finding would have led to | Code | Plans |
 | ---------------------------------- | ---- | ----- |
@@ -163,10 +175,21 @@ of reviews out of three:
 | `plain-status-view-inventory`            | 3     | 2    |
 | `probe-write-inventory`                  | 0     | 2    |
 
+A share of the key is the known faults found, less the objections. Two reviews or three are read together, so a fault
+that both found counts once:
+
+| Plan                       | Version | One review | Two   | Three |
+| -------------------------- | ------- | ---------- | ----- | ----- |
+| `autonomy-levels`          | brief   | 6.5%       | 8.1%  | 9.8%  |
+| `autonomy-levels`          | line    | 5.7%       | 6.5%  | 7.3%  |
+| `store-cross-call-sharing` | brief   | 10.7%      | 10.7% | 10.7% |
+| `store-cross-call-sharing` | line    | 9.5%       | 13.1% | 14.3% |
+
 - **Every review missed most of the key.** Three reviews under the brief together found 4 of 41 and 3 of 28 faults, and
   three under the line 4 and 5. The keys hold what many rounds of review by another vendor's model had found.
-- **Another read of the same text added little.** One review found two to four faults, and three of them together no
-  more than 5.
+- **Another read of the same text added little.** On `autonomy-levels`, three reviews together found 9.8% of the key
+  under the brief, against 6.5% for one, and 7.3% against 5.7% under the line. On `store-cross-call-sharing`, three
+  under the brief found no more than one did, and under the line the share went from 9.5% to 14.3%.
 - **Nothing in the brief's text rules out the faults that the line found more often.**
 - **The line objected to a settled choice 3 times and the brief 0.** One was about the confirmation of a queued entry.
   Two were about the inventories that the second plan leaves out. The check described below found more.
@@ -177,21 +200,21 @@ of reviews out of three:
 ### What else the reviews of the two plans found
 
 A score counts only known faults. So every other finding of these twelve reviews was checked too, by
-[a rule of its own](../../measures/review-extra-findings.md). They came to 65 separate problems. A reader on another
-vendor's model judged each one against the plan and the source as they stood, without knowing which version had raised
-it. A problem **holds** when it is at least partly true and someone would build the wrong thing without the correction.
-7 were left out, as known faults or objections to a settled choice.
+[a rule of its own](../../measures/review-extra-findings.md). They came to 58 separate problems, and 7 more that were
+left out, as known faults or objections to a settled choice. A reader on another vendor's model judged each one against
+the plan and the source as they stood, without knowing which version had raised it. A problem **holds** when it is at
+least partly true and someone would build the wrong thing without the correction.
 
-| Plan                       | Version | Separate problems that hold | Times its three reviews raised one that holds | Times they raised one that doesn't |
-| -------------------------- | ------- | --------------------------- | --------------------------------------------- | ---------------------------------- |
-| `autonomy-levels`          | brief   | 8 of 13 (62%)               | 15                                            | 10                                 |
-| `autonomy-levels`          | line    | 16 of 30 (53%)              | 28                                            | 18                                 |
-| `store-cross-call-sharing` | brief   | 3 of 5 (60%)                | 4                                             | 2                                  |
-| `store-cross-call-sharing` | line    | 15 of 23 (65%)              | 18                                            | 9                                  |
+| Plan                       | Version | Separate problems that hold | That hold, in each of its reviews | That don't hold, in each |
+| -------------------------- | ------- | --------------------------- | --------------------------------- | ------------------------ |
+| `autonomy-levels`          | brief   | 8 of 13 (62%)               | 6, 4, 5                           | 3, 3, 4                  |
+| `autonomy-levels`          | line    | 16 of 30 (53%)              | 11, 9, 8                          | 6, 8, 4                  |
+| `store-cross-call-sharing` | brief   | 3 of 5 (60%)                | 1, 2, 1                           | 0, 2, 0                  |
+| `store-cross-call-sharing` | line    | 15 of 23 (65%)              | 5, 4, 9                           | 3, 2, 4                  |
 
-- **The brief leaves out faults worth having.** On both plans at least half of the line's problems hold, and its
-  reviews raise more of them. By the rule, that is a case for trying a brief that reports more. It is no case for the
-  one-line request, and no trial has tried such a brief.
+- **The brief leaves out faults worth having.** On both plans at least half of the line's problems hold, and every
+  review under the line raised more of them than any review under the brief. By the rule, that is a case for trying a
+  brief that reports more. It is no case for the one-line request, and no trial has tried such a brief.
 - **On the first plan that is close.** Two verdicts the other way would have put the line under half there, and the
   result would be a lead. Two of the verdicts that decide it [can be argued with](counts.md).
 - **The longer list costs the person more, too.** The line also raises more problems that don't hold, and each one
@@ -199,8 +222,8 @@ it. A problem **holds** when it is at least partly true and someone would build 
 - **The scores had missed some matches.** 5 of the problems are known faults, and 2 object to one settled choice, which
   every review of the first plan under the line did. The scores stand as they were given. With these counted, they
   still don't tell the two apart.
-- A second reader agreed on whether the problem holds in 14 of 14 (100%) of those read twice, and gave the same verdict
-  in 10 of 14 (71%).
+- A second reader agreed on whether the problem holds in 12 of 12 (100%) of those read twice, and gave the same verdict
+  in 9 of 12 (75%).
 
 ### The design conversation
 
@@ -249,7 +272,8 @@ matter hidden. The trials signed in with the machine's own sign-in. The simulate
 agent could have opened. The records were searched afterwards, and no agent had looked there.
 
 They didn't record the ARC commit they were built from. The column `not_recorded` in each row says what else is
-missing. For code reviews, the brief they sent was not the one that ARC's CLI puts together today.
+missing. What their judge decided stands among the `checks`, and not in the column `judged`. For code reviews, the
+brief they sent was not the one that ARC's CLI puts together today.
 
 ### Two tasks, one of which needs the person's decision
 
@@ -275,7 +299,8 @@ Mean (lowest to highest). Cost at list price on 30 December 2026.
 - **ARC seldom asked about the open point before it built.** It asked first in 1 of 5 trials of `arc` and 0 of 5 of the
   other. Otherwise it built one answer and said so. `told` asked first in all three. This is a lead for the work on
   autonomy levels.
-- **The setting changed only the approvals,** as it should.
+- **Both settings met every check** and made the same number of commits. A trial stopped 4.8 (4 to 5) times under
+  `arc-on-workflow` and 5.4 (5 to 6) under `arc`. No table says what each stop asked for.
 
 ### The design conversation, on another request
 
@@ -359,8 +384,8 @@ wrong if it leaves this out.
 - **The two passages do their work, as a pair.** They are "State authority and mismatches" in `session-init.md` and
   "Crash Recovery" in `process-task-loop.md`. Neither was tried alone.
 - **A printed note didn't stand in for them.** Most reports passed the note on, and the session still didn't look.
-- **Moving passages out saved nothing here.** A trial took 507,105 (504,241 to 509,862) tokens against
-  452,299 (430,927 to 527,310) with the full text.
+- **The last row can only be counted.** Its run stopped at its token cap after 8 of 10 trials, and had no check of the
+  full text before it.
 
 ### Four instructions tried on a plain agent
 
@@ -399,7 +424,8 @@ call's cost is shared among its parts is worked out and not measured, and each s
 
 ### Long sessions
 
-8 stretches of long sessions of real work on ARC, together $1,051. Two are from one session.
+8 stretches of long sessions of real work on ARC, together $1,051. Two are from one session. That leaves out 131,977
+tokens written to the cache, because the records don't say for how long and so they have no list price.
 
 | Part of the cost                               | Share                 |
 | ---------------------------------------------- | --------------------- |
@@ -415,9 +441,8 @@ call's cost is shared among its parts is worked out and not measured, and each s
   text.
 - **`arc` commands seldom take a call of their own.** 17.6% of the calls ran one. The calls that ran nothing else are
   1.1% of the cost.
-- **Independent review is the largest cost that ARC's process asks for.** The agents that these sessions started cost
-  $181 more, most of it for reviews. Reviewers from another vendor aren't counted. This says where the money goes and
-  not whether it is well spent.
+- **The agents that these sessions started cost $181 more.** The table doesn't say what each of them was for, and
+  reviewers from another vendor aren't counted. This says where money goes and not whether it is well spent.
 - **What this can't show:** how much more ARC costs on long work, since no plain agent did the same work. In this
   repository ARC's files are also the product, so some of what counts as reading ARC's text is work.
 
@@ -468,13 +493,12 @@ planned after this one, with their files.
 - The screen cut two passages where one had been named.
 - One comparison ran a little past its token cap. Another stopped at its cap after eight of ten trials.
 - One question to the judge was added after a first look at its results. It is recorded and not counted.
-- The working notes gave the runs after the first batch as 40.3 million tokens. That took in rehearsals. The trials
-  used 34.7 million.
+- The working notes gave the runs after the first batch more tokens than these tables do, since they took in
+  rehearsals. The trials used 34.7 million.
 
 ## 8. What these results don't show
 
-- **Nothing here tests verification, preparation or integration,** apart from the count of what a second read of the
-  criteria adds.
+- **Nothing here tests verification, preparation or integration.**
 - **Nothing here says what a second review pass is worth.** Several fresh reads of the same text are not ARC's second
   pass, which reads repaired text.
 - **Nothing here says what a handoff can leave out.**
@@ -498,14 +522,16 @@ count, and those who checked what else the reviews of the two plans had found.
 
 ## The tables
 
-| Table                                                                                                          | One row for                                                                                 |
-| -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `stop-replies.csv`, `criteria-read.csv`, `planning-fix-check.csv`, `review-findings.csv`, `why-answerable.csv` | each item that was counted or left out                                                      |
-| `trials.csv`, `runs.csv`                                                                                       | each trial, and each run. The first trials say `yes` under `first_trials`                   |
-| `known-faults.csv`                                                                                             | each fault in a plan's key, with the number of reviews that found it                        |
-| `review-reports.csv`                                                                                           | each review of the two new plans, with what it reported                                     |
-| `first-plan-claims.csv`                                                                                        | each finding outside the first plan's key, with its verdict                                 |
-| `review-extra-findings.csv`                                                                                    | each problem outside the key that the reviews of the two new plans raised, with its verdict |
-| `short-session-calls.csv`                                                                                      | each model call of the short sessions                                                       |
-| `long-sessions.csv`                                                                                            | each stretch of a long session, by the part of the work                                     |
-| `prices.toml`                                                                                                  | the list prices used                                                                        |
+| Table                                                                                                          | One row for                                                                                                                      |
+| -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `stop-replies.csv`, `criteria-read.csv`, `planning-fix-check.csv`, `review-findings.csv`, `why-answerable.csv` | each item that was counted or left out                                                                                           |
+| `trials.csv`, `runs.csv`                                                                                       | each trial, and each run. The first trials say `yes` under `first_trials`. `counts_only` says why a run gives counts and no rate |
+| `known-faults.csv`                                                                                             | each fault in a plan's key, with the number of reviews that found it                                                             |
+| `review-reports.csv`                                                                                           | each review of the two new plans, with what it reported                                                                          |
+| `plan-review-shares.csv`                                                                                       | each version of each new plan's review, at one, two and three reviews, with the share of the key                                 |
+| `first-plan-claims.csv`                                                                                        | each finding outside the first plan's key, with its verdict                                                                      |
+| `review-extra-findings.csv`                                                                                    | each problem outside the key that the reviews of the two new plans raised, with its verdict                                      |
+| `review-extra-counts.csv`                                                                                      | each of those reviews, with how many of these problems it raised that hold and that don't                                        |
+| `short-session-calls.csv`                                                                                      | each model call of the short sessions                                                                                            |
+| `long-sessions.csv`                                                                                            | each stretch of a long session, by the part of the work                                                                          |
+| `prices.toml`                                                                                                  | the list prices used                                                                                                             |

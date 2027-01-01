@@ -1,9 +1,9 @@
 # How the counts from records were made
 
-Each table here follows the measure of the same name in [`evals/measures/`](../../measures/README.md), which says what
-is counted, how an item is read and what the count can't show. This page holds what those files left to the one who
-counts, and what went wrong on the way. The records were frozen at the end of 28 December 2026, US Central time. The last
-table is the exception: its records are this change's own plan reviews.
+Each table here but the last follows the measure of the same name in [`evals/measures/`](../../measures/README.md),
+which says what is counted, how an item is read and what the count can't show. This page holds what those files left to
+the one who counts, and what went wrong on the way. The records were frozen at the end of 28 December 2026, US Central
+time. The last two sections are the exception: their records are this change's own plan reviews.
 
 ## For every table
 
@@ -36,8 +36,10 @@ table is the exception: its records are this change's own plan reviews.
   before lacks those words. Two failed. One is now `unknown`. The other stays `repair`, because a later repair had made
   a line of the first draft untrue.
 - Where a plan was repaired twice between two saves, no version can settle the cause. The record's account does then.
-  **Of the 129 rounds where a repair had caused something serious, 105 show it in a saved version and 24 rest on the
-  record's account alone.** That account is the one that had blamed repairs too often, so 129 may be too high.
+  `repair_seen_in` says for each round that a repair had caused which of the two shows it: `saved version`, or `record`
+  where only the record's account does. The measure names no column for this. That account is the one that had blamed
+  repairs too often, so the share caused by repairs may be too high. The repair that failed the check counts as
+  `record`.
 - A record that gives only the number of its findings leaves their causes `unknown`, unless it says that all of them
   came from repairs. In one round, two of four findings were major and three of the four came from a repair. One of the
   two is counted as `repair` and the other as `unknown`.
@@ -79,7 +81,15 @@ table is the exception: its records are this change's own plan reviews.
 - **The rule names no column for the second reader's `changes_build`.** `second_changes_build` was added, because the
   second verdict alone doesn't say whether that reader thinks the problem holds.
 - No verdict was `unknown`, and a script found every quote in its file. The verdicts stand as the readers gave them.
+- **`review-extra-counts.csv`** gives the count by review that the measure asks for. It comes from the list that ties
+  problems to reviews, which isn't published. A problem that two reviews raised counts for both, so a version's three
+  rows add up to the sum of `brief_reviews` or `line_reviews`.
 - **The result on plan `A` rests on two verdicts.** The one who counted checked the 16 problems of the line that hold
   there against the plan, and two of them can be argued with. One is that the spec lets a grant override a push setting
   that nobody chose and doesn't say that this is new. The other is that settling a conflict can bring back a grant that
   had ended, though a person picks the side that stands. Without both, the line would have 14 of 30.
+
+## `plan-review-shares.csv`
+
+- The share of a plan's key that one review found, and that two and three found together, as the plan review's mark
+  defines it. The job's own scorer works it out from the faults and the objections in `trials.csv`.

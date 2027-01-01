@@ -31,7 +31,7 @@ class ReadingTests(unittest.TestCase):
     def test_readme_explains_when_results_count(self):
         guide = (Path(__file__).resolve().parents[1] / "README.md").read_text()
         for instruction in ("A comparison needs a passed gate", "every repeat agrees",
-                            "ten trials a side is read by its own table",
+                            "a gate and a comparison each have a rule of their own",
                             "Ignored files and symbolic links are refused", "before replacing the token"):
             self.assertIn(instruction, guide)
 

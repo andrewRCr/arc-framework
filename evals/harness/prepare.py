@@ -2,6 +2,7 @@ import fcntl
 import hashlib
 import json
 import os
+import re
 import shlex
 import shutil
 import stat
@@ -129,13 +130,17 @@ def copy_for_attempt(prepared: Path, folder: Path) -> None:
 
 
 def artifact(attempt: Path, filename: str) -> Path | None:
-    """find a regular writer output without following links out of the kept project"""
+    """find a regular writer output with text in it, without following links out of the kept project"""
     projects = attempt / "project"
     if not projects.is_dir() or projects.is_symlink():
         return None
     [project] = projects.iterdir()
     path = project / filename
-    return path if path.resolve() == path and path.is_file() else None
+    if path.resolve() != path or not path.is_file():
+        return None
+    # a stored record's first line names its version, so a file with nothing else holds no document
+    text = re.sub(r"\A<!-- arc-base: .*", "", path.read_text(encoding="utf-8", errors="replace"))
+    return path if text.strip() else None
 
 
 def reader(folder: Path, document: Path, template: Path) -> Path:

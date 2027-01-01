@@ -73,8 +73,9 @@ We will evaluate ARC with trials that a person starts, on a harness in `evals/`.
    tool versions never share a figure. A dropped run is published as counts, with the reason. A script works out every
    figure in an account from the tables beside it.
 9. **Review cases are this project's own first reviews.** A case is a pull request or a plan as it stood when it was
-   first reviewed, and its key holds the faults that were accepted then. Each key is audited by one rule before a batch
-   uses it. What a review finds outside the key is counted apart and never scored as wrong.
+   first reviewed. Its key holds the faults in that text that a complete review found, the first one or a later one, and
+   that were accepted. Each key is audited by one rule before a batch uses it. What a review finds outside the key is
+   counted apart and never scored as wrong.
 10. **Nothing in `evals/` ships, and no `arc` command depends on it.**
 
 ## Consequences

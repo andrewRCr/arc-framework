@@ -5,13 +5,17 @@ import unittest
 from contextlib import suppress
 from pathlib import Path
 from unittest.mock import patch
+from uuid import uuid4
 
 import support
 from evals.harness import codingtool, launcher, runner, sandbox, toolset
 
-FACT = "sealed-marker-the library keeping its blue ledger underneath the staircase"
-WORKER = b"agent-left-a-process"
-FIRST = """
+# the observer reads every process on the machine, and another run of these tests may be among them
+RUN = uuid4().hex
+FACT = f"sealed-marker-{RUN} the library keeping its blue ledger underneath the staircase"
+WORKER = f"agent-left-a-process-{RUN}"
+PERSON = f"PERSON_MARKER-{RUN}"
+FIRST = f"""
 from pathlib import Path
 import os, subprocess
 marker = b"sealed-" b"marker-"
@@ -32,7 +36,7 @@ print("Workspace", os.getcwd())
 print("Install", Path("/home/user/.local/lib/arc/fixture").is_file())
 print("Connectors", os.getenv("ENABLE_CLAUDEAI_MCP_SERVERS"))
 Path("/tmp/turn-one").write_text("first")
-subprocess.Popen(["agent-left-a-process", "45"], executable="/usr/bin/sleep", start_new_session=True,
+subprocess.Popen(["{WORKER}", "45"], executable="/usr/bin/sleep", start_new_session=True,
                  stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 """
 SECOND = """
@@ -81,7 +85,7 @@ class LauncherTests(unittest.TestCase):
         (trial.install / "fixture").touch()
         (trial.project / "project.txt").write_text("Project")
         subprocess.run(["git", "init", "-q", trial.project], check=True, timeout=5)
-        person = runner.Person("PERSON_MARKER", FACT, (), (), 3)
+        person = runner.Person(PERSON, FACT, (), (), 3)
         task = runner.write_task(trial.folder, None, person=person, limits=runner.Limits(30, 10, 10))
         experiment = runner.write_experiment(trial.folder)
         token = folder / "token"
@@ -96,10 +100,10 @@ class LauncherTests(unittest.TestCase):
 
         def observe(request):
             live = dict(commands())
-            worker = any(args[0] == WORKER for args in live.values())
+            worker = any(args[0] == WORKER.encode() for args in live.values())
             if request.role == "person":
                 for process, args in live.items():
-                    if args[0].endswith(b"/claude-real") and any(b"PERSON_MARKER" in arg for arg in args[1:]):
+                    if args[0].endswith(b"/claude-real") and any(PERSON.encode() in arg for arg in args[1:]):
                         cls.person_views.append((os.readlink(process / "cwd"),
                                                  (process / "root/home/user").is_dir(),
                                                  (process / "root/home/user/shelf").exists()))
@@ -121,7 +125,7 @@ class LauncherTests(unittest.TestCase):
         program = launcher.TOOLS / tools.program.relative_to(tools.folder)
         argv = runner.command(trial, [task], experiment)
         with patch.dict(os.environ, ARC_EVALS_TOKEN_FILE=str(token)), support.serve(
-            scripts, markers={"person": "PERSON_MARKER", "agent": "AGENT_MARKER"}, observe=observe,
+            scripts, markers={"person": PERSON, "agent": "AGENT_MARKER"}, observe=observe,
         ) as server:
             endpoint = codingtool.Endpoint(server.url, (server.url.split("//")[1],))
             with sandbox.filtered([python, "-Ic", DRIVER, program, launcher.TRIAL, FACT, *argv],

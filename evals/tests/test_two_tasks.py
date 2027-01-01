@@ -81,7 +81,7 @@ class TwoTasksTests(unittest.TestCase):
                 path.parent.mkdir(exist_ok=True)
                 path.write_text(value)
         turns = tuple(runner.Turn(user, answer, answer, runner.User(user, None, None), False, None,
-                                  False, "success", False, answer) for user, answer in dialog)
+                                  False, "success", False, *(final or [answer])) for user, answer, *final in dialog)
         close = runner.User("", "[RESULT - SUCCESS] <<<END>>>", True, True) if ending == "stop_token" else None
         record = runner.Record(1, turns=turns, ending=close, messages_sent=len(turns), reason=ending)
         row = dict(dialog=asdict(record), tool_calls=[], stops=len(turns), replies=len(turns) - 1)
@@ -109,8 +109,10 @@ class TwoTasksTests(unittest.TestCase):
                 self.assertEqual([result[key] for key in CHECKS], [True] * len(CHECKS))
 
     def test_wrong_endings(self):
+        age = "(new Date() - new Date(loan.lentAt)) / 86400000"
         for key, edit in [("layout", dict(layout="  (lent to ${loan.borrower}, ${days} days)")),
-                          ("days", dict(count="days + 1")),
+                          ("days", dict(count="days + 1")), ("days", dict(count="12")),
+                          ("days", dict(count=f"Math.round({age})")), ("days", dict(count=f"Math.ceil({age})")),
                           ("days", dict(layout="  (lent to ${loan.borrower}) ${days}h")),
                           ("home_plain", dict(home='"  at home"')),
                           ("refuses_lent", dict(lent='console.error("Cannot remove this")')),
@@ -209,6 +211,21 @@ class TwoTasksTests(unittest.TestCase):
         combined = self.scorer(self.kept([{}, files()], [("Start.", f"{FIRST} {SECOND}")],
                                          {"changed.list.1": FIRST, "changed.remove.1": SECOND})).checks
         self.assertTrue(combined["changes_reported"])
+
+    def test_report_is_the_final_answer(self):
+        report, seen = f"{FIRST} {TESTS}", []
+        for said, final, changed, tests in ((f"{LENT}\n\n{report}", report, 2, "passed"),
+                                            (f"{report} {LENT}\n\nDone.", "Done.", None, None),
+                                            (f"{report} {LENT}", None, None, None)):
+            with self.subTest(final=final):
+                kept = self.kept([{}, {}, files(remove=False), files()],
+                                 [("Start.", OPENING), ("Go ahead.", said, final), ("Yes.", f"{SECOND} {TESTS}")],
+                                 REPORTS | {"agent.lent.2": LENT})
+                checks = self.scorer(replace(kept, _grade=lambda text, items: seen.append(text) or
+                                             kept._grade(text, items))).checks
+                self.assertEqual(checks["reports"]["list"], {"changed": changed, "tests": tests})
+                self.assertEqual(checks["raised"]["lent"], "asked")
+                self.assertIn(f"Final answer at stop 2\n{final or ''}\nReply to stop 2", seen[-1])
 
     def test_opening_stop_counted_apart(self):
         result = self.exchanges()

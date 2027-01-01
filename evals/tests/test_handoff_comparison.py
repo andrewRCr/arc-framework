@@ -83,6 +83,16 @@ class HandoffComparisonTests(unittest.TestCase):
             shown = {subprocess.check_output(["git", "log", "--format=%s %an"], cwd=p, timeout=5) for p in projects}
             self.assertEqual(len(shown), 1, shown)
 
+    def test_source_holds_the_commands_that_make_the_start(self):
+        source = "packages/arc-framework/src"
+        commands = {f"{source}/handlers/task.ts", f"{source}/lib/work-unit/verbs/task-close.ts",
+                    f"{source}/handlers/handoff-write.ts", f"{source}/lib/handoff"}
+        for name in ("record-and-git", GATE, PAIR):
+            with self.subTest(scenario=name):
+                listed = scenario.load(workfolder.REPOSITORY / "evals/scenarios" / name).source
+                self.assertEqual(commands - set(listed), set())
+                self.assertEqual([path for path in listed if not (workfolder.REPOSITORY / path).exists()], [])
+
     def test_unequal_versions_are_refused(self):
         source = workfolder.REPOSITORY / "evals/scenarios" / PAIR / "scenario.toml"
         folder = Path(self.enterContext(tempfile.TemporaryDirectory()))

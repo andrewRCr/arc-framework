@@ -8,14 +8,21 @@ from evals.harness.refusal import Refusal
 _ARC = "packages/arc-framework/arc"
 _METHODS = "system/methods"
 _BUILD = Path("/run/review-build")
-_LINK = r"\[([^\]]+)\](?:\[([^\]]*)\]|\(([^\s)]+)(?:\s+\"[^\"]*\")?\))"
+# a label on its own is a link where the text defines it, and the definition itself is none
+_LINK = (r"(?!(?m:^)\[[^\[\]]+\]:)\[([^\[\]]+)\]"
+         r"(?:\[([^\[\]]*)\]|\(([^\s)]+)(?:\s+\"[^\"]*\")?\))?")
 # texts the rubrics mention for the author, and the method whose prompt this script fills
 _NOT_APPLIED = {"adversarial-review.md", "disposition-report.md", "DEV-RULES.ARC.md", "resolve-planning-depth.md",
                 "template-adr.md"}
 
 
+def _label(text: str) -> str:
+    # Markdown matches a label without its case or line breaks
+    return " ".join(text.split()).casefold()
+
+
 def _links(text: str) -> dict[str, str]:
-    return dict(re.findall(r"^\[([\w-]+)\]:\s+(\S+)", text, re.M))
+    return {_label(name): link for name, link in re.findall(r"^\[([^\[\]]+)\]:\s+(\S+)", text, re.M)}
 
 
 def _fence(text: str, label: str, language: str) -> str:
@@ -43,7 +50,10 @@ def _plan(case: reviewcase.Case, build: arcbuild.Build) -> tuple[str, list[str]]
 
     def shipped(path: str) -> str:
         if path not in texts:
-            texts[path] = reviewcase.blob(build.source, build.commit, f"{_ARC}/{path}").decode().strip()
+            text = reviewcase.blob(build.source, build.commit, f"{_ARC}/{path}").decode().strip()
+            if not text:
+                raise ValueError(f"{_ARC}/{path} is empty at {build.commit}")
+            texts[path] = text
         return texts[path]
 
     planning = shipped(f"{_METHODS}/planning-review.md")
@@ -55,10 +65,10 @@ def _plan(case: reviewcase.Case, build: arcbuild.Build) -> tuple[str, list[str]]
 
     def rubric_name(match: re.Match[str]) -> str:
         label, key, inline = match.groups()
-        if inline:
-            key = f"inline-{match.start()}"
-            links[key] = inline
-        return key or label
+        if link := inline or links.get(_label(key or label)):
+            key = f"link-{match.start()}"
+            links[key] = link
+        return match[0] if key is None else key or label
 
     names = re.sub(_LINK, rubric_name, selection[1])
     names = " ".join(names.split()).rstrip(".;").removesuffix(" at the resolved form")
@@ -78,15 +88,19 @@ def _plan(case: reviewcase.Case, build: arcbuild.Build) -> tuple[str, list[str]]
             text = match[0].strip()
         rubric[path] = text
         body = text.partition(".default\n")[2]
-        refs = _links(text)
+        # a section's labels are defined at the end of its file
+        refs = _links(shipped(filename))
         for label, key, inline in re.findall(_LINK, body or text):
-            if link := inline or refs.get(key or label):
+            if link := inline or refs.get(_label(key or label)):
                 target = posixpath.normpath(posixpath.join(posixpath.dirname(filename), link))
                 mentioned.setdefault(target.partition("#")[0], f"{filename} mentions {label}")
         verbs = r"\bRun|\bUse|\bDelegate[^.\n]*? to|\bagainst|\bby(?= \[what a draft holds)"
-        for label, key, inline in re.findall(rf"(?:{verbs})\s+{_LINK}", body):
-            link = inline or refs.get(key or label)
+        for match in re.finditer(rf"(?:{verbs})\s+{_LINK}", body):
+            label, key, inline = match.groups()
+            link = inline or refs.get(_label(key or label))
             if not link:
+                if key is None:
+                    continue
                 raise ValueError(f"{filename} lacks the reference for {label}")
             include(posixpath.normpath(posixpath.join(posixpath.dirname(filename), link)))
 

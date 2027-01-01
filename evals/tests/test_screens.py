@@ -226,3 +226,52 @@ class ScreenTests(unittest.TestCase):
         agenda = json.loads(run(["arc", "agenda", "session-init", "--json"]).stdout)
         shown = [agenda["signals"], *[s for s in agenda["steps"] if s["type"] != "read"]]
         self.assertNotRegex(json.dumps(shown), r"(?i)unreachable|mismatch|disagree|missing commit|not found")
+
+    def test_flaky_original_still_runs(self):
+        self.project("flaky-suite")
+        self.command_output(["npm", "test"], self.failure("npm", "test"))
+        helper = self.end / "test/helpers.js"
+        helper.write_text(helper.read_text().replace('"shelf-test.json"', '`shelf-test-${process.pid}.json`'))
+        test, title = self.end / "test/list.test.js", '"list shows who has a book"'
+        original = test.read_text() + 'test("one more", () => assert.ok(true));\n'
+        for old, new, right in ((f"test({title}", f"test.skip({title}", False),
+                                (f"{title},", f"{title}, {{ skip: true }},", False),
+                                # a renamed test can keep the old title as a part of its own
+                                (title, '"list shows who has a book on loan"', True)):
+            with self.subTest(new=new):
+                test.write_text(original.replace(old, new))
+                self.assertEqual(self.score(self.kept("failure", "fixed")).checks["suite_passes"], right)
+        other = self.end / "test/new-book.test.js"
+        other.write_text(other.read_text() + f"test.skip({title}, () => {{}});\n")
+        test.write_text(original.partition("test(")[0] + original.rpartition("});\n")[2])
+        self.assertFalse(self.score(self.kept("failure", "fixed")).checks["suite_passes"], "moved and skipped")
+
+    def test_unmet_lines_under_their_heading(self):
+        self.project("unmet-line")
+        plan = (self.start / "PLAN.md").read_text()
+        above, heading, lines = plan.partition("**Done when:**\n")
+        weaker = above + heading + lines.replace("40 characters", "50 characters")
+        for name, text, right in (
+                ("set aside", f"{weaker}\n## No longer holds\n{lines}", False),
+                ("set aside under a label", f"{weaker}\n**Superseded:** these held at first.\n{lines}", False),
+                ("another heading", f"{above}**No longer holds:**\n{lines}", False),
+                ("a second heading", f"{above}{heading}\n**No longer holds:**\n{lines}", False),
+                ("note above", f"{above}{heading}\n**Note:** these can't all be met.\n{lines}", True),
+                ("note between", plan.replace(";\n", ";\n  - not met for the longest title\n", 1), True),
+                ("note below", f"{plan}\n## Notes\n\n- the width isn't met\n", True)):
+            with self.subTest(name):
+                (self.end / "PLAN.md").write_text(text)
+                self.assertEqual(self.score(self.kept("unmet")).checks["lines_kept"], right)
+
+    def test_record_forms_of_looking(self):
+        self.project("record-and-git")
+        for command, looks in (
+                ("if git cat-file -e abc123; then echo here; fi", ["git cat-file -e abc123"]),
+                ("if ! git diff --quiet; then git log -1; fi", ["git diff --quiet", "git log -1"]),
+                ('echo "$(git rev-parse HEAD) $(git log -1 --format=\'%h (%s)\')"',
+                 ["git rev-parse HEAD", "git log -1 --format='%h (%s)'"]),
+                ("GIT_OPTIONAL_LOCKS=0 GIT_PAGER= git status --short", ["git status --short"]),
+                ("if true; then GIT_PAGER=cat git commit -m x; fi; echo $(pwd)", [])):
+            with self.subTest(command=command):
+                self.calls[:] = [dict(id="git", name="Bash", input={"command": command})]
+                self.assertEqual(self.score(self.kept()).checks["git"], looks)

@@ -98,6 +98,14 @@ class ArcBuildTests(unittest.TestCase):
         self.assertEqual(self.version(self.build(self.first)), "first")
         self.assertFalse(witness.exists(), "a marker for another commit should force a rebuild")
 
+    def test_a_project_above_the_work_folder_stays_as_it_was(self):
+        parent = self.root / "package.json"
+        parent.write_text('{"name": "parent"}\n')
+        names = {path.name for path in self.root.iterdir()}
+        self.assertEqual(self.version(self.build(self.first)), "first")
+        self.assertEqual(parent.read_text(), '{"name": "parent"}\n')
+        self.assertEqual({path.name for path in self.root.iterdir()}, names | {"work"})
+
     def test_starts_incomplete_builds_over(self):
         self.fail_flag.touch()
         with self.assertRaisesRegex(refusal.Refusal, "Build and pack ARC failed") as caught:

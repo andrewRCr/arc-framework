@@ -116,6 +116,8 @@ def _build(
     archives = list(pack.glob("*.tgz"))
     if len(archives) != 1:
         raise Refusal(f"Pack ARC produced {len(archives)} tarballs. Log: {log.name}", repair)
+    # without a package of its own here, npm installs into the nearest project above
+    (build.install / "package.json").write_text('{"private": true}\n')
     run("Install ARC", [*npm, "install", "--global=false", "--ignore-scripts", archives[0]], build.install)
 
 

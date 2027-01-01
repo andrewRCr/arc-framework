@@ -109,6 +109,33 @@ class ReviewTests(unittest.TestCase):
             with self.assertRaisesRegex(refusal.Refusal, r"spec-(unit|unknown)\.md[\s\S]*git fetch.*refs/arc/"):
                 reviewcase.prepared(self.case(self.plan(doc)))
 
+    def test_fetched_version(self):
+        settings = self.saved("refs/arc/work/unit")
+        self.git("branch", "-D", "notes")
+        for kind in ("work", "history/work"):
+            with self.subTest(kind=kind):
+                local = self.root / f"clone-{kind.replace('/', '-')}"
+                self.git("clone", "-q", "--no-local", self.repo, local)
+                # a finished unit's record that lacks the version
+                self.git("update-ref", "refs/arc/history/work/unit", self.base, repo=local)
+                records = self.git("for-each-ref", "refs/arc", repo=local)
+                case = self.case(self.plan(settings))
+                with patch.object(workfolder, "REPOSITORY", local):
+                    with self.assertRaises(refusal.Refusal) as caught:
+                        reviewcase.prepared(case)
+                    command = str(caught.exception).partition("\nRun: ")[2]
+                    fetched = subprocess.run(command, shell=True, cwd=local, capture_output=True, text=True, timeout=15)
+                    self.assertEqual(fetched.returncode, 0, fetched.stderr)
+                    self.assertEqual(self.git("for-each-ref", "refs/arc", repo=local), records)
+                    try:
+                        project = reviewcase.prepared(case)
+                    except refusal.Refusal as error:
+                        self.fail(str(error))
+                self.assertEqual((project / "plan/spec.md").read_text(), "reviewed")
+            if kind == "work":
+                self.git("update-ref", "refs/arc/history/work/unit", "refs/arc/work/unit")
+                self.git("update-ref", "-d", "refs/arc/work/unit")
+
     def test_briefs(self):
         with patch.object(workfolder, "REPOSITORY", ROOT), patch.dict(os.environ, ARC_EVALS_HOME=str(HOME)):
             build = support.head_build()
@@ -161,16 +188,22 @@ class ReviewTests(unittest.TestCase):
         read = reviewcase.blob
 
         def altered(repo, commit, path):
-            return read(repo, commit, path) + (added if path.endswith("/spec-review.md") else b"")
+            value = read(repo, commit, path).replace(heading, heading + section)
+            return value + (added if path.endswith("/spec-review.md") else b"")
 
         case = reviewcase.load(ROOT / "evals/reviews/cases/store-cross-call-sharing.toml")
         with (patch.object(workfolder, "REPOSITORY", ROOT), patch.dict(os.environ, ARC_EVALS_HOME=str(HOME)),
               patch.object(reviewcase, "blob", altered)):
             build = support.head_build()
+            heading, section = b"### What a draft holds\n", b""
             for added in (b"\nWeigh it by [house rules][house].\n\n[house]: house-rules.md\n",
-                          b"\nWeigh it by [house rules](house-rules.md).\n"):
+                          b"\nWeigh it by [house rules](house-rules.md).\n",
+                          b"\nWeigh it by [house rules].\n\n[House rules]: house-rules.md\n"):
                 with self.assertRaisesRegex(refusal.Refusal, "spec-review.md mentions house rules"):
                     COMPOSE(case, build, Path("/home/user/project"))
+            added, section = b"", b"\nWeigh it by [route-discovered-work].\n"
+            with self.assertRaisesRegex(refusal.Refusal, "draft-design.md mentions route-discovered-work"):
+                COMPOSE(case, build, Path("/home/user/project"))
 
     def test_inline_rubric_reference(self):
         read = reviewcase.blob
@@ -197,6 +230,54 @@ class ReviewTests(unittest.TestCase):
             self.assertIn("packages/arc-framework/arc/system/methods/house-rules.md", sources(case, build))
             available = False
             with self.assertRaisesRegex(refusal.Refusal, "Missing .*house-rules.md"):
+                COMPOSE(case, build, Path("/home/user/project"))
+
+    def test_short_rubric_reference(self):
+        read, target, edits = reviewcase.blob, "", {}
+
+        def edited(text):
+            for old, new in edits.items():
+                text = text.replace(old, new)
+            return text
+
+        def altered(repo, commit, path):
+            value = read(repo, commit, path)
+            return edited(value.decode()).encode() if path.endswith(target) else value
+
+        def prompt():
+            try:
+                return COMPOSE(case, build, Path("/home/user/project"))
+            except refusal.Refusal as error:
+                self.fail(str(error))
+
+        case = reviewcase.load(ROOT / "evals/reviews/cases/store-cross-call-sharing.toml")
+        link = "Run [source-grounding][source-grounding]"
+        with (patch.object(workfolder, "REPOSITORY", ROOT), patch.dict(os.environ, ARC_EVALS_HOME=str(HOME)),
+              patch.object(reviewcase, "blob", altered)):
+            build = support.head_build()
+            full = prompt()
+            self.assertIn(link, full)
+            for target, edits in (
+                ("/spec-review.md", {link: "Run [source-grounding]"}),
+                ("/spec-review.md", {link: "Run [Source\n  grounding]:",
+                                     "\n[source-grounding]:": "\n[source grounding]:"}),
+                ("/spec-review.md", {link: f"Use [invariant] and [ ]. {link}"}),
+                ("/planning-review.md", {"and spec-review at the": "and [spec-review] at the"}),
+            ):
+                with self.subTest(edits=edits):
+                    self.assertEqual(prompt(), edited(full))
+
+    def test_empty_rubric(self):
+        read = reviewcase.blob
+
+        def altered(repo, commit, path):
+            return b" \n" if path.endswith("/spec-review.md") else read(repo, commit, path)
+
+        case = reviewcase.load(ROOT / "evals/reviews/cases/store-cross-call-sharing.toml")
+        with (patch.object(workfolder, "REPOSITORY", ROOT), patch.dict(os.environ, ARC_EVALS_HOME=str(HOME)),
+              patch.object(reviewcase, "blob", altered)):
+            build = support.head_build()
+            with self.assertRaisesRegex(refusal.Refusal, "spec-review.md is empty"):
                 COMPOSE(case, build, Path("/home/user/project"))
 
     def test_empty_orientation(self):
@@ -285,7 +366,7 @@ opening = "Review {target}."
         source = Path(os.environ.get("ARC_EVALS_REVIEW_SOURCE", ROOT))
         cases = sorted((BRIEF.parent / "cases").glob("*.toml"))
         self.assertEqual(len(cases), 6)
-        refs = self.git("for-each-ref", "--format=%(refname)", "refs/arc", repo=source).splitlines()
+        refs = self.git("for-each-ref", "--format=%(refname)", "refs/arc", "refs/evals", repo=source).splitlines()
         with patch.object(workfolder, "REPOSITORY", source):
             for file in cases:
                 case = reviewcase.load(file)

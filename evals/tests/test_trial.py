@@ -129,6 +129,17 @@ class AttemptTests(unittest.TestCase):
         self.assertGreater(row["seconds"], requested[0] - began - 0.5)
         self.assertLess(row["seconds"], end - began + 0.2)
 
+    def test_held_back_only_before_the_start(self):
+        asked = iter([None])
+        with support.serve({"default": ["Done."]}) as server:
+            row = self.play(server, hold_back=lambda: next(asked, "Token cap reached"))
+            self.assertEqual((row["ended_early"], row["stops"]), (None, 1))
+            self.folder = self.root / "held"
+            row = self.play(server, hold_back=lambda: "Token cap reached")
+            self.assertEqual(len([request for request in server.requests if request.message]), 1)
+        self.assertEqual((row["ended_early"], row["end_detail"]), (runner.CALLER_STOP, "Token cap reached"))
+        self.assertEqual(row["dialog"]["trials"], 0)
+
     def test_run_identity(self):
         install = self.root / "install"
         install.mkdir()

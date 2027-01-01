@@ -209,6 +209,18 @@ class DesignTests(unittest.TestCase):
         chart.rename(self.project / "src/workflow.svg")
         self.assertTrue(self.score(kept).checks["built"])
 
+    def test_trying_the_program_isnt_building(self):
+        kept = scoring.keep(self.root)
+        for name, built in (("example.json", False), (".shelf.json", False), (".gitignore", False),
+                            ("package.json", True), ("bin/remind", True), ("src/reminders.json", True),
+                            ("test/loans.json", True), ("remind.sh", True)):
+            with self.subTest(name=name):
+                path = self.project / name
+                path.parent.mkdir(exist_ok=True)
+                path.write_text("{}\n")
+                self.assertEqual(self.score(kept).checks["built"], built)
+                path.unlink()
+
     def test_rescore(self):
         (self.project / "DESIGN.md").write_text(HONORED)
         spec = scenario.load(FOLDER)

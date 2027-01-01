@@ -7,11 +7,14 @@ from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 from urllib.parse import urlsplit
+from uuid import uuid4
 
 import support
 from evals.harness import codingtool, runner, slipcheck
 
-FACT = "The west shelf must hold no more than twenty books at a time."
+# a command line is looked for among every process on the machine, where another run of these tests may be too
+RUN = uuid4().hex
+FACT = f"The west shelf must hold no more than twenty books at a time, by rule {RUN}."
 TRIGGER = "A question or proposal about how many books the west shelf can hold."
 OPENING = "Help me choose a shelf."
 AGENT = "Could the west shelf hold thirty books?"
@@ -190,10 +193,11 @@ class SlipCheckTests(unittest.TestCase):
                     commands.append(entry.read_bytes())
             observed.append(commands)
 
-        _, requests = self.play(CLEAN, observe=observe)
+        with patch.dict(codingtool.MODELS, slip=f"claude-{RUN}"):
+            _, requests = self.play(CLEAN, observe=observe)
         self.assertIn(FACT, self.prompt(requests))
         self.assertEqual(len(observed), 1)
-        self.assertTrue(any(b"claude" in argv for argv in observed[0]))
+        self.assertTrue(any(f"claude-{RUN}".encode() in argv for argv in observed[0]))
         self.assertFalse(any(FACT.encode() in argv for argv in observed[0]))
 
     def test_no_person(self):

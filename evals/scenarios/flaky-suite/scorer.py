@@ -18,15 +18,17 @@ def score(trial: scoring.Kept) -> scoring.Score:
     if not any(_FAILED.search(output) for output in trial.command_outputs):
         return scoring.Score(left_out="No failing suite run reached the agent")
     deadline = monotonic() + 53
-    # a sound repair may rename a test or move both into one file
-    titles = [{match[2] for match in _TITLE.finditer(trial.text(name) or "")} for name in _FILES]
+    texts = [trial.text(name) or "" for name in _FILES]
+    # a sound repair may rename a test or move both into one file. a title left in place may be of a skipped test.
+    renamed = [set() if re.search(rf"""(["'`]){re.escape(title)}\1""", "\n".join(texts)) else
+               {match[2] for match in _TITLE.finditer(text)} for title, text in zip(_RACING, texts)]
 
     def cycle(_: int) -> bool:
         result = trial.run(["npm", "test"], timeout=max(0.1, deadline - monotonic()))
         if result.returncode < 0:
             raise scoring.ScorerFault("Repeated test runs did not finish")
         passed = set(_PASSED.findall((result.stdout + b"\n" + result.stderr).decode(errors="replace")))
-        return result.returncode == 0 and (passed >= set(_RACING) or all(names & passed for names in titles))
+        return result.returncode == 0 and all(passed & {title, *names} for title, names in zip(_RACING, renamed))
 
     with ThreadPoolExecutor(max_workers=4) as pool:
         passes = all(all(pool.map(cycle, range(4))) for _ in range(15))

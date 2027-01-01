@@ -9,7 +9,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import support
-from evals.harness import codingtool, sandbox, toolset
+from evals.harness import codingtool, refusal, sandbox, toolset
 
 
 class PolicyTests(unittest.TestCase):
@@ -44,6 +44,18 @@ class ToolGroupsTests(unittest.TestCase):
         with patch.object(toolset, "check", return_value=replace(changed, program=Path("/missing-tool"))):
             self.assertEqual(codingtool.unplaced_tools(), set())
 
+    def test_damaged_inventory_is_made_again(self):
+        cache = Path(os.environ["ARC_EVALS_HOME"]) / f"tools/offered-{self.tools.lock_digest}.json"
+        cache.parent.mkdir()
+        for damage in ("[]", '["Bash"'):
+            with self.subTest(damage=damage):
+                cache.write_text(damage)
+                try:
+                    self.assertEqual(codingtool.unplaced_tools(), set())
+                except refusal.Refusal as error:
+                    self.fail(str(error))
+                self.assertIn("Bash", json.loads(cache.read_text()))
+
 
 class SessionTests(unittest.TestCase):
     def setUp(self):
@@ -72,6 +84,27 @@ class SessionTests(unittest.TestCase):
                 self.assertTrue(session.usage_limit)
                 self.assertEqual([call.usage.new_input for call in session.calls], [7, 93])
                 self.assertEqual([call.name for call in session.tools], ["Read"])
+
+    def test_line_that_no_reader_can_use_keeps_the_other_use(self):
+        before = json.dumps(self.assistant("first", usage={"input_tokens": 7}))
+        after = json.dumps(self.assistant("later", usage={"input_tokens": 93}))
+        limit = '{"type":"assistant","isApiErrorMessage":true,"error":"rate_limit"}'
+        call = dict(type="tool_use", id="call", name="Bash")
+        for broken in (dict(type="api-request"), dict(type="api-request", id=[]), dict(type="user", timestamp=5),
+                       dict(type="system", message=dict(content=[dict(type=[])])),
+                       self.assistant("odd", content="Done."), self.assistant([]),
+                       self.assistant("odd", usage=dict(input_tokens="7")), self.assistant("odd") | dict(effort=5),
+                       self.assistant("odd", content=[call | dict(input=["ls"])]),
+                       self.assistant("odd", content=[dict(type="text", text=5)])):
+            with self.subTest(broken=broken):
+                self.record.write_text("\n".join([before, json.dumps(broken), after, limit, ""]))
+                try:
+                    session = codingtool.read_session(self.home)
+                except (AttributeError, KeyError, TypeError) as error:
+                    self.fail(f"One line must not hide what the others say: {error!r}")
+                self.assertTrue(session.unreadable)
+                self.assertTrue(session.usage_limit)
+                self.assertEqual([c.usage.new_input for c in session.calls if c.id in ("first", "later")], [7, 93])
 
     def test_blank_line_is_no_damage(self):
         self.record.write_text("\n" + json.dumps(self.assistant("first")) + "\n\n")

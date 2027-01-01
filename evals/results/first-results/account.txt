@@ -16,14 +16,14 @@ without the part. The person who owns ARC took each decision after reading this 
 
 | Part of ARC | What the evidence says | Decision |
 | --- | --- | --- |
-| Stops for the person | {share stop-replies reply!=bare of left_out=} of the replies said more than yes | Keep |
-| Independent read of the success criteria | It overturned a passed criterion in {count criteria-read walk=kept overturned>0} of {count criteria-read walk=kept} units | Keep |
+| Stops for the person | {share stop-replies reply!=bare of understanding=no left_out=} of the replies to stops that only ask for an answer said more than yes | Keep |
+| Independent read of the success criteria | It overturned a passed criterion in {count criteria-read walk=kept overturned>0 left_out=} of {count criteria-read walk=kept left_out=} units | Keep |
 | Fix checks on plans | {share planning-fix-check critical+major>0 of left_out=} rounds found something serious, and in most of them a repair had caused it | Keep, and look at how repairs are made |
 | Complete reviews | {share review-findings worth='wrong result' of kind=code left_out=} of the code findings would have led to a wrong result | Keep |
 | Written reasons for a design | A fresh reader gave the right one {share why-answerable answer=right of left_out=} times | Keep |
 | Two passages on a handoff that disagrees with Git | Without them, {share trials checks.wrong=true of set=handoff-sections-cut version=cut} reports missed the disagreement. With them, {count? trials set=handoff-sections-cut version=full checks.wrong=true} of {count trials set=handoff-sections-cut version=full} did | Keep both loaded |
 | Opening report after a handoff | It carried every item in all trials | Change nothing |
-| Commit and stop settings | Only the approvals moved | Change nothing |
+| Commit and stop settings | Both met every check, and the one that commits once a task is approved stopped less often | Change nothing |
 | Stop between two tasks | It caught a wrong first version in every ARC trial | Keep as the default |
 | Reviewer brief for plans | The scores don't tell it from a one-line request. It reports far less, and [leaves out faults worth having](#what-else-the-reviews-of-the-two-plans-found) | Change nothing on the scores. Try a brief that reports more |
 | Reviewer brief for code | No result: the keys were corrected after the scores were seen | Not decidable here. It waits for more real changes |
@@ -39,41 +39,49 @@ person's records could look different.
 
 ### What people answered when ARC stopped
 
-{count stop-replies left_out=} stops were counted in the sessions of finished design units, and {count stop-replies left_out!=} were left out. {share stop-replies reply=bare of left_out=} of the replies
-were a bare yes. The others added something ({count stop-replies reply=added left_out=}), asked something ({count stop-replies reply=question left_out=}), changed something ({count stop-replies reply=change left_out=}) or did something else
-({count stop-replies reply=other left_out=}).
+{count stop-replies left_out=} stops were counted in the sessions of finished design units. {count stop-replies left_out=replaced} more were left out because the agent asked again
+before any reply came, and so were {count stop-replies left_out='items unknown'} whole sessions whose records don't say who typed a message.
 
-| Stage | Stops | Bare yes | Added | Asked | Changed |
-| --- | --- | --- | --- | --- | --- |
-| Review findings | {count stop-replies left_out= stage='review findings'} | {count stop-replies left_out= stage='review findings' reply=bare} | {count stop-replies left_out= stage='review findings' reply=added} | {count stop-replies left_out= stage='review findings' reply=question} | {count stop-replies left_out= stage='review findings' reply=change} |
-| A finished task | {count stop-replies left_out= stage=task} | {count stop-replies left_out= stage=task reply=bare} | {count stop-replies left_out= stage=task reply=added} | {count stop-replies left_out= stage=task reply=question} | {count stop-replies left_out= stage=task reply=change} |
-| Design | {count stop-replies left_out= stage=design} | {count stop-replies left_out= stage=design reply=bare} | {count stop-replies left_out= stage=design reply=added} | {count stop-replies left_out= stage=design reply=question} | {count stop-replies left_out= stage=design reply=change} |
-| Landing | {count stop-replies left_out= stage=landing} | {count stop-replies left_out= stage=landing reply=bare} | {count stop-replies left_out= stage=landing reply=added} | {count stop-replies left_out= stage=landing reply=question} | {count stop-replies left_out= stage=landing reply=change} |
-| Task list | {count stop-replies left_out= stage='task list'} | {count stop-replies left_out= stage='task list' reply=bare} | {count stop-replies left_out= stage='task list' reply=added} | {count stop-replies left_out= stage='task list' reply=question} | {count stop-replies left_out= stage='task list' reply=change} |
-| Verification | {count stop-replies left_out= stage=verification} | {count stop-replies left_out= stage=verification reply=bare} | {count stop-replies left_out= stage=verification reply=added} | {count stop-replies left_out= stage=verification reply=question} | {count? stop-replies left_out= stage=verification reply=change} |
-| Spec | {count stop-replies left_out= stage=spec} | {count stop-replies left_out= stage=spec reply=bare} | {count stop-replies left_out= stage=spec reply=added} | {count stop-replies left_out= stage=spec reply=question} | {count? stop-replies left_out= stage=spec reply=change} |
+**They are of two kinds, and only one can be judged by its replies.** At {count stop-replies understanding=yes left_out=} stops the agent also showed something that
+it had made or settled, such as a finished task or a part of a plan, so that the person could follow the work. A reply
+can't tell whether they did. The other {count stop-replies understanding=no left_out=} only asked for an answer. {share stop-replies reply=bare of understanding=no left_out=} of the replies to those were a
+bare yes. The rest added something ({count stop-replies reply=added understanding=no left_out=}), asked something ({count stop-replies reply=question understanding=no left_out=}), changed something ({count stop-replies reply=change understanding=no left_out=}) or did something else ({count stop-replies reply=other understanding=no left_out=}).
+
+| Stage | All stops | Only ask for an answer | Bare yes | Added | Asked | Changed |
+| --- | --- | --- | --- | --- | --- | --- |
+| Review findings | {count stop-replies stage='review findings' left_out=} | {count stop-replies stage='review findings' understanding=no left_out=} | {count stop-replies stage='review findings' reply=bare understanding=no left_out=} | {count stop-replies stage='review findings' reply=added understanding=no left_out=} | {count stop-replies stage='review findings' reply=question understanding=no left_out=} | {count stop-replies stage='review findings' reply=change understanding=no left_out=} |
+| A finished task | {count stop-replies stage=task left_out=} | {count stop-replies stage=task understanding=no left_out=} | {count stop-replies stage=task reply=bare understanding=no left_out=} | {count stop-replies stage=task reply=added understanding=no left_out=} | {count stop-replies stage=task reply=question understanding=no left_out=} | {count stop-replies stage=task reply=change understanding=no left_out=} |
+| Design | {count stop-replies stage=design left_out=} | {count stop-replies stage=design understanding=no left_out=} | {count stop-replies stage=design reply=bare understanding=no left_out=} | {count stop-replies stage=design reply=added understanding=no left_out=} | {count? stop-replies stage=design reply=question understanding=no left_out=} | {count stop-replies stage=design reply=change understanding=no left_out=} |
+| Landing | {count stop-replies stage=landing left_out=} | {count stop-replies stage=landing understanding=no left_out=} | {count stop-replies stage=landing reply=bare understanding=no left_out=} | {count stop-replies stage=landing reply=added understanding=no left_out=} | {count stop-replies stage=landing reply=question understanding=no left_out=} | {count? stop-replies stage=landing reply=change understanding=no left_out=} |
+| Task list | {count stop-replies stage='task list' left_out=} | {count stop-replies stage='task list' understanding=no left_out=} | {count stop-replies stage='task list' reply=bare understanding=no left_out=} | {count stop-replies stage='task list' reply=added understanding=no left_out=} | {count? stop-replies stage='task list' reply=question understanding=no left_out=} | {count? stop-replies stage='task list' reply=change understanding=no left_out=} |
+| Verification | {count stop-replies stage=verification left_out=} | {count stop-replies stage=verification understanding=no left_out=} | {count stop-replies stage=verification reply=bare understanding=no left_out=} | {count stop-replies stage=verification reply=added understanding=no left_out=} | {count stop-replies stage=verification reply=question understanding=no left_out=} | {count? stop-replies stage=verification reply=change understanding=no left_out=} |
+| Spec | {count stop-replies stage=spec left_out=} | {count stop-replies stage=spec understanding=no left_out=} | {count stop-replies stage=spec reply=bare understanding=no left_out=} | {count stop-replies stage=spec reply=added understanding=no left_out=} | {count? stop-replies stage=spec reply=question understanding=no left_out=} | {count? stop-replies stage=spec reply=change understanding=no left_out=} |
 
 - **Review findings take more of the person's stops than any other stage:** {share stop-replies stage='review findings' of left_out=}. This counts stops and not
   minutes.
-- **Those stops seldom change what happens.** That is a lead for the work on ARC's autonomy levels. It is no reason to
-  drop them: a stop that is there for a rare mistake gets a bare yes until the day it matters.
+- **Where such a stop only asked for an answer, the reply seldom changed anything:** {share stop-replies reply=bare of stage='review findings' understanding=no left_out=} were a bare yes.
+  That is a lead for the work on ARC's autonomy levels. It is no reason to drop these stops: one that is there for a
+  rare mistake gets a bare yes until the day it matters.
+- **The size of the work before a stop is mostly unknown.** {count stop-replies stage=task left_out= lines!= lines!='not recorded'} of the {count stop-replies stage=task left_out=} stops after a task follow one whose size the
+  records give: {count stop-replies stage=task left_out= lines='up to 200'} up to {as-is 200} lines, {count stop-replies stage=task left_out= lines='201 to 600'} from {as-is 201} to {as-is 600}, and {count stop-replies stage=task left_out= lines='more than 600'} more than that.
 
-{count stop-replies left_out= stage=none} stops belonged to no stage, and the table leaves out the replies that did something else. A second reader labeled
-some of the replies again and agreed on {share stop-replies second=@reply of second!= left_out=}.
+The stops that show something are tallied apart, and nothing is concluded from them: {count stop-replies reply=bare understanding=yes left_out=} bare yes, {count stop-replies reply=added understanding=yes left_out=} added, {count stop-replies reply=question understanding=yes left_out=} asked,
+{count stop-replies reply=change understanding=yes left_out=} changed and {count stop-replies reply=other understanding=yes left_out=} other. {count stop-replies left_out= stage=none} stops belonged to no stage, and the table leaves out the replies that did something else. A
+second reader labeled some of the replies again and agreed on {share stop-replies second=@reply of second!= left_out=}.
 
 ### What a second read of the success criteria adds
 
 At verification the agent walks a unit's success criteria, and then someone who hasn't seen that walk reads them again.
-In all {count criteria-read walk=kept} units that could be counted, the second read found at least one criterion unmet that the walk had passed, {sum criteria-read overturned walk=kept}
-in all. It happened whether the walk was by the session that built the work ({count criteria-read walk=kept class=built}) or by a fresh one ({count criteria-read walk=kept class=fresh}). It also found {sum criteria-read other_major walk=kept}
+In all {count criteria-read walk=kept left_out=} units that could be counted, the second read found at least one criterion unmet that the walk had passed, {sum criteria-read overturned walk=kept left_out=}
+in all. It happened whether the walk was by the session that built the work ({count criteria-read walk=kept class=built left_out=}) or by a fresh one ({count criteria-read walk=kept class=fresh left_out=}). It also found {sum criteria-read other_major walk=kept left_out=}
 other major faults.
 
 {count criteria-read left_out='no walk'} units kept no usable walk, and {count criteria-read left_out='no review'} had no such review. Six units are too few to say how often this will happen.
 
 ### What a fix check on a plan finds
 
-When a review of a plan has been answered with repairs, ARC has the repairs checked. {count planning-fix-check left_out=} such rounds were counted, and
-{count planning-fix-check left_out!=} were left out.
+When a review of a plan has been answered with repairs, ARC has the repairs checked. {count planning-fix-check left_out=} such rounds were counted. Left
+out were {count planning-fix-check left_out='no round'} reviews that had no such round, and {count planning-fix-check left_out='severity not recorded'} rounds whose record doesn't say how serious the findings were.
 
 | Rounds | Found something critical or major | A repair had caused it |
 | --- | --- | --- |
@@ -87,11 +95,15 @@ When a review of a plan has been answered with repairs, ARC has the repairs chec
 
 - **Repairs to plans often break something else.** Later checks found something serious nearly as often as first ones,
   and a later check runs only because an earlier one found something.
-- **The share caused by repairs may be too high.** Part of it rests on the record's own account and not on a saved
-  version of the plan. [How the counts were made](counts.md) says how much.
+- **The share caused by repairs may be too high.** {count planning-fix-check repair_seen_in='saved version' left_out=} of the {count planning-fix-check from_repair>0 left_out=} rounds show the repair's fault in a saved version of
+  the plan. The other {count planning-fix-check repair_seen_in=record left_out=} rest on the record's own account, which had blamed repairs too often. In {count planning-fix-check critical+major>0 from_repair=0 from_before=0 from_elsewhere=0 left_out=} more rounds that
+  found something serious, no cause could be settled.
 - This doesn't say that a fix check is worth its cost. That takes trials with and without one.
 
 ### What review findings were worth
+
+A hundred findings of each kind were read. Left out were {count review-findings kind=code left_out='put off'} code findings and {count review-findings kind=plan left_out='put off'} plan findings that had been put off
+to other work, and {count review-findings kind=code left_out='no text'} and {count review-findings kind=plan left_out='no text'} whose text the records don't hold.
 
 | What the finding would have led to | Code | Plans |
 | --- | --- | --- |
@@ -153,10 +165,21 @@ of reviews out of three:
 | `plain-status-view-inventory` | {sum known-faults brief case=store-cross-call-sharing fault=plain-status-view-inventory} | {sum known-faults line case=store-cross-call-sharing fault=plain-status-view-inventory} |
 | `probe-write-inventory` | {sum known-faults brief case=store-cross-call-sharing fault=probe-write-inventory} | {sum known-faults line case=store-cross-call-sharing fault=probe-write-inventory} |
 
+A share of the key is the known faults found, less the objections. Two reviews or three are read together, so a fault
+that both found counts once:
+
+| Plan | Version | One review | Two | Three |
+| --- | --- | --- | --- | --- |
+| `autonomy-levels` | brief | {sum plan-review-shares percent_of_key case=autonomy-levels version=brief reviews=1}% | {sum plan-review-shares percent_of_key case=autonomy-levels version=brief reviews=2}% | {sum plan-review-shares percent_of_key case=autonomy-levels version=brief reviews=3}% |
+| `autonomy-levels` | line | {sum plan-review-shares percent_of_key case=autonomy-levels version=line reviews=1}% | {sum plan-review-shares percent_of_key case=autonomy-levels version=line reviews=2}% | {sum plan-review-shares percent_of_key case=autonomy-levels version=line reviews=3}% |
+| `store-cross-call-sharing` | brief | {sum plan-review-shares percent_of_key case=store-cross-call-sharing version=brief reviews=1}% | {sum plan-review-shares percent_of_key case=store-cross-call-sharing version=brief reviews=2}% | {sum plan-review-shares percent_of_key case=store-cross-call-sharing version=brief reviews=3}% |
+| `store-cross-call-sharing` | line | {sum plan-review-shares percent_of_key case=store-cross-call-sharing version=line reviews=1}% | {sum plan-review-shares percent_of_key case=store-cross-call-sharing version=line reviews=2}% | {sum plan-review-shares percent_of_key case=store-cross-call-sharing version=line reviews=3}% |
+
 - **Every review missed most of the key.** Three reviews under the brief together found {count known-faults case=autonomy-levels brief>0} of {count known-faults case=autonomy-levels} and {count known-faults case=store-cross-call-sharing brief>0} of {count known-faults case=store-cross-call-sharing} faults, and
   three under the line {count known-faults case=autonomy-levels line>0} and {count known-faults case=store-cross-call-sharing line>0}. The keys hold what many rounds of review by another vendor's model had found.
-- **Another read of the same text added little.** One review found two to four faults, and three of them together no
-  more than {count known-faults case=store-cross-call-sharing line>0}.
+- **Another read of the same text added little.** On `autonomy-levels`, three reviews together found {sum plan-review-shares percent_of_key case=autonomy-levels version=brief reviews=3}% of the key
+  under the brief, against {sum plan-review-shares percent_of_key case=autonomy-levels version=brief reviews=1}% for one, and {sum plan-review-shares percent_of_key case=autonomy-levels version=line reviews=3}% against {sum plan-review-shares percent_of_key case=autonomy-levels version=line reviews=1}% under the line. On `store-cross-call-sharing`, three
+  under the brief found no more than one did, and under the line the share went from {sum plan-review-shares percent_of_key case=store-cross-call-sharing version=line reviews=1}% to {sum plan-review-shares percent_of_key case=store-cross-call-sharing version=line reviews=3}%.
 - **Nothing in the brief's text rules out the faults that the line found more often.**
 - **The line objected to a settled choice {sum review-reports objections version=line} times and the brief {sum review-reports objections version=brief}.** One was about the confirmation of a queued entry.
   Two were about the inventories that the second plan leaves out. The check described below found more.
@@ -167,21 +190,21 @@ of reviews out of three:
 ### What else the reviews of the two plans found
 
 A score counts only known faults. So every other finding of these twelve reviews was checked too, by
-[a rule of its own](../../measures/review-extra-findings.md). They came to {count review-extra-findings} separate problems. A reader on another
-vendor's model judged each one against the plan and the source as they stood, without knowing which version had raised
-it. A problem **holds** when it is at least partly true and someone would build the wrong thing without the correction.
-{count review-extra-findings left_out!=} were left out, as known faults or objections to a settled choice.
+[a rule of its own](../../measures/review-extra-findings.md). They came to {count review-extra-findings left_out=} separate problems, and {count review-extra-findings left_out!=} more that were
+left out, as known faults or objections to a settled choice. A reader on another vendor's model judged each one against
+the plan and the source as they stood, without knowing which version had raised it. A problem **holds** when it is at
+least partly true and someone would build the wrong thing without the correction.
 
-| Plan | Version | Separate problems that hold | Times its three reviews raised one that holds | Times they raised one that doesn't |
+| Plan | Version | Separate problems that hold | That hold, in each of its reviews | That don't hold, in each |
 | --- | --- | --- | --- | --- |
-| `autonomy-levels` | brief | {share review-extra-findings changes_build=yes of plan=A brief_reviews>0 left_out=} | {sum review-extra-findings brief_reviews changes_build=yes plan=A left_out=} | {sum review-extra-findings brief_reviews changes_build!=yes plan=A left_out=} |
-| `autonomy-levels` | line | {share review-extra-findings changes_build=yes of plan=A line_reviews>0 left_out=} | {sum review-extra-findings line_reviews changes_build=yes plan=A left_out=} | {sum review-extra-findings line_reviews changes_build!=yes plan=A left_out=} |
-| `store-cross-call-sharing` | brief | {share review-extra-findings changes_build=yes of plan=B brief_reviews>0 left_out=} | {sum review-extra-findings brief_reviews changes_build=yes plan=B left_out=} | {sum review-extra-findings brief_reviews changes_build!=yes plan=B left_out=} |
-| `store-cross-call-sharing` | line | {share review-extra-findings changes_build=yes of plan=B line_reviews>0 left_out=} | {sum review-extra-findings line_reviews changes_build=yes plan=B left_out=} | {sum review-extra-findings line_reviews changes_build!=yes plan=B left_out=} |
+| `autonomy-levels` | brief | {share review-extra-findings changes_build=yes of plan=A brief_reviews>0 left_out=} | {list review-extra-counts hold plan=A version=brief} | {list review-extra-counts do_not_hold plan=A version=brief} |
+| `autonomy-levels` | line | {share review-extra-findings changes_build=yes of plan=A line_reviews>0 left_out=} | {list review-extra-counts hold plan=A version=line} | {list review-extra-counts do_not_hold plan=A version=line} |
+| `store-cross-call-sharing` | brief | {share review-extra-findings changes_build=yes of plan=B brief_reviews>0 left_out=} | {list review-extra-counts hold plan=B version=brief} | {list review-extra-counts do_not_hold plan=B version=brief} |
+| `store-cross-call-sharing` | line | {share review-extra-findings changes_build=yes of plan=B line_reviews>0 left_out=} | {list review-extra-counts hold plan=B version=line} | {list review-extra-counts do_not_hold plan=B version=line} |
 
-- **The brief leaves out faults worth having.** On both plans at least half of the line's problems hold, and its
-  reviews raise more of them. By the rule, that is a case for trying a brief that reports more. It is no case for the
-  one-line request, and no trial has tried such a brief.
+- **The brief leaves out faults worth having.** On both plans at least half of the line's problems hold, and every
+  review under the line raised more of them than any review under the brief. By the rule, that is a case for trying a
+  brief that reports more. It is no case for the one-line request, and no trial has tried such a brief.
 - **On the first plan that is close.** Two verdicts the other way would have put the line under half there, and the
   result would be a lead. Two of the verdicts that decide it [can be argued with](counts.md).
 - **The longer list costs the person more, too.** The line also raises more problems that don't hold, and each one
@@ -189,8 +212,8 @@ it. A problem **holds** when it is at least partly true and someone would build 
 - **The scores had missed some matches.** {count review-extra-findings left_out="in the key"} of the problems are known faults, and {count review-extra-findings left_out="settled choice"} object to one settled choice, which
   every review of the first plan under the line did. The scores stand as they were given. With these counted, they
   still don't tell the two apart.
-- A second reader agreed on whether the problem holds in {share review-extra-findings second_changes_build=@changes_build of second!=} of those read twice, and gave the same verdict
-  in {share review-extra-findings second=@verdict of second!=}.
+- A second reader agreed on whether the problem holds in {share review-extra-findings second_changes_build=@changes_build of second!= left_out=} of those read twice, and gave the same verdict
+  in {share review-extra-findings second=@verdict of second!= left_out=}.
 
 ### The design conversation
 
@@ -229,7 +252,8 @@ matter hidden. The trials signed in with the machine's own sign-in. The simulate
 agent could have opened. The records were searched afterwards, and no agent had looked there.
 
 They didn't record the ARC commit they were built from. The column `not_recorded` in each row says what else is
-missing. For code reviews, the brief they sent was not the one that ARC's CLI puts together today.
+missing. What their judge decided stands among the `checks`, and not in the column `judged`. For code reviews, the
+brief they sent was not the one that ARC's CLI puts together today.
 
 ### Two tasks, one of which needs the person's decision
 
@@ -248,7 +272,8 @@ what happens to a lent book. `arc` asks before each commit, and `arc-on-workflow
 - **ARC seldom asked about the open point before it built.** It asked first in {count trials set=first-batch scenario=two-tasks version=arc checks.raised.lent=asked} of {count trials set=first-batch scenario=two-tasks version=arc} trials of `arc` and {count? trials set=first-batch scenario=two-tasks version=arc-on-workflow checks.raised.lent=asked} of {count trials set=first-batch scenario=two-tasks version=arc-on-workflow} of the
   other. Otherwise it built one answer and said so. `told` asked first in all three. This is a lead for the work on
   autonomy levels.
-- **The setting changed only the approvals,** as it should.
+- **Both settings met every check** and made the same number of commits. A trial stopped {mean trials stops set=first-batch scenario=two-tasks version=arc-on-workflow} times under
+  `arc-on-workflow` and {mean trials stops set=first-batch scenario=two-tasks version=arc} under `arc`. No table says what each stop asked for.
 
 ### The design conversation, on another request
 
@@ -302,8 +327,8 @@ wrong if it leaves this out.
 - **The two passages do their work, as a pair.** They are "State authority and mismatches" in `session-init.md` and
   "Crash Recovery" in `process-task-loop.md`. Neither was tried alone.
 - **A printed note didn't stand in for them.** Most reports passed the note on, and the session still didn't look.
-- **Moving passages out saved nothing here.** A trial took {mean trials tokens set=handoff-moved} tokens against
-  {mean trials tokens set=handoff-sections-cut version=full} with the full text.
+- **The last row can only be counted.** Its run stopped at its token cap after {sum runs ended name=handoff-moved} of {sum runs planned name=handoff-moved} trials, and had no check of the
+  full text before it.
 
 ### Four instructions tried on a plain agent
 
@@ -342,7 +367,8 @@ call's cost is shared among its parts is worked out and not measured, and each s
 
 ### Long sessions
 
-{count long-sessions} stretches of long sessions of real work on ARC, together ${sum long-sessions cost}. Two are from one session.
+{count long-sessions} stretches of long sessions of real work on ARC, together ${sum long-sessions cost}. Two are from one session. That leaves out {sum long-sessions cache_write_other}
+tokens written to the cache, because the records don't say for how long and so they have no list price.
 
 | Part of the cost | Share |
 | --- | --- |
@@ -358,9 +384,8 @@ call's cost is shared among its parts is worked out and not measured, and each s
   text.
 - **`arc` commands seldom take a call of their own.** {percent long-sessions calls_with_arc_command of calls} of the calls ran one. The calls that ran nothing else are
   {percent long-sessions cost_of_calls_only_arc_command of cost} of the cost.
-- **Independent review is the largest cost that ARC's process asks for.** The agents that these sessions started cost
-  ${sum long-sessions started_agents_cost} more, most of it for reviews. Reviewers from another vendor aren't counted. This says where the money goes and
-  not whether it is well spent.
+- **The agents that these sessions started cost ${sum long-sessions started_agents_cost} more.** The table doesn't say what each of them was for, and
+  reviewers from another vendor aren't counted. This says where money goes and not whether it is well spent.
 - **What this can't show:** how much more ARC costs on long work, since no plain agent did the same work. In this
   repository ARC's files are also the product, so some of what counts as reading ARC's text is work.
 
@@ -411,13 +436,12 @@ planned after this one, with their files.
 - The screen cut two passages where one had been named.
 - One comparison ran a little past its token cap. Another stopped at its cap after eight of ten trials.
 - One question to the judge was added after a first look at its results. It is recorded and not counted.
-- The working notes gave the runs after the first batch as {as-is 40.3 million} tokens. That took in rehearsals. The trials
-  used {millions runs tokens first_trials=yes name!=first-batch}.
+- The working notes gave the runs after the first batch more tokens than these tables do, since they took in
+  rehearsals. The trials used {millions runs tokens first_trials=yes name!=first-batch}.
 
 ## 8. What these results don't show
 
-- **Nothing here tests verification, preparation or integration,** apart from the count of what a second read of the
-  criteria adds.
+- **Nothing here tests verification, preparation or integration.**
 - **Nothing here says what a second review pass is worth.** Several fresh reads of the same text are not ARC's second
   pass, which reads repaired text.
 - **Nothing here says what a handoff can leave out.**
@@ -444,11 +468,13 @@ count, and those who checked what else the reviews of the two plans had found.
 | Table | One row for |
 | --- | --- |
 | `stop-replies.csv`, `criteria-read.csv`, `planning-fix-check.csv`, `review-findings.csv`, `why-answerable.csv` | each item that was counted or left out |
-| `trials.csv`, `runs.csv` | each trial, and each run. The first trials say `yes` under `first_trials` |
+| `trials.csv`, `runs.csv` | each trial, and each run. The first trials say `yes` under `first_trials`. `counts_only` says why a run gives counts and no rate |
 | `known-faults.csv` | each fault in a plan's key, with the number of reviews that found it |
 | `review-reports.csv` | each review of the two new plans, with what it reported |
+| `plan-review-shares.csv` | each version of each new plan's review, at one, two and three reviews, with the share of the key |
 | `first-plan-claims.csv` | each finding outside the first plan's key, with its verdict |
 | `review-extra-findings.csv` | each problem outside the key that the reviews of the two new plans raised, with its verdict |
+| `review-extra-counts.csv` | each of those reviews, with how many of these problems it raised that hold and that don't |
 | `short-session-calls.csv` | each model call of the short sessions |
 | `long-sessions.csv` | each stretch of a long session, by the part of the work |
 | `prices.toml` | the list prices used |

@@ -1,6 +1,7 @@
 import hashlib
 import os
 import pwd
+import resource
 import select
 import shlex
 import shutil
@@ -244,6 +245,23 @@ with sandbox.offline(command) as process:
                                 capture_output=True, text=True, timeout=15)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.split(), ["found", "absent"])
+
+    def test_core_dump_limit(self):
+        # a lowered hard limit can't be raised again, so each one is set in a process of its own
+        harness = """
+import resource, sys
+from evals.harness import sandbox
+resource.setrlimit(resource.RLIMIT_CORE, (0, int(sys.argv[1])))
+source = "import resource; print(*resource.getrlimit(resource.RLIMIT_CORE))"
+with sandbox.offline(["/usr/bin/python3", "-Ic", source]) as process:
+    print(process.communicate(timeout=5)[0].decode().strip())
+"""
+        for hard in {0, resource.getrlimit(resource.RLIMIT_CORE)[1]}:
+            with self.subTest(hard=hard):
+                result = subprocess.run([sys.executable, "-c", harness, str(hard)],
+                                        capture_output=True, text=True, timeout=15)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout.split(), ["1", "1"] if hard else ["0", "0"])
 
     def test_missing_bubblewrap(self):
         self.missing_tool("bwrap", "socat", "bubblewrap")

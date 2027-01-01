@@ -10,6 +10,8 @@ own_files = ["evals/project"]
 source = [
   "packages/arc-framework/arc/system", "packages/arc-framework/arc/reference",
   "packages/arc-framework/src/commands/agenda", "packages/arc-framework/src/lib/load-set",
+  "packages/arc-framework/src/handlers/task.ts", "packages/arc-framework/src/lib/work-unit/verbs/task-close.ts",
+  "packages/arc-framework/src/handlers/handoff-write.ts", "packages/arc-framework/src/lib/handoff",
 ]
 [versions.arc-cut]
 opening = "/arc-session"

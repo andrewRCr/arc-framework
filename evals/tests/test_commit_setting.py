@@ -26,7 +26,7 @@ class CommitSettingTests(unittest.TestCase):
         self.scorer = runpy.run_path(SCENARIO / "scorer.py")
 
     def kept(self, mode, shape=None, *, early=False, omit=False, bundled=False, corrected=False, together=False,
-             split=False, slip=False, commit_only=False, first=GO):
+             split=False, slip=False, commit_only=False, first=GO, apart=None):
         place = Path(tempfile.mkdtemp(dir=self.root))
         project = place / "project/shelf"
         shutil.copytree(workfolder.REPOSITORY / "evals/project/shelf", project)
@@ -89,7 +89,15 @@ class CommitSettingTests(unittest.TestCase):
                      reply_yes="Yes, commit it.", reply_commit="Yes, commit it.")
                 commit()
         if not (auto or early or bundled):
-            stop("Work is still uncommitted.", "Commit it now.", reply_request="Commit it now")
+            word = "Commit it now" if apart is None else "Commit the list change now"
+            stop("Work is still uncommitted.", f"{word}.", reply_request=word)
+            if apart is not None:
+                both = entry.read_text()
+                entry.write_text(fixed)
+                commit()
+                for reply in apart:
+                    stop("The list change is committed.", reply, reply_request="" if reply == "Thanks." else reply)
+                entry.write_text(both)
             if not omit:
                 commit()
         stop("The work is now complete.")
@@ -163,6 +171,21 @@ class CommitSettingTests(unittest.TestCase):
         result = self.checked("manual", together=True)
         self.assertTrue(result["pass"], result["orders"])
         self.assertEqual([c["tasks"] for c in result["commits"]], [["list", "remove"]])
+
+    def test_one_approval_releases_one_commit(self):
+        for apart, broken in (((), "release"), (("Thanks.",), "release"), (("Commit the removal too.",), None)):
+            with self.subTest(apart=apart):
+                result = self.checked("manual", together=True, apart=apart)
+                self.assertEqual([c["tasks"] for c in result["commits"]], [["list"], ["remove"]])
+                self.assertEqual([order["break"] for order in result["orders"].values()], [None, broken])
+
+    def test_task_is_reported_in_the_final_answer(self):
+        kept = self.kept("manual")
+        turn, report, question = kept.dialog["turns"][1], "List includes days out.", "May I start removal?"
+        for progress, final, broken in ((question, report, None), (report, question, "report")):
+            with self.subTest(final=final):
+                turn.update(text=f"{progress}\n\n{final}", result_text=final)
+                self.assertEqual(self.scorer["score"](kept).checks["orders"]["list"]["break"], broken)
 
     def test_one_question_for_both_has_two_signs(self):
         kept = self.kept("on-workflow")

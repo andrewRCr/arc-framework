@@ -214,11 +214,13 @@ def command(box: launcher.Trial, tasks: Sequence[Path], experiment: Path) -> lis
 
 
 def run(box: launcher.Trial, tasks: Sequence[Path], experiment: Path, *, tools: toolset.Toolset,
-        endpoint: codingtool.Endpoint, seconds: float, stop: Callable[[], str | None] | None = None) -> Execution:
+        endpoint: codingtool.Endpoint, seconds: float, stop: Callable[[], str | None] | None = None,
+        hold_back: Callable[[], str | None] | None = None) -> Execution:
+    """run until the end, a limit or a reason from stop. a reason from hold_back counts only before the start."""
     argv = [launcher.TOOLS / "bin/python", "-Ic", _SUPERVISE, launcher.TRIAL / _EXIT_STATUS, str(seconds + 4),
             *command(box, tasks, experiment)]
     started = time.monotonic()
-    detail = stop() if stop else None
+    detail = (stop() if stop else None) or (hold_back() if hold_back else None)
     reason = None
     if detail:
         return Execution(time.monotonic() - started, USAGE_LIMIT if detail == USAGE_LIMIT else CALLER_STOP, detail)

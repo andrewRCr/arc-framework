@@ -13,11 +13,13 @@ _SPINE = Path("system/workflows/arc/session-lifecycle/session-init.md")
 _ENTRY = Path("system/.internal/skills/arc-session/SKILL.md")
 
 
-def _loaded(agenda: dict, shipped: Path) -> set[Path]:
-    reads = [Path(step["path"].split(".arc/", 1)[1]) for step in agenda["steps"]
-             if step["type"] == "read" and ".arc/" in step["path"]]
-    files = {path if (shipped / path).is_file() else path.with_suffix(".template" + path.suffix) for path in reads}
-    if reads and (shipped / _SPINE).is_file():
+def _loaded(agenda: dict, shipped: Path) -> dict[Path, str]:
+    """name each file a session start can lead to, and say where one that ARC doesn't ship comes from"""
+    # a fragment step names a method, or gives a workflow's path as a read does
+    targets = [step.get("target", step) for step in agenda["steps"] if step["type"] in ("read", "fragment")]
+    methods = [target["name"] for target in targets if "name" in target]
+    files = {Path(target["path"].rpartition(".arc/")[2]) for target in targets if "name" not in target}
+    if (shipped / _SPINE).is_file():
         # the spine links the methods fired by the first read
         text = (shipped / _SPINE).read_text()
         read_rule = text.partition("- **`read`:**")[2].split("\n-", 1)[0]
@@ -25,7 +27,22 @@ def _loaded(agenda: dict, shipped: Path) -> set[Path]:
         files.update((_ENTRY, _SPINE))
         files.update((shipped / _SPINE.parent / links[label]).resolve().relative_to(shipped.resolve())
                      for label in re.findall(r"\]\[([^\]]+)\]", read_rule))
-    return {path for path in files if (shipped / path).is_file()}
+        # it declares every method that a step can fire, and one agenda fires few of them
+        methods += re.findall(r"(?m)^    - ([\w-]+)$", text.partition("\n---\n")[0])
+    files.update(Path(f"system/methods/{name}.md") for name in methods)
+    templates = {path.name: path.relative_to(shipped.parent) for path in (shipped.parent / "templates").rglob("*.md")}
+    loaded = {}
+    for path in files:
+        template = path.with_suffix(".template" + path.suffix)
+        if (shipped / path).is_file():
+            loaded[path] = ""
+        elif (shipped / template).is_file():
+            loaded[template] = ""
+        elif path.name in templates:
+            loaded[path] = f" (made from {templates[path.name]})"
+        else:
+            loaded[path] = " (the project's own record)"
+    return loaded
 
 
 def check(mapping: Path, shipped: Path, agenda: dict) -> int:
@@ -61,8 +78,9 @@ def check(mapping: Path, shipped: Path, agenda: dict) -> int:
             errors.append(f"Gap or overlap in {path}")
     for state in _STATES:
         print(f"{state}: {counts[state]} passages, {sizes[state]} bytes")
-    for path in sorted(_loaded(agenda, shipped) - spans.keys()):
-        print(f"Untested (no row): {path}")
+    for path, origin in sorted(_loaded(agenda, shipped).items()):
+        if path not in spans:
+            print(f"Untested (no row): {path}{origin}")
     for error in errors:
         print(error, file=sys.stderr)
     return int(bool(errors))

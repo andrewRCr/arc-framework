@@ -30,7 +30,8 @@ The harness refuses a work folder inside the repository. It keeps tools, builds,
   `Tool installation is incomplete or was made with a different lock`. A damaged install names the failed check and
   gives the install command again.
 - A run builds ARC from the commit it is given. `python3 -m evals.harness build <commit>` makes that build ahead of time
-  and prints where it is.
+  and prints where it is. **Both run the commit's own build scripts on this machine,** outside the sandbox and with your
+  rights. Build only a commit that you trust.
 - Get a trial subscription token with `claude setup-token`. Save it as a regular file outside the repository, owned by
   you and readable only by you. Export its path as `ARC_EVALS_TOKEN_FILE`. The harness says what is wrong with it:
     - not set: `Set ARC_EVALS_TOKEN_FILE to the trial token file`
@@ -83,10 +84,11 @@ python3 -m evals.harness drop practice two-tasks --reason 'The scenario needs a 
   Ignored files and symbolic links are refused under the scenario's own paths, except compiled Python in `__pycache__`.
   A comparison needs a passed gate on its own terms before a counting run starts.
   `--time-limit` limits each trial in seconds. `--parallel` sets how many attempts can run at once and defaults to one.
-- To stop for inspection, start with `--first-trial`. It runs the first trial of each run, using an ARC version
-  first if there is one, then pauses before further trials. The batch also stops admitting attempts at the cap,
-  on a usage limit or after three void attempts in a row. Three unanswered judge calls in a row stop scoring.
-  Already running trials normally finish. There is no separate stop command.
+- To stop for inspection, start with `--first-trial`. It runs the first trial of each run, using an ARC version first if
+  there is one, then pauses before further trials. The batch also stops admitting attempts at the cap, on a usage limit
+  or after three void attempts in a row. Three unanswered judge calls in a row stop scoring. Already running trials
+  normally finish. To stop at once, press Ctrl-C. No trial starts after that, and the running ones are cut short. A
+  restart by name goes on from there.
 - Use `show` to see the recorded usage, cap, stop reason and run status. Resume by batch name after a stop.
   A valid trial keeps its attempt. Unfinished checks or scoring can continue from the record. Two void attempts
   leave a trial missing. A missing judge answer leaves a valid trial unscored for a future resume.
@@ -128,11 +130,14 @@ python3 -m evals.harness drop practice two-tasks --reason 'The scenario needs a 
    A version with `solo = true` has no simulated person, though the scenario has one. `opening_file` names a file
    that holds the opening. `reader = ["<version>", "<file>"]` starts a second session once the first has ended:
    a session of the named `solo` version, given that file from the first one's project as `DOCUMENT.md`. The two
-   make one trial and each has its own attempts. The first can count and leave no such file, and nothing follows.
-   Use `cut` or `keep` to name a repository-relative TOML list under `evals/texts/`, such as
-   [handoff.toml](texts/handoff.toml). Each `[[passages]]` entry has a unique `name`, a project-relative `file`
-   and unique `first` and `last` anchors, both included in the cut. The shared preparer applies the list
-   before the ARC installation commit. `show` reports long cut lines still present in other Markdown.
+   make one trial and each has its own attempts, those of the second under `reader/` in the trial's folder. The first
+   can count and leave no such file, or an empty one, and nothing follows. The second session's project is a new
+   repository that holds `DOCUMENT.md` and `QUESTIONS.md` and nothing else. Leave `QUESTIONS.md` at the root of the
+   named version's prepared project, since a batch is refused without it. That version has no ARC and no `cut`, `keep`
+   or `reader` of its own. Use `cut` or `keep` to name a repository-relative TOML list under `evals/texts/`, such as
+   [handoff.toml](texts/handoff.toml). Each `[[passages]]` entry has a unique `name`, a project-relative `file` and
+   unique `first` and `last` anchors, both included in the cut. The shared preparer applies the list before the ARC
+   installation commit. `show` reports long cut lines still present in other Markdown.
    A trial can count only when it ended in one of `allowed_stops`. An unfinished task can fail the mark and still count.
 
    | Ending             | When a trial ends so                                            |
@@ -270,25 +275,29 @@ Read the scenario's mark and rule with its kept scores. Use the attempt records 
   Return `checks["pass"] = True` on a right trial. A screen runs one version three times and prices a gate and
   comparison if a trial goes wrong. A gate keeps the text for three trials. A comparison needs a matching passed
   gate and runs ten fresh trials each with the text kept and cut on the same list. Follow `rule.md` for other runs.
-- Act on a result only when every repeat agrees. A comparison of ten trials a side is read by its own table instead.
+- Act on a result only when every repeat agrees. A screen, a gate and a comparison each have a rule of their own, and
+  `read` applies it. A gate passes with two right trials of three, for one.
   A result applies to its model, reasoning level and coding tool. Three repeats can show only a large difference.
   A smaller effect is a lead. A version with a missing trial gives counts only, since a planned outcome is unknown.
 - The practice project can show that a part of ARC is broken. It has under 60 lines of code and one user, so it
   can't show that a part isn't needed or isn't worth its cost, or that it works on real work. Fix what fails in every
   trial. Never cut, shorten or skip a part because of a tie, a loss or a clean result there.
+- A review of a real plan or change can improve ARC's reviewer brief and never retires it. A few cases at three trials a
+  side, on one model, are too few for that.
 - `spec`, `task-list` and `first-versions` have been rehearsed and haven't run, and the result of `design` was set aside.
   Each needs a case from finished work before its result can say what the part is worth. Their files are the start for
   one, and each `rule.md` says more.
 - Fresh reviews of unchanged text tell you about that first reading. A second pass or a review of fixes has
   different evidence. A resuming trial gives too little basis to cut a handoff item. One clean trial likewise
   gives too little basis to cut a passage.
-- For a complete plan or code review case, `read` shows per-trial scores and mean shares by number of reads.
-  The comparison matrices show brief minus line, with brief trials down the rows and line trials across the columns.
-  A sensitivity matrix is null when the original pairs disagree about which version trails.
-  To check other findings, use `python3 -m evals.harness review-findings <batch> <scenario/case> <new-folder>`.
-  Give the reader only `findings.csv` and keep `sources.json` private. Run the same command with
-  `--true <file>`, using the existing folder and a text file of whitespace-separated IDs for the findings the reader
-  confirmed, to print the comparison again.
+- For a complete plan or code review case, `read` shows per-trial scores and mean shares by number of reads. The
+  comparison matrices show brief minus line, with brief trials down the rows and line trials across the columns. A
+  sensitivity matrix is null when the original pairs disagree about which version trails. To check other findings, use
+  `python3 -m evals.harness review-findings <batch> <scenario/case> <new-folder>`. The list hides which version raised a
+  finding, but a finding's own words can show it. So write each one again in `findings.csv` as a plain sentence, all in
+  one style, and leave its `id` as it is. Give the reader only that file and keep `sources.json` private. Run the same
+  command with `--true <file>`, using the existing folder and a text file of whitespace-separated IDs for the findings
+  the reader confirmed, to print the comparison again.
 - A reply cannot measure what a person understood from a stop. List every departure from the rule fixed beforehand
   alongside the result so a reader can see what changed.
 
@@ -308,11 +317,17 @@ python3 -m evals.publish check <result>
   that these batches had. Other rows stay. It refuses a rehearsal, and a run that is neither complete nor dropped.
   `set` is the batch's name. A trial's usage is that of the attempt that counted, and `uncounted_tokens` is what its
   other attempts used. A missing trial has neither usage nor checks. Sentences in a check are replaced by their number.
-  A run's `tokens` are those of every attempt, with the ones in trials that never ended.
+  `judged` says for each item whether the judge credited it, without the words it rests on. When a second session read
+  the first one's document, `writer` holds what the first one used, and the trial's own columns hold both together.
+  A run's `tokens` are those of every attempt, with the ones in trials that never ended. Its `counts_only` says why it
+  gives counts and no rate, as `read` decides it. A complete run with a trial that can't be read is refused, and the
+  message names the file. `python3 -m evals.harness resume <batch>` scores a kept trial again when its score is damaged.
 - `fill` writes `README.md` and lines up its tables. `check` fails when `README.md` is not what the account and the
   tables give.
 - Any other `*.csv` in the folder is read as it is. A column whose name starts with `allocated_` holds a share that was
-  worked out and not measured, and each figure from it says `an allocation`.
+  worked out and not measured, and each figure from it says `an allocation`. A column `left_out` gives the reason why a
+  row enters no rate. Each figure from such a table has to say which rows it takes: `left_out=` for those that count,
+  `left_out!=` for the others, or `left_out=@left_out` for all.
 - `prices.toml` holds a `date`, and for each model a table such as `[models.claude-opus-5-6]` with the list price in
   dollars of a million tokens of each kind: `new_input`, `cache_write_5m`, `cache_write_1h`, `cache_write_other`,
   `cache_read` and `output`.
@@ -331,21 +346,23 @@ python3 -m evals.publish check <result>
 
 A filter is `column=value`, `column!=value` or `column>number`. An empty value matches an empty cell. Put quotes around
 a value with a space. `critical+major>0` adds two columns, and `second=@reply` matches where the two columns hold the
-same. `checks.score` is a check inside the `checks` cell. A list there counts as its length, and `=` finds a value in
-it. Any other digit in the account is refused, except in code, where a link leads, in a heading's own number such as
-`2.` and in a list's. A number in words is not caught.
+same. `checks.score` is a check inside the `checks` cell, and `judged` and `writer` are read in the same way. A list
+there counts as its length, and `=` finds a value in it. Any other digit in the account is refused, except in code,
+where a link leads, in a heading's own number such as `2.` and in a list's. A number in words is not caught.
 
 One figure never puts together trials that differ in scenario, case, set, agent model, reasoning level or tool version.
 A total over runs comes from `runs`. Only the table form shows two tool versions, with a row for each. A version gives
-counts only when one of its trials is missing, another model answered in one, or their levels differ. So does a dropped
-run, and its counts give the reason.
+counts only when one of its trials is missing, another model answered in one, or their levels differ. So does a run
+that says why under `counts_only`, such as a dropped one or a comparison with no passed gate on its own terms. The
+counts of a dropped run give the reason.
 
 ## See what evidence each loaded passage has
 
 The [coverage map](texts/coverage.csv) has a row for each passage of ARC's text in five of the files a building session
 loads. `python3 -m evals.harness coverage` checks it against the shipped files, in `packages/arc-framework/arc/`. It
-prints the number and size of the passages in each state, and the loaded files that have no row. It exits 1 when a
-passage has moved out of its row or a size is off, so mend the map with the text.
+prints the number and size of the passages in each state, and each file with no row that a session start loads or can
+point to. A file that ARC doesn't ship is marked as the project's own record, or with the template it is made from. The
+command exits 1 when a passage has moved out of its row or a size is off, so mend the map with the text.
 
 | State                   | Meaning                                                                        |
 | ----------------------- | ------------------------------------------------------------------------------ |

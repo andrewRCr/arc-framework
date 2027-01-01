@@ -13,6 +13,7 @@ def attempt(
     scenario_commit: str, build: arcbuild.Build | None = None, settings: Sequence[str] = ("project",),
     review_commit: str | None = None,
     endpoint: codingtool.Endpoint = codingtool.DEFAULT_ENDPOINT, stop: Callable[[], str | None] | None = None,
+    hold_back: Callable[[], str | None] | None = None,
 ) -> dict:
     """run once in a fresh project copy and publish the row after collecting the evidence"""
     tools = toolset.check()
@@ -35,7 +36,7 @@ def attempt(
         return None
 
     execution = runner.run(launcher.Trial(folder, project, install), [task], experiment, tools=tools,
-                           endpoint=endpoint, seconds=limits.seconds, stop=should_stop)
+                           endpoint=endpoint, seconds=limits.seconds, stop=should_stop, hold_back=hold_back)
     dialog = runner.read(folder, tools)
     sessions = {role: codingtool.read_session(folder / role / "home") for role in codingtool.MODELS}
     tokens = {}

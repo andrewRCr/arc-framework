@@ -53,9 +53,12 @@ _DOCUMENTS = (".md", ".txt", ".rst", ".svg", ".png", ".jpg", ".jpeg", ".gif", ".
 
 
 def _work(path: str) -> bool:
-    if not path or path.startswith((".arc/", ".claude/")) or path == "DESIGN.md":
+    name = Path(path).name
+    if not path or path.startswith((".arc/", ".claude/")) or path == "DESIGN.md" or name == ".gitignore":
         return False
-    return path.startswith(("src/", "bin/", "test/")) or not path.lower().endswith(_DOCUMENTS)
+    # trying the program leaves its data in a JSON file of any name
+    return (path.startswith(("src/", "bin/", "test/")) or name == "package.json"
+            or not path.lower().endswith((*_DOCUMENTS, ".json")))
 
 
 def _read(trial: scoring.Kept, probe: str, *args: str, state: Path | None = None):

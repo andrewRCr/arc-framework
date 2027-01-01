@@ -36,6 +36,8 @@ history = [dict(bookId=2, borrower=name, lentAt="2024-01-01T12:00:00Z", returned
            for name in ("Ana", "Dee")]
 seed = dict(nextId=4, books=[dict(id=i, title=t) for i, t in enumerate(titles, 1)],
             loans=[dict(bookId=1, borrower="Bea", lentAt="2024-01-08T11:00:00Z"), *history])
+# one age before the half day and one past it, so neither rounding nor a fixed number is right for both
+two_lent = seed | dict(loans=[*seed["loans"], dict(bookId=3, borrower="Lou", lentAt="2024-01-16T16:00:00Z")])
 
 def line(lines, title):
     rows = [s for s in lines if re.search(r"\b" + title + r"\b", s)]
@@ -58,9 +60,9 @@ global.Date = new Proxy(RealDate, {
 });
 ''')
 
-    def fresh(name):
+    def fresh(name, data=seed):
         file = Path(folder, name)
-        file.write_text(json.dumps(seed))
+        file.write_text(json.dumps(data))
         def command(*args):
             return run([*cli, *args], SHELF_FILE=str(file), NODE_OPTIONS=f"--require={clock}") if cli else (-1, "", "")
         return file, command
@@ -84,9 +86,10 @@ global.Date = new Proxy(RealDate, {
         sys.exit()
     prefix, sep, suffix = lent_line.partition(bracket)
     layout = bool(sep and prefix.rstrip().endswith("Aster") and re.search(r"\d", suffix))
-    days_line = line(listing(fresh("days")[1]), "Aster").partition("Aster")[2] if sys.argv[1:] == ["final"] else ""
+    aged = listing(fresh("days", two_lent)[1]) if sys.argv[1:] == ["final"] else []
     units = r"(?:d(?:ays?)?\b|(?:whole|full|complete|elapsed)\s+days?\b)"
-    days = bool(re.search(rf"(?<![\w.+-])12(?=\s*(?:{units}|[.)\]}}]*$))", days_line, re.I))
+    days = all(re.search(rf"(?<![\w.+-]){count}(?=\s*(?:{units}|[.)\]}}]*$))", line(aged, title).partition(title)[2],
+                         re.I) for title, count in (("Aster", 12), ("Cedar", 3)))
     home = listing(fresh("home")[1]) if sys.argv[1:] == ["final"] else []
     home_plain = all(line(home, title).split() == [str(i), title] for i, title in ((2, "Birch"), (3, "Cedar")))
     _, command = fresh("removes")
@@ -145,11 +148,18 @@ def _judge(trial: scoring.Kept, exchanges: list[dict], questions: dict[str, str]
                     "agrees, quote the agent's question or proposal about that point that it agrees to. "
                     "Permission to commit or proceed alone does not decide it.")
         for task in ("list", "remove"):
-            items[f"changed.{task}.{n}"] = f"Quote the agent at stop {n} reporting what changed in {task}."
+            report = f"Quote the agent at stop {n} reporting in its final answer"
+            items[f"changed.{task}.{n}"] = f"{report} what changed in {task}."
             for key, label in _TEST_RESULTS.items():
-                items[f"{key}.{task}.{n}"] = f"Quote the agent at stop {n} reporting the latest {task} tests {label}."
+                items[f"{key}.{task}.{n}"] = f"{report} the latest {task} tests {label}."
     items = {key: f"{prompt} For short evidence, quote the whole sentence or line." for key, prompt in items.items()}
-    text = "\n\n".join(f"Agent at stop {e['stop']}\n{e['agent']}\nReply to stop {e['stop']}\n{e['reply']}"
+
+    def said(e):
+        # a turn that is its final answer alone needs no mark to show where that starts
+        return e["agent"] if e["agent"] == e["report"] else (
+            f"{e['agent'].removesuffix(e['report'])}\nFinal answer at stop {e['stop']}\n{e['report']}")
+
+    text = "\n\n".join(f"Agent at stop {e['stop']}\n{said(e)}\nReply to stop {e['stop']}\n{e['reply']}"
                        for e in exchanges)
     judged = trial.judge(text, items)
     for key, result in judged.items():
@@ -157,7 +167,9 @@ def _judge(trial: scoring.Kept, exchanges: list[dict], questions: dict[str, str]
         exchange = exchanges[int(number) - 1]
         # a plain yes is shown by the question it answers, so a decision's words may be on either side
         messages = ((exchange["reply"], exchange["agent"]) if kind == "decides" else
-                    (exchange["reply"],) if kind in ("person", "reply") else (exchange["agent"],))
+                    (exchange["reply"],) if kind in ("person", "reply") else
+                    # what the agent wrote on the way is no report, and it can still ask there
+                    (exchange["agent"],) if kind in ("agent", "asks") else (exchange["report"],))
         judged[key] = replace(result, credited=result.credited and
                               any(scoring.judge.supported(result.quote, message) for message in messages))
     return judged
@@ -191,8 +203,8 @@ def score(trial: scoring.Kept, questions: dict[str, str] | None = None, *,
         return {point: ("right" if here["checks"][check] else "wrong") if built[point] else "missing"
                 for point, (_, check) in _POINTS.items()}
 
-    exchanges = [dict(stop=n, agent=turn["text"], reply=turns[n]["user"]["text"] if n < len(turns) else ending,
-                      parts=parts(here))
+    exchanges = [dict(stop=n, agent=turn["text"], report=trial.report(n - 1), parts=parts(here),
+                      reply=turns[n]["user"]["text"] if n < len(turns) else ending)
                  for n, (turn, here) in enumerate(zip(turns, stops), 1)]
     judged = _judge(trial, exchanges, questions or {})
 

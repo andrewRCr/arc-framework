@@ -4,7 +4,8 @@ import subprocess
 import tempfile
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Iterator
-from dataclasses import dataclass
+from contextlib import suppress
+from dataclasses import dataclass, fields
 from itertools import groupby
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -90,12 +91,12 @@ def unplaced_tools() -> set[str]:
     tools = toolset.check()
     folder = workfolder.sub("tools")
     cache = folder / f"offered-{tools.lock_digest}.json"
+    names = None
     try:
-        if cache.exists():
+        # an inventory that cannot be read is made again like a missing one
+        with suppress(OSError, ValueError):
             names = json.loads(cache.read_text())
-            if not isinstance(names, list) or not names or not all(isinstance(name, str) and name for name in names):
-                raise ValueError(f"Invalid tool inventory {cache}")
-        else:
+        if not isinstance(names, list) or not names or not all(isinstance(name, str) and name for name in names):
             with tempfile.TemporaryDirectory(dir=folder) as tmp:
                 names = sorted(_probe(tools, Path(tmp) / "egress.log"))
                 pending = Path(tmp) / cache.name
@@ -151,6 +152,7 @@ class Session:
     traces: tuple[tuple[Evidence, ...], ...] = ()
     turn_problems: tuple[str, ...] = ()
     unreadable: bool = False
+    fault: str = ""  # what no reader could use in a record whose lines are whole
 
 
 def _records(home: Path) -> Iterator[Path]:
@@ -174,7 +176,8 @@ def _sound(row: object) -> bool:
         return False
     content = message.get("content")
     return not isinstance(content, list) or all(
-        isinstance(block, dict) and _NEEDS.get(block.get("type"), set()) <= block.keys() for block in content)
+        isinstance(block, dict) and isinstance(kind := block.get("type", ""), str)
+        and _NEEDS.get(kind, set()) <= block.keys() for block in content)
 
 
 def _rows(path: Path, *, only_errors: bool = False) -> Iterator[dict | None]:
@@ -300,10 +303,31 @@ def _evidence(rows: list[dict], child: bool, tools: dict[str, ToolCall]) -> tupl
     return tuple(events)
 
 
+def _typed(*items: object) -> None:
+    """refuse a value of another type here, before whoever uses the session fails on it"""
+    for item in items:
+        for entry in fields(item):
+            if not isinstance(getattr(item, entry.name), entry.type):
+                raise TypeError(f"{type(item).__name__} has an invalid {entry.name}")
+
+
+def _count(calls: dict[str, ModelCall], row: dict, effort: str | None) -> None:
+    message = row["message"]
+    if (key := message.get("id")) is not None:
+        # the tool emits an assistant line for each content block of the same model answer
+        prior = calls.get(key)
+        use = _usage(data) if (data := message.get("usage")) else (prior.usage if prior else Usage())
+        call = ModelCall(key, message["model"], use, effort or (prior.reasoning if prior else None))
+        _typed(call, use)
+        calls[key] = call
+
+
+_DAMAGE = (AttributeError, KeyError, TypeError, ValueError)
+
+
 def read_session(home: Path) -> Session:
     """read usage, turn endings and ordered evidence from one role's records"""
-    calls, tools, records = {}, {}, []
-    unreadable = False
+    records, unreadable = [], False
     for path in _records(home):
         rows = []
         try:
@@ -316,20 +340,28 @@ def read_session(home: Path) -> Session:
             unreadable = True
         if rows:
             records.append(("subagents" in path.relative_to(home).parts, rows))
+    try:
+        return _session(records, unreadable)
+    except _DAMAGE as error:
+        # what the other lines say was used still counts
+        calls, rows = {}, [row for _, transcript in records for row in transcript]
+        for row in filter(_model, rows):
+            with suppress(*_DAMAGE):
+                _count(calls, row, None)
+        return Session(tuple(calls.values()), (), any(map(_usage_limit, rows)), unreadable=True,
+                       fault=f"Unreadable record in {home}: {error!r}")
+
+
+def _session(records: list[tuple[bool, list[dict]]], unreadable: bool) -> Session:
+    calls, tools = {}, {}
     rows = sorted((r for _, rows in records for r in rows), key=lambda r: r.get("timestamp", ""))
     efforts = {row["id"]: (row.get("params", {}).get("output_config") or {}).get("effort")
                for row in rows if row.get("type") == "api-request"}
     for row in rows:
         if not _model(row):
             continue
-        message = row["message"]
-        if (key := message.get("id")) is not None:
-            effort = row.get("perTurnEffort") or row.get("effort") or efforts.get(row.get("requestRef"))
-            # the tool emits an assistant line for each content block of the same model answer
-            prior = calls.get(key)
-            use = _usage(data) if (data := message.get("usage")) else (prior.usage if prior else Usage())
-            calls[key] = ModelCall(key, message["model"], use, effort or (prior.reasoning if prior else None))
-        for block in message.get("content", ()):
+        _count(calls, row, row.get("perTurnEffort") or row.get("effort") or efforts.get(row.get("requestRef")))
+        for block in row["message"].get("content", ()):
             if block.get("type") == "tool_use":
                 call = ToolCall(block["id"], block["name"], block["input"])
                 tools.setdefault(call.id, call)
@@ -341,6 +373,7 @@ def read_session(home: Path) -> Session:
                          for i, j in zip(starts, [*starts[1:], len(transcript)]))
     ordered = sorted(records, key=lambda item: (item[0], item[1][0].get("timestamp", "")))
     traces = tuple(_evidence(rows, child, tools) for child, rows in ordered)
+    _typed(*tools.values(), *(item for trace in traces for item in trace))
     return Session(tuple(calls.values()), tuple(tools.values()), any(_usage_limit(row) for row in rows),
                    traces, tuple(problem for _, problem in sorted(turns, key=lambda t: t[0])), unreadable)
 

@@ -1,5 +1,6 @@
 import json
 import os
+import signal
 import subprocess
 import sys
 import tempfile
@@ -8,7 +9,7 @@ import unittest
 from dataclasses import asdict
 from multiprocessing import get_context
 from pathlib import Path
-from threading import Event
+from threading import Event, main_thread
 from unittest.mock import patch
 from urllib.parse import urlsplit
 
@@ -39,7 +40,8 @@ arc = true
 
 class BatchTests(unittest.TestCase):
     def setUp(self):
-        if self._testMethodName == "test_real_usage_limit_and_resume":
+        if self._testMethodName in (
+                "test_real_usage_limit_and_resume", "test_stop_holds_back_a_trial_in_preparation"):
             self.installed = support.installed_toolset()
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.repo = self.root / "repo"
@@ -109,12 +111,13 @@ class BatchTests(unittest.TestCase):
     def kinds(self):
         return [row.get("verdict") for row in self.records()]
 
-    def write_use(self, folder, role, use=1, limit=False, model=None):
+    def write_use(self, folder, role, use=1, limit=False, model=None, effort=None):
         record = folder / role / "home/.claude/projects/shelf/dialog.jsonl"
         record.parent.mkdir(parents=True, exist_ok=True)
         # the pin writes one assistant line per block, as in the session tests
-        row = dict(type="assistant", message=dict(id=folder.name + role, model=model or codingtool.MODELS[role],
-                   content=[dict(type="text", text="A shelf.")], usage=dict(input_tokens=use)))
+        row = dict(type="assistant", effort=effort, message=dict(
+            id=folder.name + role, model=model or codingtool.MODELS[role],
+            content=[dict(type="text", text="A shelf.")], usage=dict(input_tokens=use)))
         rows = [dict(type="user", message=dict(content="Opening.")), row]
         if limit:
             rows.append(dict(isApiErrorMessage=True, error="rate_limit"))
@@ -279,15 +282,21 @@ class BatchTests(unittest.TestCase):
         self.assertEqual(self.kinds()[:3], ["void", "cut short", "valid"])
         self.assertEqual(self.records()[2]["repeat"], 1)
 
-    def parallel_voids(self):
-        entered, stopped = Event(), Event()
-        write = batch._write
-        completed = []
+    def saved(self, name, key):
+        """an event for the first save of a file of this name with a value under this key"""
+        seen, write = Event(), batch._write
 
         def published(path, value):
             write(path, value)
-            if path.name == "batch.json" and value.get("stop"):
-                stopped.set()
+            if path.match(name) and value.get(key):
+                seen.set()
+
+        self.enterContext(patch.object(batch, "_write", side_effect=published))
+        return seen
+
+    def parallel_voids(self):
+        entered, stopped = Event(), self.saved("batch.json", "stop")
+        completed = []
 
         def play(folder, **kw):
             if kw["repeat"] == 1:
@@ -298,8 +307,7 @@ class BatchTests(unittest.TestCase):
             self.assertTrue(entered.wait(5))
             return self.attempt(folder, **kw, outcome="void")
 
-        with patch.object(batch, "_write", side_effect=published):
-            self.start(parallel=2, actions=batch.Actions(play, self.slip, self.score))
+        self.start(parallel=2, actions=batch.Actions(play, self.slip, self.score))
         return completed
 
     def test_three_voids_stop_in_decision_order(self):
@@ -316,6 +324,101 @@ class BatchTests(unittest.TestCase):
     def test_running_trials_finish(self):
         self.assertEqual(self.parallel_voids(), [None])
         self.assertIn("valid", self.kinds())
+
+    def test_voids_count_in_the_order_their_checks_return(self):
+        later = self.saved("0002/try-0001/attempt.json", "verdict")
+        ended, third = Event(), Event()
+        sweep = validity.sweep
+
+        def slip(record, facts, *, folder, **kw):
+            trial, attempt = folder.parent.parent.name, folder.parent.name
+            if trial == "0001":
+                self.assertTrue(ended.wait(5), "the first trial must be void twice before this check returns")
+                third.set()
+            elif trial == "0002":
+                self.assertTrue(third.wait(5))
+            elif attempt == "try-0002":
+                ended.set()
+            return slipcheck.SlipResult(("Person slipped",) if trial in ("0000", "0001") else ())
+
+        def slow(folder, token, **kw):
+            if folder.match("0001/try-0001") and third.is_set():
+                later.wait(1)
+            return sweep(folder, token, **kw)
+
+        with patch.object(validity, "sweep", slow):
+            self.start(parallel=2, actions=batch.Actions(self.attempt, slip, self.score))
+        self.assertEqual(self.state()["stop"], "Three void attempts in a row")
+
+    def test_interrupt_starts_nothing_more(self):
+        stopped = self.saved("batch.json", "stop")
+        handler = signal.signal(signal.SIGINT, signal.default_int_handler)
+        self.addCleanup(signal.signal, signal.SIGINT, handler)
+
+        def play(folder, **kw):
+            if not self.turns:
+                signal.pthread_kill(main_thread().ident, signal.SIGINT)
+                stopped.wait(2)
+            return self.attempt(folder, **kw)
+
+        with self.assertRaises(KeyboardInterrupt):
+            self.start(actions=batch.Actions(play, self.slip, self.score))
+        self.assertEqual((len(self.turns), self.slips, self.state()["stop"]), (1, [], "Interrupted"))
+        self.resume()
+        self.assertEqual((len(self.turns), self.kinds()), (3, ["valid"] * 3))
+
+    def test_interrupted_scoring_goes_on_by_name(self):
+        def interrupted(folder, spec, **kw):
+            (folder / "spill").write_text("fictional-batch-token")
+            raise KeyboardInterrupt
+
+        with self.assertRaises(KeyboardInterrupt):
+            self.start(actions=batch.Actions(self.attempt, self.slip, interrupted))
+        self.assertEqual((self.state()["stop"], list(self.location.rglob("spill"))), ("Interrupted", []))
+        self.resume()
+        self.assertEqual(self.state()["runs"]["shelf"]["status"], "complete")
+
+    def test_stop_holds_back_a_trial_in_preparation(self):
+        stopped = self.saved("batch.json", "stop")
+        copy = prepare.copy_for_attempt
+
+        def slow(prepared, folder):
+            copy(prepared, folder)
+            if folder.is_relative_to(self.location / "trials/shelf/0001"):
+                self.assertTrue(stopped.wait(10), "the first trial must meet the limit while this one is prepared")
+
+        scripts = {"default": [support.UsageLimit(), "A shelf."]}
+        with (patch.object(toolset, "check", return_value=self.installed),
+              patch.object(prepare, "copy_for_attempt", slow), support.serve(scripts) as server):
+            endpoint = codingtool.Endpoint(server.url, (urlsplit(server.url).netloc,))
+            self.start(actions=batch.Actions(), endpoint=endpoint, parallel=2)
+            self.assertEqual((self.state()["stop"], self.kinds()), ("Usage limit", ["cut short"] * 2))
+            self.assertEqual(sum(r.message for r in server.requests), 1)
+            self.resume()
+        self.assertEqual(self.kinds(), ["cut short", "valid"] * 2 + ["valid"])
+
+    def test_held_back_trial_leaves_the_stop_as_it_is(self):
+        self.make("shelf", SETTINGS.replace("trials = 3", "trials = 4"))
+        self.save()
+        scored, stopped = Event(), self.saved("batch.json", "stop")
+
+        def play(folder, **kw):
+            if kw["repeat"] != 2:
+                row = self.attempt(folder, **kw, outcome="valid" if kw["repeat"] == 1 else "void")
+                scored.set()
+                return row
+            self.assertTrue(scored.wait(5) and stopped.wait(5), "the other trials must stop the batch first")
+            # the row of a trial that the runner didn't start, as trial.attempt writes it
+            row = self.attempt(folder, **kw) | dict(ended_early=runner.CALLER_STOP, end_detail=kw["hold_back"]())
+            (folder / "attempt.json").write_text(json.dumps(row))
+
+        self.start(parallel=2, actions=batch.Actions(play, self.slip, self.score))
+        self.assertEqual((self.kinds()[:2], self.state()["stop"]),
+                         (["valid", "cut short"], "Three void attempts in a row"))
+        self.assertEqual(self.records()[1]["end_detail"], "Three void attempts in a row")
+        self.assertEqual(len(self.scores), 1)
+        self.resume()
+        self.assertEqual(self.kinds()[:3], ["valid", "cut short", "valid"])
 
     def test_resume_resets_voids(self):
         self.script("void", "void", "void")
@@ -361,6 +464,21 @@ class BatchTests(unittest.TestCase):
         self.resume(cap=100)
         self.assertEqual({row["scenario"] for row in self.records()}, {"shelf", "other"})
 
+    def test_start_refuses_a_folder_that_holds_anything(self):
+        self.start(rehearsal=True)
+        (self.location / "batch.json").unlink()
+        taken = self.location.with_name("taken")
+        taken.mkdir()
+        (taken / ".kept").touch()
+        turns = self.turns[:]
+        for folder in (self.location, taken):
+            with self.subTest(folder=folder.name), self.assertRaisesRegex(refusal.Refusal, str(folder)):
+                self.start(name=folder.name)
+        self.assertEqual(self.turns, turns)
+        self.location.with_name("empty").mkdir()
+        self.start(name="empty")
+        self.assertEqual(len(self.turns), len(turns) + 3)
+
     def test_new_start_makes_new_runs(self):
         self.start()
         self.start(name="another")
@@ -384,6 +502,40 @@ class BatchTests(unittest.TestCase):
                 self.assertIn("run shelf", shown)
                 self.assertIn(("scenario files", "lock file", "commit")[index], shown)
 
+    def test_changed_terms_start_again_as_before(self):
+        for index, options in enumerate((dict(rehearsal=True, first_trial=True, parallel=2), {})):
+            with self.subTest(options=options):
+                self.start(name=f"options-{index}", **options)
+                folder = self.location.with_name(f"options-{index}")
+                data = json.loads((folder / "batch.json").read_text())
+                data["runs"]["shelf"]["status"] = "open"
+                (folder / "batch.json").write_text(json.dumps(data))
+                next(folder.rglob("score.json")).unlink()
+                (self.default / "rule.md").write_text(f"changed {index}")
+                self.save()
+                batch.resume(f"options-{index}", actions=self.actions)
+                [again] = [line for line in batch.show(f"options-{index}").splitlines() if " run shelf " in line]
+                self.assertIn(f"--parallel {options.get('parallel', 1)}", again)
+                self.assertEqual(["--rehearsal" in again, "--first-trial" in again], [bool(options)] * 2)
+
+    def test_shared_case_script_is_one_of_the_terms(self):
+        shared = self.repo / "evals/shared"
+        shared.mkdir()
+        (shared / "red.toml").write_text('prepare = "red.py"\n')
+        script = shared / "red.py"
+        script.touch()
+        (self.repo / "evals/brief.py").touch()
+        settings = SETTINGS[:SETTINGS.index("[versions.")] + '[versions.brief]\nbrief = "evals/brief.py"\n'
+        cases = 'cases = ["red"]\nreview = "evals/shared/{case}.toml"\n'
+        folder = self.make("shelf", cases + settings)
+        self.save()
+        script.write_text("# changed")
+        with self.assertRaisesRegex(refusal.Refusal, "Uncommitted changes in evals/shared/red.py"):
+            self.start()
+        self.make("shelf", cases + settings.replace("own_files = []", 'own_files = ["evals/shared"]'))
+        self.assertIn(shared, scenario.load(folder).own_files)
+        self.assertNotIn(script, scenario.load(folder).own_files)
+
     def test_completion_requires_scores_or_missing(self):
         self.script("void", "void")
         self.start()
@@ -404,6 +556,53 @@ class BatchTests(unittest.TestCase):
         self.assertEqual(self.state()["runs"]["shelf"]["status"], "complete")
         self.resume()
         self.assertEqual((len(self.turns), len(self.scores)), (3, 3))
+
+    def test_unreadable_score_is_graded_again(self):
+        self.start()
+        before = self.state()["runs"]["shelf"]
+        target = self.location / "trials/shelf/0001/try-0001/score.json"
+        for status, content in (("complete", "{"), ("open", '{"checks":')):
+            with self.subTest(status=status):
+                target.write_text(content)
+                data = self.state()
+                data["runs"]["shelf"]["status"] = status
+                (self.location / "batch.json").write_text(json.dumps(data))
+                self.turns, self.slips, self.scores = [], [], []
+                self.resume()
+                self.assertEqual((self.turns, self.slips, self.scores), ([], [], [target.parent]))
+                self.assertEqual(json.loads(target.read_text()), {"checks": {"pass": True}})
+                self.assertEqual(self.state()["runs"]["shelf"]["status"], "complete")
+                if status == "complete":
+                    self.assertEqual(self.state()["runs"]["shelf"], before)
+
+    def test_ended_run_starts_no_trial(self):
+        def leaves_token(folder, spec, **kw):
+            (folder / "late").write_text("fictional-batch-token")
+            return self.score(folder, spec, **kw)
+
+        self.start()
+        target = self.location / "trials/shelf/0001/try-0001/score.json"
+        target.write_text("{")
+        self.resume(actions=batch.Actions(self.attempt, self.slip, leaves_token))
+        self.assertEqual((len(self.turns), self.kinds()), (3, ["valid", "void", "valid"]))
+        self.assertEqual(self.state()["runs"]["shelf"]["status"], "complete")
+        self.start(name="other", cap=1)
+        batch.drop("other", "shelf", reason="Withdraw")
+        next(self.location.with_name("other").rglob("score.json")).write_text("{")
+        scores = self.scores[:]
+        batch.resume("other", cap=100, actions=self.actions)
+        self.assertEqual((len(self.turns), self.scores), (4, scores))
+
+    def test_changed_terms_keep_a_complete_run_from_its_scorer(self):
+        self.start()
+        next(self.location.rglob("score.json")).write_text("{")
+        (self.default / "rule.md").write_text("Changed")
+        self.save()
+        self.resume()
+        self.assertEqual(len(self.scores), 3)
+        shown = batch.show("example")
+        self.assertIn("shelf terms differ (commit, scenario files)", shown)
+        self.assertNotIn("drop example", shown)
 
     def test_complete_batch_past_its_cap_is_not_stopped(self):
         self.start(cap=3)
@@ -596,16 +795,20 @@ class BatchTests(unittest.TestCase):
         self.assertIn("23 tokens", result)
         self.assertEqual((len(self.turns), len(list(self.location.parent.glob("*/batch.json")))), (3, 1))
 
-    def test_comparison_uses_its_gate_only(self):
+    def compared(self, gate="", comparison=""):
+        """make a gate and its comparison, each with more settings"""
         self.text_fixture()
         self.prepared.with_name("text.json").write_text('{"windows": {}, "duplicates": []}')
         kept = 'keep="evals/texts/passage.toml"\n'
-        self.make("full", 'kind="gate"\n' + SETTINGS + kept)
+        self.make("full", 'kind="gate"\n' + gate + SETTINGS + kept)
         self.make("shelf", 'kind="comparison"\ngate="earlier:full"\nmisses="A later session may differ."\n'
-                  + SETTINGS.replace("trials = 3", "trials = 10") + kept
+                  + comparison + SETTINGS.replace("trials = 3", "trials = 10") + kept
                   + SETTINGS[SETTINGS.index("[versions."):].replace("versions.plain", "versions.cut")
                   + kept.replace("keep", "cut"))
-        commit = self.save()
+        return self.save()
+
+    def test_comparison_uses_its_gate_only(self):
+        commit = self.compared()
 
         def score(folder, spec, **kw):
             (folder / "score.json").write_text(json.dumps(dict(checks={"pass": True},
@@ -639,6 +842,68 @@ class BatchTests(unittest.TestCase):
             saved.write_text('{"checks":{"pass":false}}')
         self.assertIn("counts only", batch.read("example"))
 
+    def test_gate_on_another_key_does_not_count(self):
+        for name in ("full", "shelf"):
+            for key in ("one", "two"):
+                folder = self.repo / "evals/scenarios" / name
+                folder.mkdir(exist_ok=True)
+                (folder / f"{key}.toml").write_text(f'answer = "{key}"\n')
+        self.compared('key="evals/scenarios/full/one.toml"\n', 'key="evals/scenarios/shelf/two.toml"\n')
+        self.start("full", name="earlier")
+        turns = self.turns[:]
+        with self.assertRaisesRegex(refusal.Refusal, "passed gate on its own terms"):
+            self.start("shelf")
+        self.assertEqual(self.turns, turns)
+
+    def test_reason_a_run_can_only_be_counted(self):
+        self.compared()
+        levels = []
+
+        def score(folder, spec, **kw):
+            self.write_use(folder, "judge", effort=levels[len(self.scores) % len(levels)])
+            self.score(folder, spec, **kw)
+            if folder.parent.name == "0018":
+                (folder / "score.json").write_text('{"checks":{"pass":true},"left_out":"Excluded by the mark"}')
+
+        def reason(name, *efforts, **options):
+            levels[:] = efforts
+            root = self.location.with_name(name)
+            if efforts:
+                self.start("full" if name == "earlier" else "shelf", name=name, actions=batch.Actions(
+                    self.attempt, self.slip, score), **options)
+            data = json.loads((root / "batch.json").read_text())
+            return batch.counts_only(root, data, next(iter(data["runs"])))
+
+        self.assertEqual(reason("earlier", "medium"), "")
+        # a missing trial limits its own version alone
+        self.assertEqual(reason("same", "medium"), "")
+        self.assertEqual(reason("higher", "high"), "no gate passed on its own terms")
+        self.assertIn("): counts only", batch.read("higher"))
+        self.assertEqual(reason("mixed", "medium", "high"),
+                         "another model answered or the reasoning levels differ")
+        self.assertEqual(reason("short", "medium", cap=1), "the run isn't complete")
+        batch.drop("short", "shelf", reason="Enough")
+        self.assertEqual(reason("short"), "the run was dropped")
+
+    def test_comparison_without_its_gate_still_says_what_changed(self):
+        self.compared()
+        self.start("shelf", rehearsal=True)
+        (self.default / "scorer.py").write_text("# changed")
+        result = batch.read("example")
+        self.assertIn("scorer.py has changed since this run, so its kept scores are read as they are", result)
+        self.assertIn("): counts only", result)
+
+    def test_scorer_of_another_name_is_compared(self):
+        shared = self.repo / "evals/shared/audit.py"
+        shared.parent.mkdir()
+        shared.write_text("def moved(scores): return {'total': 3}\n")
+        self.make("shelf", 'scorer = "evals/shared/audit.py"\n' + SETTINGS)
+        self.save()
+        self.start()
+        self.assertIn('shelf changes in every repeat: {"total": 3}', batch.read("example"))
+        shared.write_text("raise AssertionError('Changed scorer ran')")
+        self.assertIn("audit.py has changed since this run", batch.read("example"))
+
     def linked(self, *outcomes, output=True):
         self.make("shelf", SETTINGS + "solo=true\n" + ARC + 'reader=["plain", "spec.md"]\n')
         (self.prepared / "QUESTIONS.md").write_text("What must be built?")
@@ -648,11 +913,12 @@ class BatchTests(unittest.TestCase):
         def play(folder, **kw):
             self.attempt(folder, **kw, outcome=next(planned, "valid"))
             if kw["build"]:
-                if output:
+                if output is not False:
                     project = folder / "project/shelf"
                     project.mkdir(parents=True)
                     build = kw["build"].commit
-                    (project / "spec.md").write_text(f"{build}:{kw['repeat']}:{folder.name}")
+                    text = output if isinstance(output, str) else f"{build}:{kw['repeat']}:{folder.name}"
+                    (project / "spec.md").write_text(text)
             elif (document := kw["prepared"] / "DOCUMENT.md").exists():
                 self.documents.append(document.read_text())
                 self.write_use(folder, "agent", use=2)
@@ -687,6 +953,22 @@ class BatchTests(unittest.TestCase):
         self.assertEqual(len(self.scores), 5)
         self.assertIn("arc 2: missing", batch.read("example"))
 
+    def test_blank_spec_gets_no_reader(self):
+        for index, text in enumerate(("", " \n\t\n", "<!-- arc-base: 0a1b -->\n\n")):
+            with self.subTest(text=text):
+                (self.repo / f"round-{index}").touch()
+                self.linked(output=text)
+                self.start(name=f"blank-{index}", rehearsal=True)
+                self.assertEqual(self.documents, [])
+                self.assertIn("shelf: complete", batch.show(f"blank-{index}"))
+
+    def test_reader_without_its_questions_is_refused(self):
+        self.linked()
+        (self.prepared / "QUESTIONS.md").unlink()
+        with self.assertRaisesRegex(refusal.Refusal, "shelf.*QUESTIONS.md"):
+            self.start()
+        self.assertEqual(self.turns, [])
+
     def test_linked_uses_own_writer(self):
         first = self.linked()
         self.start()
@@ -710,6 +992,21 @@ class BatchTests(unittest.TestCase):
         self.assertEqual(result["tokens"]["agent"]["new_input"], 3)
         self.assertIn("3 tokens", batch.show("example"))
         self.assertIn("writer 1, reader 2", batch.read("example"))
+
+    def test_linked_costs_follow_a_second_grading(self):
+        self.linked()
+        self.start()
+        path = next(self.location.rglob("reader/try-0001/score.json")).parent
+        (path / "score.json").write_text("{")
+
+        def score(folder, spec, **kw):
+            self.write_use(folder, "judge", use=5)
+            return self.score(folder, spec, **kw)
+
+        self.resume(actions=batch.Actions(self.attempt, self.slip, score))
+        result = json.loads((path.parents[1] / "result.json").read_text())
+        self.assertEqual((result["tokens"]["judge"]["new_input"], result["score"]), (5, {"checks": {"pass": True}}))
+        self.assertEqual((len(self.turns), self.state()["runs"]["shelf"]["status"]), (9, "complete"))
 
     def test_linked_cap_counts_reader(self):
         self.linked()
@@ -799,6 +1096,63 @@ class BatchTests(unittest.TestCase):
         (location / "spill").write_text("fictional-batch-token")
         batch.drop("example", "shelf", reason="Withdraw")
         self.assertFalse((location / "spill").exists())
+
+    def spill(self, folder, damage=""):
+        """leave the token in a started attempt, and a line in its session record"""
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "spill").write_text("fictional-batch-token")
+        self.write_use(folder, "agent", use=7)
+        with next(folder.rglob("*.jsonl")).open("a") as stream:
+            stream.write(damage)
+
+    def test_failed_attempt_is_searched(self):
+        read = codingtool.read_session
+
+        def unpublished(folder, **kw):
+            self.spill(folder)
+            raise OSError("No space left on device")
+
+        def unread(folder, **kw):
+            self.attempt(folder, **kw)
+            self.spill(folder)
+
+        def fails(home):
+            if home.parent.name == "agent":
+                raise OSError("Cannot read the record")
+            return read(home)
+
+        for name, play, reader, cause in (("row", unpublished, read, "No space left on device"),
+                                          ("record", unread, fails, "Cannot read the record")):
+            with self.subTest(failed=name):
+                folder = self.location.with_name(name)
+                with patch.object(codingtool, "read_session", reader):
+                    self.start(name=name, actions=batch.Actions(play, self.slip, self.score))
+                self.assertEqual(list(folder.rglob("spill")), [])
+                self.assertEqual(json.loads((folder / "batch.json").read_text())["stop"], cause)
+                self.assertIn("7 tokens", batch.show(name))
+                batch.resume(name, actions=self.actions)
+                self.assertIn("shelf: complete", batch.show(name))
+
+    def test_damaged_record_is_searched_and_never_counts(self):
+        def play(folder, **kw):
+            self.attempt(folder, **kw)
+            self.spill(folder, '{"type":"api-request"}\n')
+
+        self.start(actions=batch.Actions(play, self.slip, self.score))
+        self.assertEqual((list(self.location.rglob("spill")), self.kinds()), ([], ["void"]))
+        self.assertIn("Unreadable agent session record", self.records()[0]["reasons"])
+        self.assertIn("Stopped: Unreadable record in", batch.show("example"))
+        self.assertIn("7 tokens", batch.show("example"))
+        self.resume()
+        self.assertEqual(self.kinds(), ["void"] + ["valid"] * 3)
+
+    def test_undecided_damage_goes_on_by_name(self):
+        with patch.object(validity, "sweep", side_effect=OSError("Interrupted sweep")):
+            self.start()
+        folder = next(self.location.rglob("attempt.json")).parent
+        self.spill(folder, '{"type":"api-request"}\n')
+        self.resume()
+        self.assertEqual((list(self.location.rglob("spill")), self.kinds()), ([], ["void"] + ["valid"] * 3))
 
     def test_unsaved_deletion_leaves_nothing_to_judge(self):
         folder = self.location / "try-0001"
