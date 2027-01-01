@@ -96,8 +96,14 @@ checks, reviews and branch rules explain a hold and never permit a merge. They d
 check. An approval ends only when something it covers changes, and the same handle or request goes through once any other
 cause clears. ADR-054 records the four decisions, and ADR-051 carries a dated amendment on what an approval binds.
 
-**Deviations.** One criterion is met with a deviation. The integration and end-to-end tests that script GitHub's answers
-name its merge states too, since they run the GitHub adapter itself. The steps' own tests use a fake of the port.
+**Deviations.** Three criteria are met with a deviation:
+
+- The integration and end-to-end tests that script GitHub's answers name its merge states too, since they run the GitHub
+  adapter itself. The steps' own tests use a fake of the port.
+- A stop's text names the first five failed checks, unfinished checks, threads and reviewers, and counts the rest of
+  each, so a long list leaves room for what to do next. Its JSON names every one.
+- While a check is still running, the wait does not end early for a merge queue or a forbidden method. It ends when the
+  check does, and the next command names the queue or the method.
 
 **Amendments.** A1 to A3 are in the spec's log and are delivered: an open review is named before an Errand's clean base
 merge, a merge result counts a new approval only where one ended, and an undone change keeps its approval.
@@ -105,7 +111,8 @@ merge, a merge result counts a new approval only where one ended, and an undone 
 **Left open.** The design's Non-Goals and Limits name what this does not cover. The main ones are a delivery stack's last
 merge on an account that may bypass the rules, and a change made in the moment between the last read and the merge. One
 Non-Goal no longer holds as written: a design unit that a person merged on the host without a checkpoint can now be
-finished, since its integration confirms that merge and archives the unit. Keeping an approval across a clean base merge
-belongs to `merge-approval-carry`.
+finished, since its integration confirms that merge and says what is left to do. Reading reviews in a repository whose
+name looks like a number still fails, as it did before, and is captured as an Errand. Keeping an approval across a clean
+base merge belongs to `merge-approval-carry`.
 
 ---
