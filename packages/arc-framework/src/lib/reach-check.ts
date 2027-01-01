@@ -5,6 +5,7 @@ import { join, relative, resolve, sep } from "node:path";
 import { load } from "js-yaml";
 import { parseCLI, type TestSpecification } from "vitest/node";
 
+import { readChangedPaths } from "./git/changed-paths.js";
 import type { GitExec } from "./git/exec.js";
 import { localVitestTierArguments } from "./local-vitest-runner.js";
 import { closeVitestController } from "./vitest-closing.js";
@@ -14,6 +15,8 @@ import {
   ReachDeclarationSchema, resolveReachForm, selectionPathsChanged, selectReachSuites,
   type ReachDeclaration, type ReachFiles, type ReachSelection,
 } from "./vitest-reach.js";
+
+export { readChangedPaths } from "./git/changed-paths.js";
 
 /** Where a reach check runs and what it was given. */
 export interface ReachCheckInput {
@@ -134,23 +137,6 @@ export async function selectReachCheck(declaration: ReachDeclaration,
   const form = resolveReachForm(input.env[declaration.ask], { hasBase: base !== undefined, selectionChanged });
   return selectReachSuites(declaration, createReachFiles(input.checkoutRoot),
     { form, changed, environment: input.env });
-}
-
-/**
- * Read a change's paths, deletions included, from its base to its tree, or to the working tree when it names none.
- * @param git - Git process boundary
- * @param checkoutRoot - Repository root
- * @param base - Commit the change starts from
- * @param tree - Tree the change ends at
- * @returns Repository-relative paths
- */
-export async function readChangedPaths(git: GitExec, checkoutRoot: string, base: string,
-  tree: string | undefined): Promise<string[]> {
-  // without a tree the read covers uncommitted files, where a person's submodule setting holds
-  const { stdout } = await git("git", ["diff", "--name-only", "--no-renames",
-    ...tree === undefined ? [] : ["--ignore-submodules=none"], "-z", "--end-of-options", base,
-    ...tree === undefined ? [] : [tree], "--"], { cwd: checkoutRoot });
-  return stdout.split("\0").filter(path => path !== "");
 }
 
 /** Whether the check's own entry in the check declaration differs between the base and the tree. */

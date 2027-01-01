@@ -17,3 +17,8 @@ A caller that shows a person these terms keeps the digest and compares it with a
 change it. Any other change to the list or the limit does, except that two Unicode spellings of one text share a digest.
 
 Patterns are matched by `matchesGlob` in `../change-facts.ts`, against the whole path from the repository root.
+
+`change-range.ts` reads the paths a change touches and its size, both from its merge base to its head. It judges neither,
+and says when the history gives no single merge base. `change-size.ts` counts the lines. Where Git gives no count for a
+file whose content is text, as a person's attributes can make it do, the size is not known. A binary file counts as a path
+and as no lines.
