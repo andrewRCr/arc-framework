@@ -52,6 +52,7 @@ describe("Errand final-plan composition", () => {
     expect(composeErrandFinalPlan({
       drift: { ...drift, headOid: oid("d") },
       target,
+      baseBranch: "main",
       feasibility: { state: "clean", base: oid("b"), head: target.headSha },
       admission,
     })).toMatchObject({
@@ -65,6 +66,7 @@ describe("Errand final-plan composition", () => {
     expect(composeErrandFinalPlan({
       drift,
       target,
+      baseBranch: "main",
       feasibility: { state: "clean", base: oid("b"), head: target.headSha },
       admission,
     })).toMatchObject({
@@ -90,6 +92,7 @@ describe("Errand final-plan composition", () => {
         integrationEvidence: { ...drift.integrationEvidence, coverage },
       },
       target,
+      baseBranch: "main",
       feasibility: { state: "clean", base: oid("b"), head: target.headSha },
       admission: {
         ...admission,
@@ -115,6 +118,7 @@ describe("Errand final-plan composition", () => {
         },
       },
       target,
+      baseBranch: "main",
       feasibility: {
         state: "substantive-conflict",
         base: oid("b"),
@@ -141,6 +145,7 @@ describe("Errand final-plan composition", () => {
         },
       },
       target,
+      baseBranch: "main",
       feasibility: {
         state: "regenerable-conflict",
         base: oid("b"),

@@ -1,5 +1,6 @@
 /** the host's answer on an approved Errand's merge, read last before it is sent, and what each answer gives the merge command */
 
+import type { CanonicalDigest } from "../../lib/kernel/index.js";
 import type { AcceptedReviewRisk } from "../../lib/store/kinds/review/decision/accepted-stop-schema.js";
 import type { RequiredChecksObservationResult } from "../review-gate/checks-await.js";
 import type { MergeMethod } from "../review-gate/merge-method.js";
@@ -16,6 +17,8 @@ export interface PlannedErrandMerge {
   request: ErrandMergeRequest;
   target: IntegrationMergeTarget;
   method: MergeMethod;
+  /** the host policy the method was resolved under, which can change while the method still holds */
+  policyFingerprint: CanonicalDigest;
   final: Extract<ErrandMergeFinalPlan, { status: "available" }>;
 }
 

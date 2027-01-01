@@ -54,8 +54,9 @@ export interface Arranged {
   overrides?: Partial<IntegrationMergeDependencies>;
 }
 
-export function planned(current: IntegrationMergeTarget): Extract<IntegrationFinalPlan, { status: "available" }> {
-  return { status: "available", target: current, baseOid: BASE, plan: { state: "proceed" },
+/** a plan that goes ahead. an Errand's plan also names the branch it fetched. */
+export function planned(current: IntegrationMergeTarget): Extract<IntegrationFinalPlan, { status: "available" }> & { baseBranch: string } {
+  return { status: "available", target: current, baseOid: BASE, baseBranch: "main", plan: { state: "proceed" },
     observation: { movement: "disjoint", integrationEvidenceComplete: true, feasibility: { state: "clean", base: BASE, head: current.headSha },
       admission: { state: "mergeable", repository: current.repository, changeRequest: current.pullRequest, baseRef: current.baseRef,
         base: BASE, head: current.headSha } } };

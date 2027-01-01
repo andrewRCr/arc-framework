@@ -26,7 +26,10 @@ export function approvedErrand({ overrides = {}, ...arranged }: ErrandArranged =
     refreshTarget: asked => at.refreshTarget(asked),
     observeChecks: asked => at.observeChecks(asked),
     resolveMergeMethod: (repository, baseRef) => at.resolveMergeMethod(repository, "non-delivery", baseRef),
-    readFinalPlan: async (asked, answer) => ({ ...await at.readFinalPlan(asked, answer), headContainsBase: arranged.headContainsBase ?? undefined }),
+    readFinalPlan: async (asked, answer) => {
+      const final = await at.readFinalPlan(asked, answer);
+      return final.status === "unavailable" ? final : { ...final, baseBranch: "main", headContainsBase: arranged.headContainsBase ?? undefined };
+    },
     hostMerge: at.hostMerge,
     releaseLock: async asked => {
       const { state, diagnostics = [] } = await at.releaseLock(asked);

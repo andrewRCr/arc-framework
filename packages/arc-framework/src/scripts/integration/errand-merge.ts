@@ -24,7 +24,7 @@ import { AcceptedReviewRiskSchema, type AcceptedReviewRisk } from "../../lib/sto
 import type { MergeLockReleaseEnvelope } from "../review-gate/merge-lock-command-envelope.js";
 import { describeLockRefusal, lockAgainRemedy, lockRefusalChange, type LockDiagnostics } from "../review-gate/merge-lock-refusal.js";
 import type { MergeLockTransitionRequest } from "../review-gate/merge-lock.js";
-import type { MergeMethod, MergeMethodResolveResult } from "../review-gate/merge-method.js";
+import type { MergeMethodResolveResult } from "../review-gate/merge-method.js";
 import { BEHIND_HEAD_PLAN, CheckpointHostEvidenceSchema, type CheckpointHostMergePort } from "./checkpoint-host-merge.js";
 import { CheckpointMovementObservationSchema, type CheckpointMovementObservation, type CheckpointMovementPlan } from "./checkpoint.js";
 import {
@@ -241,6 +241,8 @@ export type ErrandMergeFinalPlan =
       readonly status: "available";
       readonly target: IntegrationMergeTarget;
       readonly baseOid: string;
+      /** the branch the base was fetched from, since two branches can sit at one commit */
+      readonly baseBranch: string;
       readonly observation: CheckpointMovementObservation;
       readonly plan: CheckpointMovementPlan;
       /** whether the head already contains the base, where the movement read said */
@@ -636,7 +638,7 @@ Promise<Step<{ identity: ErrandMergeRequest["identity"]; target: IntegrationMerg
 
 /** resolve the merge method, where it is still the approved one */
 async function resolveApprovedMethod(request: ErrandMergeRequest, target: IntegrationMergeTarget, dependencies: ErrandMergeDependencies):
-Promise<Step<{ method: MergeMethod }>> {
+Promise<Step<Pick<PlannedErrandMerge, "method" | "policyFingerprint">>> {
   const resolved = await dependencies.resolveMergeMethod(target.repository, target.baseRef);
   if (resolved.state === "blocked" && !forbidsMethod(resolved)) {
     return { stopped: operationFailedResult(request, "merge-method-resolution-failed",
@@ -652,7 +654,7 @@ Promise<Step<{ method: MergeMethod }>> {
     return { stopped: invalidatedResult(request, "merge-method-moved", "The configured merge method is no longer the approved one.", target, null,
       { observedMethod: resolved }) };
   }
-  return { method: resolved.method };
+  return { method: resolved.method, policyFingerprint: resolved.policyFingerprint };
 }
 
 /** the result for a plan the merge command does not act on */
@@ -720,39 +722,57 @@ Promise<Step<Pick<PlannedErrandMerge, "final">>> {
   return final.plan.state === "reconcile" ? { stopped: reconcileResult(request, final, final.plan) } : { final };
 }
 
+/** what the merge command has read by the time it would lift the draft lock */
+export interface ApprovedErrandMerge {
+  readonly merge: PlannedErrandMerge;
+  /** the Errand as it was read last, after the host answered */
+  readonly identity: ErrandMergeRequest["identity"];
+  readonly closure: ReviewClosure | undefined;
+  /** the check reading the host's answer went by, which can be later than the command's own */
+  readonly checks?: RequiredChecksObservationResult;
+  readonly note?: string;
+}
+
+/** make every read of an approved merge that comes before its lock is lifted, where none of them stops it */
+export async function readApprovedMerge(request: ErrandMergeRequest, dependencies: ErrandMergeDependencies,
+  observeAfterBaseMove = false): Promise<Step<ApprovedErrandMerge>> {
+  const { stopped: changed, identity: approved, target } = await readApproved(request, dependencies);
+  if (changed !== undefined) return { stopped: changed };
+  const { stopped: unresolved, method, policyFingerprint } = await resolveApprovedMethod(request, target, dependencies);
+  if (unresolved !== undefined) return { stopped: unresolved };
+  const { stopped: unplanned, final } = await planApproved(request, target, dependencies);
+  if (unplanned !== undefined) return { stopped: unplanned };
+  const closure = await dependencies.readClosure(approved, final.target, final.baseOid);
+  if (closure !== undefined && closure.blockers.length > 0) return { stopped: errandClosureRefusal(request, final, closure) };
+  if (observeAfterBaseMove) return { stopped: errandBaseObservationRetry(request, final) };
+  const merge = { request, target, method, policyFingerprint, final };
+  const { stopped, note, checks } = await stopOnHostAnswer(merge, { lockLifted: false, checks: await dependencies.observeChecks(target) }, dependencies);
+  if (stopped !== undefined) return { stopped };
+  let identity: ErrandMergeRequest["identity"];
+  try {
+    identity = await dependencies.readCurrentIdentity();
+  } catch (error) {
+    return { stopped: observationFailureResult(request, error, "identity-observation-failed", final.target, final.baseOid) };
+  }
+  const moved = validateErrandMergeBinding(request, { identity, target: final.target, baseOid: final.baseOid });
+  return moved === null ? { merge, identity, closure, checks, note } : { stopped: moved };
+}
+
 async function runErrandMerge(request: ErrandMergeRequest, dependencies: ErrandMergeDependencies,
   observeAfterBaseMove = false): Promise<ErrandMergeResult> {
   // the landed head is read first, because a close after it retires the identity a replay would otherwise need
   const existing = await dependencies.readMerged(request.approvedTarget);
   if (existing.merged) return mergedResult(request, existing.providerMergeId, dependencies, existing);
-  const { stopped: changed, identity, target } = await readApproved(request, dependencies);
-  if (changed !== undefined) return changed;
-  const { stopped: unresolved, method } = await resolveApprovedMethod(request, target, dependencies);
-  if (unresolved !== undefined) return unresolved;
-  const { stopped: unplanned, final } = await planApproved(request, target, dependencies);
-  if (unplanned !== undefined) return unplanned;
-  const closure = await dependencies.readClosure(identity, final.target, final.baseOid);
-  if (closure !== undefined && closure.blockers.length > 0) return errandClosureRefusal(request, final, closure);
-  if (observeAfterBaseMove) return errandBaseObservationRetry(request, final);
-  const merge = { request, target, method, final };
-  const { stopped, note } = await stopOnHostAnswer(merge, { lockLifted: false, checks: await dependencies.observeChecks(target) }, dependencies);
-  if (stopped !== undefined) return stopped;
-  let current: ErrandMergeRequest["identity"];
-  try {
-    current = await dependencies.readCurrentIdentity();
-  } catch (error) {
-    return observationFailureResult(request, error, "identity-observation-failed", final.target, final.baseOid);
-  }
-  return validateErrandMergeBinding(request, { identity: current, target: final.target, baseOid: final.baseOid })
-    ?? sendErrandMerge(merge, current, { acceptedRisk: standingAcceptedRisk(closure), note }, dependencies);
+  const { stopped, merge, identity, closure, note } = await readApprovedMerge(request, dependencies, observeAfterBaseMove);
+  return stopped ?? sendErrandMerge(merge, identity, { acceptedRisk: standingAcceptedRisk(closure), note }, dependencies);
 }
 
-/** keep the host's note if the merge can go ahead, or restore the draft lock before reporting a stop */
+/** keep the host's note and the check reading it went by if the merge can go ahead, or restore the draft lock before reporting a stop */
 async function stopOnHostAnswer(merge: PlannedErrandMerge, reading: { lockLifted: boolean; checks?: RequiredChecksObservationResult },
-  dependencies: ErrandMergeDependencies): Promise<{ stopped?: ErrandMergeStop; note?: string }> {
+  dependencies: ErrandMergeDependencies): Promise<{ stopped?: ErrandMergeStop } & Pick<ApprovedErrandMerge, "checks" | "note">> {
   const { request, target, final } = merge;
-  const { outcome, mergeLock } = await askErrandHost(merge, reading, dependencies.hostMerge);
-  if (outcome.outcome === "proceed") return { note: outcome.note };
+  const { outcome, mergeLock, checks } = await askErrandHost(merge, reading, dependencies.hostMerge);
+  if (outcome.outcome === "proceed") return { note: outcome.note, checks };
   if (outcome.outcome === "target-moved") {
     const { liveTarget, detail } = describeMovedTarget(target, outcome);
     const stopped = invalidatedResult(request, "target-moved", boundedDetail(detail, "The pull request moved after the approval."), liveTarget, final.baseOid);
@@ -920,9 +940,9 @@ function errandBaseObservationRetry(request: ErrandMergeRequest,
 }
 
 function errandClosureRefusal(request: ErrandMergeRequest, final: Extract<ErrandMergeFinalPlan, { status: "available" }>,
-  closure: ReviewClosure): ErrandMergeResult {
+  closure: ReviewClosure): ErrandMergeStop {
   const detail = closure.blockers[0]?.remedy ?? "Finish the launched review before merging.";
-  return ErrandMergeResultSchema.parse({
+  return parseStop({
     ...errandResultFrame(request),
     state: "review-closure-open", nextAction: "retry", closure, detail,
     coordinates: { observedTarget: final.target, observedBaseOid: final.baseOid },

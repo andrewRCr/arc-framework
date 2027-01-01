@@ -82,6 +82,13 @@ export interface HostMergeInput {
   checks?: RequiredChecksObservationResult | (() => Promise<RequiredChecksObservationResult>);
 }
 
+/** an outcome, with the check reading it weighed. results print parts of the outcome, so the reading stays beside it. */
+export interface HostMergeAnswer {
+  outcome: HostMergeOutcome;
+  /** the step's own reading, or the later one that an explained hold took; absent where no reading was weighed */
+  checks?: RequiredChecksObservationResult;
+}
+
 type TargetMoved = Extract<HostMergeOutcome, { outcome: "target-moved" }>;
 
 /** an answer that names its branch, as every verdict but a pending one does */
@@ -169,10 +176,16 @@ async function weighUnsettledChecks(
   }
 }
 
-async function weighChecks(reading: SettledReading, context: ReadingContext): Promise<HostMergeOutcome> {
-  const { verdict } = reading;
+async function weighChecks(reading: SettledReading, context: ReadingContext): Promise<HostMergeAnswer> {
   const { checks: given } = context.input;
   const checks = typeof given === "function" ? await given() : given;
+  return { outcome: await weighReading(checks, reading, context), checks };
+}
+
+async function weighReading(
+  checks: RequiredChecksObservationResult | undefined, reading: SettledReading, context: ReadingContext,
+): Promise<HostMergeOutcome> {
+  const { verdict } = reading;
   switch (checks?.state) {
     case undefined:
     case "green":
@@ -197,13 +210,13 @@ function mostRecentChecks(
   return explained.state === "pending" && explained.checks.length === 0 ? given : explained;
 }
 
-async function explainHold(reading: SettledReading, context: ReadingContext): Promise<HostMergeOutcome> {
+async function explainHold(reading: SettledReading, context: ReadingContext): Promise<HostMergeAnswer> {
   const { input, ports, signal } = context;
   const { verdict, draft, baseRef } = reading;
   const explanation = await explainHostHold(
     { target: { ...input.target, baseRef }, draft, lockLifted: input.lockLifted }, ports, signal,
   );
-  if (explanation.kind === "target-moved") return movedChecks(explanation.checks);
+  if (explanation.kind === "target-moved") return { outcome: movedChecks(explanation.checks) };
   // a changed verdict is never another hold, so this decides once more and ends
   if (explanation.kind === "verdict-changed") {
     const checks = mostRecentChecks(input.checks, explanation.checks);
@@ -212,59 +225,69 @@ async function explainHold(reading: SettledReading, context: ReadingContext): Pr
 
   const { effect, findings, unread, otherRules, detail } = explanation;
   const evidence = { verdict, findings, unread, otherRules, detail };
-  return effect === "retry"
+  return { outcome: effect === "retry"
     ? { outcome: effect, ...evidence }
-    : { outcome: effect, reason: "host-rules-unmet", ...evidence };
+    : { outcome: effect, reason: "host-rules-unmet", ...evidence } };
 }
 
-async function settleReading(reading: HostMergeReading, context: ReadingContext, rules: BranchRules | null = null): Promise<HostMergeOutcome> {
-  if (reading.state === "target-mismatch") return movedReading(reading);
+async function settleReading(reading: HostMergeReading, context: ReadingContext, rules: BranchRules | null = null): Promise<HostMergeAnswer> {
+  if (reading.state === "target-mismatch") return { outcome: movedReading(reading) };
   const { verdict } = reading;
   const { mergeLock, method, headContainsBase, lockLifted } = context.input;
   const unexplained = { verdict, findings: [], unread: [], otherRules: [] };
   if (lockLifted && reading.draft === true) {
     const detail = "ARC lifted the draft lock, and the host still shows the pull request as a draft. Retry the merge.";
-    return { outcome: "retry", ...unexplained, detail };
+    return { outcome: { outcome: "retry", ...unexplained, detail } };
   }
 
   const decision = decideHostMerge({ reading, mergeLock, method, headContainsBase });
   switch (decision.decision) {
     case "retry":
-      return { outcome: "retry", ...unexplained, detail: decision.detail };
+      return { outcome: { outcome: "retry", ...unexplained, detail: decision.detail } };
     case "stop":
-      return { outcome: "stop", reason: decision.reason, ...unexplained, detail: decision.detail };
+      return { outcome: { outcome: "stop", reason: decision.reason, ...unexplained, detail: decision.detail } };
     case "reconcile":
-      return {
+      return { outcome: {
         outcome: "reconcile", verdict,
         detail: "The host needs the head to contain the latest base. Merge the base into the head, then continue.",
-      };
+      } };
     case "explain":
     case "proceed": {
       if (reading.verdict === "pending") throw new Error("A pending verdict cannot permit a merge or explain a hold.");
       if (decision.decision === "explain") return explainHold(reading, context);
-      return retryForBranchRules(rules, context.input, reading.verdict) ?? weighChecks(reading, context);
+      const retry = retryForBranchRules(rules, context.input, reading.verdict);
+      return retry === undefined ? weighChecks(reading, context) : { outcome: retry };
     }
   }
+}
+
+async function answerHostMerge(input: HostMergeInput, ports: HostHoldPorts, signal: AbortSignal): Promise<HostMergeAnswer> {
+  const { checks } = input;
+  if (typeof checks === "object" && (checks.state === "stale-target" || checks.state === "target-mismatch")) {
+    return { outcome: movedChecks(checks) };
+  }
+  return settleReading(await ports.verdict.read(input.target, signal), { input, ports, signal });
 }
 
 /** read the host's verdict on one merge and decide what the calling step may do */
 export async function readHostMerge(
   input: HostMergeInput, ports: HostHoldPorts, signal: AbortSignal,
 ): Promise<HostMergeOutcome> {
-  const { checks } = input;
-  if (typeof checks === "object" && (checks.state === "stale-target" || checks.state === "target-mismatch")) {
-    return movedChecks(checks);
-  }
-  return settleReading(await ports.verdict.read(input.target, signal), { input, ports, signal });
+  return (await answerHostMerge(input, ports, signal)).outcome;
 }
 
 /** read the merge within one time limit, where a host that does not answer in time is one to ask again */
-export async function readHostMergeInTime(input: HostMergeInput, ports: HostHoldPorts): Promise<HostMergeOutcome> {
+export async function answerHostMergeInTime(input: HostMergeInput, ports: HostHoldPorts): Promise<HostMergeAnswer> {
   const signal = AbortSignal.timeout(HOST_READ_TIMEOUT_MS);
   try {
-    return await readHostMerge(input, ports, signal);
+    return await answerHostMerge(input, ports, signal);
   } catch (error) {
     if (!signal.aborted) throw error;
-    return { outcome: "retry", verdict: "pending", findings: [], unread: [], otherRules: [], detail: HOST_OUT_OF_TIME };
+    return { outcome: { outcome: "retry", verdict: "pending", findings: [], unread: [], otherRules: [], detail: HOST_OUT_OF_TIME } };
   }
+}
+
+/** the same timed read, for a step that goes by the outcome alone */
+export async function readHostMergeInTime(input: HostMergeInput, ports: HostHoldPorts): Promise<HostMergeOutcome> {
+  return (await answerHostMergeInTime(input, ports)).outcome;
 }

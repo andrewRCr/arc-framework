@@ -255,7 +255,7 @@ async function errandMergeAttempt({ cwd, exec, record, primary, store, target, d
       repository: target.repository, pullRequest: target.pullRequest, headSha: target.headSha, checks: [] }),
     resolveMergeMethod: async repository => ({ schemaVersion: 1, mode: "review-merge-method-resolve", state: "validated", nextAction: "use-method",
       repository, stackPosition: "non-delivery", ...request.mergeMethod, allowedMethods: ["merge"] }),
-    readFinalPlan: async () => ({ status: "available", target, baseOid: base, plan: { state: "proceed" },
+    readFinalPlan: async () => ({ status: "available", target, baseOid: base, baseBranch: "main", plan: { state: "proceed" },
       observation: { movement: "disjoint", integrationEvidenceComplete: true, feasibility: { state: "clean", base, head: target.headSha },
         admission: { state: "mergeable", repository: target.repository, changeRequest: target.pullRequest,
           baseRef: target.baseRef, base, head: target.headSha } } }),

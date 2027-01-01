@@ -242,6 +242,7 @@ function directPlan(): Extract<ErrandMergeFinalPlan, { status: "available" }> {
     status: "available",
     target: approvedTarget,
     baseOid: oid("b"),
+    baseBranch: "main",
     observation: {
       movement: "disjoint",
       integrationEvidenceComplete: true,
@@ -669,6 +670,7 @@ describe("Errand merge operation", () => {
     const { value, state } = dependencies();
     value.readFinalPlan = async () => composeErrandFinalPlan({
       target: approvedTarget,
+      baseBranch: "main",
       drift: {
         verdict: "reconcile", baseOid: oid("b"), headOid: approvedTarget.headSha,
         movement: stateName === "reconcile-regenerable" ? "disjoint" : "overlapping",
@@ -777,6 +779,7 @@ describe("Errand merge operation", () => {
     const { feasibility, admission } = directPlan().observation;
     value.readFinalPlan = async () => composeErrandFinalPlan({
       target: approvedTarget,
+      baseBranch: "main",
       drift: {
         verdict: "reconcile", baseOid: oid("b"), headOid: approvedTarget.headSha,
         movement: "unknown",
@@ -800,6 +803,7 @@ describe("Errand merge operation", () => {
     const { value, state } = dependencies();
     value.readFinalPlan = async () => composeErrandFinalPlan({
       target: approvedTarget,
+      baseBranch: "main",
       drift: {
         verdict: "reconcile", baseOid: oid("b"), headOid: approvedTarget.headSha, movement: "overlapping",
         integrationEvidence: {
@@ -838,6 +842,7 @@ describe("Errand merge operation", () => {
     });
     value.readFinalPlan = async () => composeErrandFinalPlan({
       target: approvedTarget,
+      baseBranch: "main",
       drift: {
         verdict: "clean", baseOid: oid("b"), headOid: approvedTarget.headSha, movement: "disjoint",
         integrationEvidence: {
@@ -1216,6 +1221,7 @@ describe("Errand merge operation", () => {
     };
     value.readFinalPlan = async (_target, override) => override === undefined ? directPlan() : composeErrandFinalPlan({
       target: approvedTarget,
+      baseBranch: "main",
       drift: {
         verdict: "reconcile", baseOid: oid("b"), headOid: approvedTarget.headSha,
         movement: "unknown",

@@ -25,7 +25,7 @@ function finalPlan({ feasibility = { state: "clean", base: BASE, head: HEAD }, m
   overlap = { status: "available", substantivePaths: [], regenerablePaths: [] } }: {
   feasibility?: GitMergeFeasibility; movement?: Drift["movement"]; overlap?: Drift["overlap"];
 }): ErrandMergeFinalPlan {
-  return composeErrandFinalPlan({ target, feasibility, admission: planned(target).observation.admission,
+  return composeErrandFinalPlan({ target, baseBranch: "main", feasibility, admission: planned(target).observation.admission,
     drift: { verdict: "clean", baseOid: BASE, headOid: HEAD, movement, integrationEvidence: null, overlap } });
 }
 const unavailablePlan = { status: "unavailable", target, baseOid: null, detail: "Fetching origin/main timed out." } as const;

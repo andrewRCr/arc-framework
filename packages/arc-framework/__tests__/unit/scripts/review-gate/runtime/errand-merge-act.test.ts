@@ -62,7 +62,7 @@ function finalPlan({ drift, ...facts }: PlanFacts = {}): ErrandMergeFinalPlan {
       overlap: { status: "available", substantivePaths: [], regenerablePaths: [] },
       integrationEvidence: { coverage: "complete", scannedCommitCount: 1, events: [], unclassifiedCommitCount: 0, truncated: false,
         limitations: [] }, ...drift },
-    target: approvedTarget, feasibility: { state: "clean", base: baseOid, head: headSha }, admission, ...facts,
+    target: approvedTarget, baseBranch: "main", feasibility: { state: "clean", base: baseOid, head: headSha }, admission, ...facts,
   });
 }
 

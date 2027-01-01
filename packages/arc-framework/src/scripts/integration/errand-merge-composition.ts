@@ -60,6 +60,8 @@ export function composeErrandFinalPlan(input: {
     BaseDriftResult,
     "verdict" | "baseOid" | "headOid" | "movement" | "integrationEvidence" | "overlap"
   > & Partial<Pick<BaseDriftResult, "behind">>;
+  /** the branch the drift read fetched its base from */
+  readonly baseBranch: string;
   readonly target: IntegrationMergeTarget;
   readonly feasibility: GitMergeFeasibility;
   readonly admission: ChangeRequestMergeObservation;
@@ -89,6 +91,7 @@ export function composeErrandFinalPlan(input: {
     status: "available",
     target: input.target,
     baseOid: input.drift.baseOid,
+    baseBranch: input.baseBranch,
     observation,
     plan: composeCheckpointMovementPlan(observation),
     ...(input.drift.behind === undefined ? {} : { headContainsBase: input.drift.behind === 0 }),
@@ -250,11 +253,11 @@ export function createErrandMergeDependencies(input: {
     resolveMergeMethod: async (repository, baseRef) => common.resolveMergeMethod(repository, "non-delivery", baseRef),
     hostMerge: common.hostMerge,
     readFinalPlan: async (target, admissionOverride) => {
-      const config = await readConfigSettings(input.cwd);
+      const baseBranch = (await readConfigSettings(input.cwd)).settings["branch.base"];
       const [drift, observedTarget] = await Promise.all([
         runBaseDrift({
           exec: input.exec,
-          baseBranch: config.settings["branch.base"],
+          baseBranch,
           mode: "authoritative",
           ...treatment,
         }),
@@ -288,7 +291,7 @@ export function createErrandMergeDependencies(input: {
             baseContained: drift.behind === 0,
           })
         : ChangeRequestMergeObservationSchema.parse({ ...coordinates, ...admissionOverride });
-      return composeErrandFinalPlan({ drift, target: observedTarget, feasibility, admission });
+      return composeErrandFinalPlan({ drift, baseBranch, target: observedTarget, feasibility, admission });
     },
     releaseLock: async (target, identity) => releaseMergeLock(lockRequest(target), lockPort(identity)),
     holdLock: async (target) => holdMergeLock(lockRequest(target), lockPort()),

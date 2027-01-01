@@ -1,0 +1,116 @@
+/** the conditions on a merge given ahead, over what the merge command itself reads of a real repository and a stand-in GitHub */
+import { expect, it } from "vitest";
+import { createRawGitExec } from "../../src/lib/io-context.js";
+import { readGivenAheadSettings } from "../../src/lib/merge-given-ahead/settings.js";
+import { createErrandMergeDependencies } from "../../src/scripts/integration/errand-merge-composition.js";
+import { ErrandMergeRequestSchema, readApprovedMerge } from "../../src/scripts/integration/errand-merge.js";
+import { checkGivenAheadConditions, type GivenAheadResult } from "../../src/scripts/integration/given-ahead-conditions.js";
+import { composeGivenAheadInput, createGivenAheadPorts } from "../../src/scripts/integration/given-ahead-reads.js";
+import type { HostedProcessRunner } from "../../src/scripts/review-gate/hosted/gh-process.js";
+import type { ReviewClosure } from "../../src/scripts/review-gate/review-closure-schema.js";
+import { publishedCheckHost, publishedRepository, pullRequestRun } from "../helpers/github-published-checks.js";
+import { createOverlapFixture, writeIn } from "../helpers/in-flight-overlap-fixture.js";
+import { addBareRemote, makeGitExec } from "../helpers/integration.js";
+
+const repository = "owner/repo", testMerge = "9".repeat(40);
+const reviewed: ReviewClosure = { blockers: [], retired: [],
+  codeBar: { completeProducerId: "pass-1", throughProducerId: "pass-1", critical: 0, major: 0, localFixReads: false } };
+const row = (state: "SUCCESS" | "SKIPPED") => ({ name: "CI", state, bucket: state === "SUCCESS" ? "pass" : "skipping",
+  link: `https://github.com/${repository}/actions/runs/151/job/123` });
+
+/** what GitHub answers now, which a case changes between the reads it means to tell apart */
+interface GitHub { mergeState: () => "clean" | "blocked"; rows: () => unknown[]; squash: boolean }
+
+function github({ head, base }: { head: string; base: string }, now: GitHub): HostedProcessRunner {
+  const checks = publishedCheckHost({ contexts: ["CI"], rows: () => now.rows(), head: () => head, base: () => base, mergeState: () => now.mergeState(),
+    runs: () => [pullRequestRun({ head_sha: head, pull_requests: [{ number: 42, head: { sha: head }, base: { repo: { id: publishedRepository.id } } }] })] });
+  return { run: async (args, options) => {
+    const endpoint = args.at(-1) ?? "", answer = (value: object) => ({ stdout: JSON.stringify(value), stderr: "" });
+    if (endpoint === `repos/${repository}`) return answer({ allow_merge_commit: true, allow_rebase_merge: false, allow_squash_merge: now.squash });
+    if (endpoint.endsWith(`/commits/${testMerge}`)) return answer({ parents: [{ sha: base }, { sha: head }] });
+    const result = await checks.run(args, options);
+    if (!endpoint.endsWith("/pulls/42")) return result;
+    return answer({ ...JSON.parse(result.stdout) as object, mergeable: true, merge_commit_sha: testMerge });
+  } };
+}
+
+/** an Errand's published change to one file, beside one other Errand in flight, at a base whose settings let its merge be given ahead */
+async function publishedErrand() {
+  const f = await createOverlapFixture(), { root, asking } = f;
+  const git = async (cwd: string, ...args: string[]) => (await makeGitExec(cwd)("git", args)).stdout.trim();
+  await writeIn(root, ".arc/system/arc-config.yml", "branch.base: main\nbranch.protection: full\nteam.mode: false\nsession.remote_sync: disabled\n"
+    + "merge.given_ahead: true\nmerge.given_ahead_excluded_paths: [.github/*]\n");
+  await git(root, "commit", "-qam", "let a merge be given ahead");
+  const other = await f.errand("other", { files: { "src/other.ts": "changed\n" } });
+  await addBareRemote(root);
+  await git(asking.path, "reset", "-q", "--hard", "main");
+  await writeIn(asking.path, "src/shared.ts", "export const shared = 2;\n");
+  await git(asking.path, "commit", "-qam", "change a file");
+  const head = await git(asking.path, "rev-parse", "HEAD"), base = await git(root, "rev-parse", "main");
+
+  const now: GitHub = { mergeState: () => "clean", rows: () => [row("SUCCESS")], squash: false };
+  const runner = github({ head, base }, now), { path: cwd } = asking, exec = makeGitExec(cwd), { store } = f;
+  const merge = { ...createErrandMergeDependencies({ cwd, exec, store, identity: "test-user", slug: asking.slug, hostedRunner: runner,
+    changeRequestPort: { resolveRepository: async () => repository, readHeadRef: async () => ({ local: head, remote: head }),
+      listByHead: async () => [{ number: 42, url: `https://example.test/${repository}/pull/42`, state: "OPEN", baseRefName: "main",
+        headRefName: asking.branch, headRefOid: head }],
+      searchByHeadSha: async () => [], isAncestor: async () => false } }), readClosure: async () => reviewed };
+  const settings = await readGivenAheadSettings(cwd, base), method = await merge.resolveMergeMethod(repository, "main");
+  if (settings.state !== "on" || method.state !== "validated") throw new Error("Expected a merge that can be given ahead.");
+  const { policyFingerprint } = method;
+  const shown = { termsDigest: settings.termsDigest, baseBranch: "main", method: method.method, policyFingerprint };
+  const check = async (): Promise<GivenAheadResult> => {
+    const request = ErrandMergeRequestSchema.parse({ schemaVersion: 1, identity: await merge.readCurrentIdentity(), lane: "reviewed",
+      approvedTarget: { repository, pullRequest: 42, baseRef: "main", headRef: asking.branch, headSha: head },
+      mergeMethod: { method: method.method, policyFingerprint } });
+    const read = await readApprovedMerge(request, merge);
+    if (read.stopped !== undefined) throw new Error(`The merge stopped before its lock: ${JSON.stringify(read.stopped)}`);
+    return checkGivenAheadConditions(composeGivenAheadInput(read, shown, true),
+      createGivenAheadPorts({ cwd, exec, rawExec: createRawGitExec(cwd), runner, store, identity: "test-user" }));
+  };
+  const evidence = { settings: base, method: policyFingerprint, paths: 1, size: 2, review: "pass-1", checks: 1, hostReview: 0, overlap: 1 };
+  return { ...f, git, cwd, other, now, check, evidence };
+}
+
+/** the conditions that did not pass, by name */
+const unmet = ({ conditions }: GivenAheadResult) => Object.fromEntries(Object.values(conditions).flatMap((answer, index) =>
+  answer.state === "passed" ? [] : [[Object.keys(conditions)[index], `${answer.state}: ${answer.reason}`]]));
+
+it("passes on what the merge command and the production reads find, with the evidence of each", async () => {
+  const { check, evidence } = await publishedErrand();
+  expect(await check()).toMatchObject({ evidence });
+});
+
+it("fails the settings where the plan fetched a branch of another name at the same commit", async () => {
+  const { cwd, git, check } = await publishedErrand();
+  await git(cwd, "push", "-q", "origin", "main:release");
+  const config = await git(cwd, "show", "main:.arc/system/arc-config.yml");
+  await writeIn(cwd, ".arc/system/arc-config.yml", `${config.replace("branch.base: main", "branch.base: release")}\n`);
+  expect(unmet(await check())).toEqual({ settings: "failed: base-branch-changed" });
+});
+
+it("fails the method where the host's policy changed and still allows it", async () => {
+  const { now, check } = await publishedErrand();
+  now.squash = true;
+  expect(unmet(await check())).toEqual({ method: "failed: policy-changed" });
+});
+
+it("goes by the checks read while the host was asked, where the one that succeeded was skipped since", async () => {
+  const { now, check } = await publishedErrand();
+  let reads = 0;
+  // the host holds the merge until the checks were read a second time, which is how the hold is explained
+  now.mergeState = () => reads < 2 ? "blocked" : "clean";
+  now.rows = () => [row((reads += 1) === 1 ? "SUCCESS" : "SKIPPED")];
+  expect(unmet(await check())).toEqual({ checks: "failed: none-succeeded" });
+});
+
+it("fetches first, so work that only the remote holds is compared with the change's paths", async () => {
+  const { root, other, git, commitTo, check } = await publishedErrand();
+  const pushed = await commitTo(other.branch, { "src/shared.ts": "export const shared = 3;\n" });
+  await git(root, "push", "-q", "origin", `${pushed}:refs/heads/${other.branch}`);
+  await git(root, "update-ref", "-d", `refs/remotes/origin/${other.branch}`);
+  await git(root, "branch", "-f", other.branch, "main");
+  const result = await check();
+  expect(unmet(result)).toEqual({ overlap: "failed: overlap" });
+  expect(result.conditions.overlap).toMatchObject({ detail: expect.stringContaining("other (src/shared.ts)") });
+});

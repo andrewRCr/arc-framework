@@ -5,7 +5,7 @@ import { z } from "zod";
 import type { RequiredChecksObservationResult } from "../review-gate/checks-await.js";
 import { describeHostClearing, type HeldOutcome } from "../review-gate/host-clearing.js";
 import { HostHoldFindingSchema, type HostHoldPorts } from "../review-gate/host-hold.js";
-import { readHostMergeInTime, type HostMergeInput, type HostMergeOutcome } from "../review-gate/host-merge-reading.js";
+import { answerHostMergeInTime, type HostMergeAnswer, type HostMergeInput, type HostMergeOutcome } from "../review-gate/host-merge-reading.js";
 import { HostMergeVerdictSchema } from "../review-gate/host-merge-verdict.js";
 import type { MergeMethod } from "../review-gate/merge-method.js";
 import type { CheckpointMovementObservation, CheckpointReadyComposition } from "./checkpoint.js";
@@ -39,9 +39,8 @@ export interface CheckpointChecks {
   summary: Pick<CheckpointReadyComposition["statusSummary"], "requiredChecks" | "requiredChecksDetail" | "checkEvidence" | "hostRuns">;
 }
 
-/** the host's answer, with the lock it was read under */
-export interface CheckpointHostAnswer {
-  outcome: HostMergeOutcome;
+/** the host's answer, with the check reading it weighed and the lock it was read under */
+export interface CheckpointHostAnswer extends HostMergeAnswer {
   mergeLock: "draft" | "none";
 }
 
@@ -56,8 +55,7 @@ type CheckpointHostStop = { detail: string; remedy: SpineRemedy } & (
 /** ask the host about one merge, under the configured lock and within one time limit */
 export async function askHost(input: Omit<HostMergeInput, "mergeLock">, port: CheckpointHostMergePort): Promise<CheckpointHostAnswer> {
   const mergeLock = await port.readMergeLock();
-  const outcome = await readHostMergeInTime({ ...input, mergeLock }, port.openPorts(input.target.headSha));
-  return { outcome, mergeLock };
+  return { ...await answerHostMergeInTime({ ...input, mergeLock }, port.openPorts(input.target.headSha)), mergeLock };
 }
 
 /** show a later reading of the checks, and nothing that only the earlier one found */
