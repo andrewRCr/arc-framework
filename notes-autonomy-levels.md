@@ -6,8 +6,8 @@ what was tried and failed, the risks accepted, and what the sibling units still 
 ## Conditions still in force
 
 - **The spec and the task list were checked against `review-orchestration-right-sizing`'s code,** which has landed
-  (`c8cdf18f03`), and on 2026-12-31 against everything `main` took after it, up to `70acd64b96` (A21, A22). The build
-  starts once the overlap read's repairs (`eaf24b5e`) have landed and the last full review is done.
+  (`c8cdf18f03`), and on 2026-12-31 against everything `main` took after it, up to `e3114431c6` (A21, A22, A25). The
+  build waits only for the last full review and the person's approval of the list.
 - **Before the first build task, the Owner is asked once how the build runs,** in the session that will do it: whether
   everything up to verification goes under deferred review, with a commit for each task, and `main` merged in when a
   task needs it and it merges cleanly. The project manager's brief for this unit, § When you start building, holds the
@@ -21,7 +21,7 @@ what was tried and failed, the risks accepted, and what the sibling units still 
   Coordination). The sign for a lost wait cannot be counted today, since nothing records a `prepare` that answers for a
   look already pending.
 
-## The amendments, A1 to A24
+## The amendments, A1 to A25
 
 They fit the spec to `review-orchestration-right-sizing`'s code. Every decision was read against that code, which was
 not run. Every code name the spec cites still exists there, and the decisions no amendment names hold as written. What
@@ -90,7 +90,6 @@ at the cost of a second ask after a base merge.
 
 - **Two units edit one rule.** `host-policy-evidence` extends the terms for a clean base merge in `DEV-RULES.ARC` §
   Review-Increment Invariant to an Errand, and D1.6 renames that section. Whichever lands second keeps the other's text.
-- **Not landed yet:** the overlap read's repairs (`eaf24b5e`).
 
 ### A6 to A14. What the review of the amended spec changed
 
@@ -286,7 +285,6 @@ queued and started. The decisions stand. Every code name both documents cite was
   because that was the only one, so it goes in both.
 - **A queue conflict stays until a request names it.** D2.3 had cited the queue command as clearing any conflict. A
   grant keeps its own rule, since a new approval replaces both versions of it.
-- **The two saved-state reads are unchanged there** and can be repaired now.
 
 ### A23. What the first step's settled spec changes
 
@@ -321,6 +319,19 @@ needs a change to how a sync reads the archive before this unit could merge.
 - **One known cost does not show in a count of objects and bytes.** Each listing scans its quarter's names again for
   every folder (`decodeArchiveFolder`; project inbox `3f4ee1e2`), and two more names lengthen that scan. It shows in
   the time, so a slow result is read again once that repair has landed.
+
+### A25. The overlap and archive reads have landed
+
+#1697 repaired the overlap read (`eaf24b5e`), and #1698 the last two archive reads the spec had named (`f9354e0e`).
+Both were read at `e3114431c6`, with everything else `main` took since A22. Nothing outside this unit holds its build
+or its merge now, apart from the first step for D3.11.
+
+- **The overlap read is repaired and not complete.** It covers every owner's work, and the design unit a session came
+  from, so an Errand launched from a unit that changes the same path now meets that overlap. What is left is small: the
+  second tip of an item, edits an index mark hides, and a result that says it read everything.
+- **One read of whole archives is left,** in a write check that looks another work item up by name. An ordinary save
+  does not reach it, so the cost test has a case of its own for it. It was there before, and was missed because the
+  archive reads were listed from what listings and refreshes do.
 
 ## What was cut from the first aim
 
@@ -454,14 +465,7 @@ Faults this unit's review found in other work, each fixed where it is held:
 - the archive readers scan a quarter again for each folder: project inbox `3f4ee1e2`;
 - a moved base strands a pending hosted review: `review-request-contracts`' entry `ba66a68d`.
 
-Work the spec's prerequisites wait for, held outside this unit:
-
-- today's overlap read: `eaf24b5e`, being repaired as the Errand `errand-overlap-coverage`. The last full review and
-  the build wait for it;
-- the two saved-state reads: project inbox `f9354e0e`, which can be repaired now that `shared-inbox-model` has landed.
-  They hold this unit's merge, and any grant outside a test store, and not the review or the build.
-
-One more was listed here and is no prerequisite: a sync that pushes a reopened unit's branch ahead of its read (capture
+One fault is open in other work and is no prerequisite: a sync that pushes a reopened unit's branch ahead of its read (capture
 `f25f79ad`). It loses the order of a read and never the read, so it can land at any time.
 
 ## What this unit and `errand-merge-release` still owe each other
@@ -543,9 +547,10 @@ The spec's limits (D2.11) say what would close each. These units narrow one with
   logged like any other ask, and a concern no ask showed goes in the text a close already relays. Going back to design
   for them was offered and declined.
 - **Fix check, round 3:** 7 minor. Three are fixed: a claim about review's record, a sentence on the merge given ahead
-  after a recovery stop, and the close in `session-handoff`. One is held in project inbox `eaf24b5e`. Three are left,
-  since each takes several unlikely conditions at once: a first span in a clone with no usable base, an automatic start
-  that meets a start by name of the same entry under the same slug, and a closing text whose folder path fills it.
+  after a recovery stop, and the close in `session-handoff`. One was held in project inbox `eaf24b5e`, which has
+  landed. Three are left, since each takes several unlikely conditions at once: a first span in a clone with no usable
+  base, an automatic start that meets a start by name of the same entry under the same slug, and a closing text whose
+  folder path fills it.
 - **Pass 2 of 3:** 3 major and 15 minor. 12 are fixed. The major ones were gaps in the first text: where a run's later
   stretches start, a comparison with a reviewer's name that no record holds (A17), and a merge given ahead that the ask
   itself would have ended. The commit and push of an approved fix go ahead on the answer that approved them, which takes
@@ -567,11 +572,10 @@ The spec's limits (D2.11) say what would close each. These units narrow one with
   to that command; and a claim about today's settings is cut to what the code shows. Two are left, since each takes a
   setting changed in the middle of a run: F2, a findings report that names a commit and push the new setting then holds,
   and F3, a push printed before that change.
-- **Paused here.** The fix checks are done. Pass 3, a complete one and the last under the limit, is agreed and runs
-  before activation, once the overlap read's repairs have landed. It waits for neither the two saved-state reads nor
-  `f25f79ad`. It then reads the text that will be built. Until it is done the unit stays in `generate-tasks` and `arc
-  finalize generate-tasks` waits, since that marks the unit ready to activate. Changes that arrive before then go
-  straight into the spec and the list, and the list is approved once more after the pass.
+- **Pass 3 of 3** reads the spec and the list as they stand at A25, against `e3114431c6`. It is a complete pass and the
+  last under the limit. It waited for the overlap read's repairs, so that it reads the text that will be built. Until
+  its findings are settled the unit stays in `generate-tasks` and `arc finalize generate-tasks` waits, since that marks
+  the unit ready to activate. The list is approved once more after the pass.
 - **Kept files,** in this unit's scratch folder under `adversarial-review/`: pass 1's prompt
   `f6d4a6480143fa9c1e98e055959f1c0c37c179e0f906446d7f8427abfc0a3602.md` and report
   `7e7598055228021d2ecf3d82536fb50cf25bb5fbd06bafb10f4ddfea7359fc2f.md`; round 1's prompt
