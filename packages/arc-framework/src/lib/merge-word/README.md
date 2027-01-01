@@ -14,3 +14,6 @@ holds those entries and their one parser. This folder reads and writes the log f
   them, or that there was no log, it writes only if that still holds, and answers `version-conflict` otherwise. Given
   neither, it lets the store merge in an entry that landed since its own read. A word whose list of endings no longer
   fits is refused as `endings-do-not-fit`, and any later word would have to list at least as many.
+- `offer.ts` says whether an approval can be offered for an Errand here and, where it can't, the one reason why. Its
+  seven reads run in a fixed order and stop at the first that fails, so the host is asked last. An offer carries all that
+  storing an approval takes.

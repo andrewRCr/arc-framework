@@ -8,6 +8,7 @@ import type { StorePorts, RefStorePorts } from "./ports.js";
 import { createCommandStore, type CommandReadSession } from "./handle-sessions.js";
 import type { PullResult, StoreSyncPort } from "./operational-sync.js";
 import type { StoreMovedRefusal } from "./refusal.js";
+import type { SyncState } from "./sync.js";
 import { withFanOut } from "./projection/with-fan-out.js";
 import { createProjectionFanOutDependencies } from "./projection/fan-out-binding.js";
 import { recordComposedStoreCapability } from "./projection/process-state.js";
@@ -98,6 +99,24 @@ export async function readStorePublisher(ports: RefStorePorts): Promise<string |
     import("./ref/context.js"), import("./ref/designation.js"),
   ]);
   return statePublisher(await readRefDesignation(createRefBackendContext(ports)))?.name;
+}
+
+/** the roles a checkout's remotes have for ARC's state, as they are configured */
+export interface StoreRemoteRoles {
+  readonly remotes: readonly { readonly name: string; readonly role?: "push" | "read" | "off" }[];
+  /** what about the roles would stop a pull before it fetched anything */
+  readonly stop: Exclude<SyncState, { status: "no-remote" }> | null;
+}
+
+/** read the role each remote has for ARC's state. nothing is fetched, and no role is set. */
+export async function readStoreRemoteRoles(ports: RefStorePorts): Promise<StoreRemoteRoles> {
+  const [{ createRefBackendContext }, { readRefDesignation, refDesignationStop }] = await Promise.all([
+    import("./ref/context.js"), import("./ref/designation.js"),
+  ]);
+  const designation = await readRefDesignation(createRefBackendContext(ports)), stop = refDesignationStop(designation);
+  // a remote's address can hold a credential, so only its name leaves the store
+  return { remotes: designation.remotes.map(({ name, role }) => role === undefined ? { name } : { name, role }),
+    stop: stop?.status === "no-remote" ? null : stop };
 }
 
 /** Construct the dark ref backend without consulting any dependency. */

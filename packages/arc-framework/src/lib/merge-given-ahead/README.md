@@ -23,6 +23,9 @@ and says when the history gives no single merge base. `change-size.ts` counts th
 file whose content is text, as a person's attributes can make it do, the size is not known. A binary file counts as a path
 and as no lines.
 
+`working-change.ts` reads the paths and the size of the change a checkout holds before it is committed: tracked changes,
+edits an index mark hides, and every line of an untracked file that Git does not ignore.
+
 What such a merge has to meet is judged beside the merge command, by `checkGivenAheadConditions` in
 `../../scripts/integration/given-ahead-conditions.ts`. It answers all eight conditions from what that command already
 read and from a few reads of its own, which `given-ahead-reads.ts` there binds to a checkout and its host.
