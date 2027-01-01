@@ -128,7 +128,7 @@ export const COMMAND_HELP: Readonly<Record<string, HelpPage>> = {
   },
   "errand merge": {
     summary: COMMAND_SUMMARIES["errand merge"],
-    notes: [["Input and output:", "Read the exact approved merge request from a JSON file or - for stdin. "
+    notes: [["Input and output:", "Read the exact merge request, as it was approved or as the merge of an approval given ahead was printed, from a JSON file or - for stdin. "
       + "Use --json for the typed result; otherwise render the terminal outcome and continuation guidance."]],
   },
   "errand merge-word give": {
@@ -347,7 +347,7 @@ export const COMMAND_HELP: Readonly<Record<string, HelpPage>> = {
       ["arc errand open my-fix --isolate", "Open in a new worktree, leaving the primary free"],
     ],
     notes: [["Example context:", "Get an entry ID from arc inbox personal or arc inbox project. "
-      + "Review and merge require their own approvals."]],
+      + "Review and merge take their own approvals. Where the project allows it, the merge's can be given ahead."]],
   },
   "errand next": {
     summary: COMMAND_SUMMARIES["errand next"],

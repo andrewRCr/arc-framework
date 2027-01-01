@@ -122,10 +122,10 @@ Workflows that gate progress at a control point — agent stops to surface state
 mark the gate with a callout block. The callout makes the stop point scannable in the rendered doc and
 gives the agent a recognizable trigger to fire on.
 
-**Types:** Three always-stop (`task-`, `workflow-`, `integration-`) and two configurable (`commit-`,
-`push-`, governed by `arc.commitInterlock` and `arc.pushInterlock`). See [DEV-RULES.ARC][dev-rules-arc]
-§ Commit Discipline for behavioral rules and [AGENT-BRIEF.ARC][agent-brief-arc] § Vocabulary for the
-interlock concept.
+**Types:** Three always-stop (`task-`, `workflow-`, `integration-`) and two configurable (`commit-`, `push-`, governed
+by `arc.commitInterlock` and `arc.pushInterlock`). An Errand's `integration-` stop is passed where the person approved
+the merge ahead. See [DEV-RULES.ARC][dev-rules-arc] § Commit Discipline for behavioral rules and
+[AGENT-BRIEF.ARC][agent-brief-arc] § Vocabulary for the interlock concept.
 
 **Canonical shape:**
 

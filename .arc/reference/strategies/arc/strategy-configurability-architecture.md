@@ -285,6 +285,14 @@ land:
   convention. It costs a release step before every merge, and review automation that skips drafts by default
   stays quiet until that release.
 
+**Merge approved ahead** (`merge.given_ahead`) decides whether a person may approve an Errand's merge before it is
+ready. Off, the default, asks for every merge when it is ready. On, the change gate and two later asks offer it, and a
+clean Errand can land with no further question: ARC checks at the exact head what a person would otherwise have looked
+at, and asks where any of it fails ([integration strategy][integration] § Where Integration Stops). It stays off until
+`merge.given_ahead_excluded_paths` names a list, since ARC can't know which paths a project holds sensitive, and it
+needs `branch.protection: full`, a configured review source and a required check on the base branch. All three settings
+are read from the base branch's copy of the file, so a branch can't loosen them for its own merge.
+
 **Session interlocks** govern how approval propagates through the commit, sync, and push
 interlocks. All three are per-developer settings via git config — see [Personal Configuration
 via Git Config](#personal-configuration-via-git-config) above for the key reference.
@@ -345,6 +353,9 @@ Config settings divide into two categories based on how changes take effect:
 - `branch.base`, `branch.protection` — Branch model
 - `merge.strategy` — Integration strategy
 - `merge.lock` — Host-side hold on merging an open pull request
+- `merge.given_ahead` — Whether an Errand's merge can be approved before it is ready
+- `merge.given_ahead_excluded_paths` — Paths a merge approved ahead never takes
+- `merge.given_ahead_max_lines` — Most changed lines a merge approved ahead takes
 - `platform.type` — Agent platform awareness
 - `review.standard_sources` — Ordered registered sources for standard review
 - `review.hosted_await_timeout_seconds`, `review.hosted_await_initial_poll_interval_seconds` — Bounded hosted-review
@@ -545,3 +556,4 @@ Hooks](https://andrewrcr.github.io/arc-framework/customization/hooks/) guide on 
 [workflow-authoring]: strategy-workflow-authoring.md
 [template-workflow]: ../../templates/arc/template-workflow.md
 [agent-skills-spec]: https://agentskills.io/
+[integration]: strategy-integration.md

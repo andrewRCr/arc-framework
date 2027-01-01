@@ -66,7 +66,7 @@
     },
     "reference/strategies/arc/strategy-configurability-architecture.md": {
       "classification": "Framework",
-      "pristine_hash": "629b7f1f10a6226202d1d1f9c0503d461f04852a9a229a063488dc24900d103c"
+      "pristine_hash": "8c225a8accc690fd01e4e24eef456447fb4720fd6591a525ce8e78571df8a16b"
     },
     "reference/strategies/arc/strategy-file-classification.md": {
       "classification": "Framework",
@@ -74,7 +74,7 @@
     },
     "reference/strategies/arc/strategy-integration.md": {
       "classification": "Framework",
-      "pristine_hash": "0d464a48738890546f3079bc70602d979732de16671dee4c547a4d4f00dd42f9"
+      "pristine_hash": "6a3a6af6d243b73b46e6e632924a583ba00bd6cdaab469fa5b0c9c98fa282fdb"
     },
     "reference/strategies/arc/strategy-interlock-release-wrappers.md": {
       "classification": "Framework",
@@ -90,7 +90,7 @@
     },
     "reference/strategies/arc/strategy-session-operations.md": {
       "classification": "Framework",
-      "pristine_hash": "5a6e62ebf598f0e0e549d7c609db64499ccc727cbd1eb5c179bdef8fceaf8939"
+      "pristine_hash": "ed6f4349dff3a5b52e7a1671bc7aea3572077dc78980f29e2303bfc26f0e042e"
     },
     "reference/strategies/arc/strategy-state-storage.md": {
       "classification": "Framework",
@@ -114,7 +114,7 @@
     },
     "reference/strategies/arc/strategy-workflow-authoring.md": {
       "classification": "Framework",
-      "pristine_hash": "5b3519027bed2ef020b6005959aa92c04d85dc19dc3f630ef8b96653f2726b2c"
+      "pristine_hash": "40b12a7ba7aad39114536031e8e5a1a4aadb12147263c8a701ace7a827aca2a6"
     },
     "reference/strategies/project/README.md": {
       "classification": "Framework",

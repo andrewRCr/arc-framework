@@ -44,8 +44,8 @@ change request and no review step: it pushes to the base branch under the push i
 1. Review, verification and merge each bind to an exact head.
 2. A reviewer is never the author, and the session verifies every finding against source.
 3. Declining, deferring or regrading a finding, and stopping short of convergence, are the Owner's.
-4. Landing needs the Owner's approval: a merge, of that exact head; a push straight to the base branch, under the
-   project's push interlock.
+4. Landing needs the Owner's approval: a merge, of that exact head, which they may give ahead on an Errand; a push
+   straight to the base branch, under the project's push interlock.
 5. A red gate is never reported green.
 6. The session never judges whether a check applies to its own commits.
 
@@ -143,8 +143,8 @@ Checking again closes neither, since each falls after the last check however lat
 ## Where Integration Stops
 
 **The Owner's decisions.** A clean landing has two: publication and the merge for a singleton, the change gate and the
-merge for an Errand with a change request. A look that leaves something to decide adds one ask, which carries its
-dispositions and what follows the fixes.
+merge for an Errand with a change request, or the change gate alone where it gave the merge ahead. A look that leaves
+something to decide adds one ask, which carries its dispositions and what follows the fixes.
 
 **Conditions that stop it whenever they hold:**
 
@@ -173,6 +173,19 @@ where the branch requires none. A required review that is missing holds the ask 
 exact head and the merge method, with a design unit's record and saved settlement, or an Errand's claim and lane. It is
 asked for again when one of those changes or the branch forbids the method. A failed check, a read that failed or a
 merge the host refused keeps it, and the same command goes through once the cause is cleared.
+
+**An Errand's merge can be approved ahead,** where the base branch's `merge.given_ahead` is on. The Owner gives it in
+words at the change gate, a findings ask or the author check's ask, and a plain yes to that ask never does. It covers
+the one head the answer leaves, in the clone that answer was given in, and names no pull request, since none may exist
+yet. A later commit leaves it behind, and any other ask, or a result that stops for the Owner, ends it.
+
+`arc errand merge` goes by it only once it has read all of this at that head: the settings, the base branch and the
+merge method are the ones shown; no changed path is excluded, and the size is within the limit; a complete review covers
+the head, with no accepted stop; every required check passed, and one ran; no review on the host blocks; and no other
+work in flight touches the same files. Where one fails, the Owner is asked for the merge. Where one can't be read, the
+approval stands, and the same command goes through once the cause is cleared. Since nobody has looked at the pull
+request in between, a failed check, a missing review or a changed host policy ends in an ask here, though it keeps an
+approval given at the merge ask.
 
 **A release is not a review decision.** Under a `manual` commit or push interlock each commit or push keeps its own
 stop, and a landing's review decisions are counted apart from those.
@@ -248,7 +261,8 @@ conjunction.
 The checkpoint is evidence offered to the integration interlock, not authority by itself. Merge authorization remains
 the always-loaded integration-interlock invariant in [Development Rules]; approval applies to the exact checkpointed
 head and plan, and the merge verb revalidates them before acting. A changed head or invalidated checkpoint returns to
-composition rather than inheriting the prior authorization.
+composition rather than inheriting the prior authorization. An Errand has no checkpoint. Its merge verb makes these
+reads itself, and where the approval was given ahead it acts only once every one of them holds.
 
 Disjoint protected-base movement proceeds without a reconcile commit when Git feasibility is exact and the configured
 host policy admits the current head into the named target. A host test merge that covers the exact head on an earlier

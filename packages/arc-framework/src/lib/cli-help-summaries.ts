@@ -84,7 +84,7 @@ export const COMMAND_SUMMARIES: Readonly<Record<string, string>> = {
   "errand merge-word": "Approve an Errand's merge ahead of time",
   "errand merge-word ask": "Record an ask, and offer the approval with it",
   "errand merge-word give": "Store the approval an answer gave",
-  "errand merge-word withdraw": "Take an approval given ahead back",
+  "errand merge-word withdraw": "Take back an approval given ahead",
   "errand close": "Complete an Errand by slug or UID",
   "errand abandon": "Abandon a preserved Errand by slug or UID",
   "errand promote": "Promote an Errand to a design unit",

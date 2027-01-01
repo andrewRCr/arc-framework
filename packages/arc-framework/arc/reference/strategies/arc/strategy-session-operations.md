@@ -450,7 +450,8 @@ entering checkout and leaves steady configuration in the probe.
 
 **Integration-interlock.** Merge to integration / main requires explicit human approval. Agents must not
 infer merge approval from task approval, review completion, passing checks, or general "proceed" language.
-For ARC, integration means merge-to-base; downstream production deployment is outside ARC's scope.
+On an Errand a person may give it ahead, in words, at an ask that offers it. For ARC, integration means
+merge-to-base; downstream production deployment is outside ARC's scope.
 
 **Enforcement failures hold regardless of mode.** Approval releases the work, not the quality gate. Failed
 enforcement engages the interlock until the failure is resolved; feedback failures remain part of the report.

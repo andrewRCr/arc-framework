@@ -949,7 +949,7 @@ errand
 
 errand
   .command("merge <slug> <input>")
-  .description("Merge one exact approved Errand target through the typed terminal operation")
+  .description("Merge one exact Errand target, on its approval or on one given ahead, through the typed terminal operation")
   .option("--json", RESULT_JSON_HELP)
   .action(withInteractionContext(
     { machineReadable: (opts) => opts.json === true },

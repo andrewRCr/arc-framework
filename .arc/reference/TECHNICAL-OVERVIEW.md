@@ -150,7 +150,9 @@ and once more after it lifts a draft lock. Three branch rules decide before that
 base calls for a base merge, and a merge queue, or a merge method the branch forbids, stops the merge. ARC's other
 readings of the branch's rules, checks and reviews explain a hold, and decide only where the branch requires no check.
 The approval covers the pull request, its target branch, the exact head and the merge method, with the unit's record and
-settlement or the Errand's claim and lane. A failed check or read keeps it.
+settlement or the Errand's claim and lane. A failed check or read keeps it. An Errand's approval can also be given ahead
+(ADR-055): the merge command then finds it in the Errand's autonomy log and checks eight conditions at that head before
+it lifts the lock.
 
 When `merge.lock: draft` is enabled, the final exact candidate head may invoke `arc merge lock release` only from
 the combined disposition and integration interlock. An Errand's lock can also be lifted on its own, on the approver's
