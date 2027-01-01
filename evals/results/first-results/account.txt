@@ -58,7 +58,8 @@ were a bare yes. The others added something ({count stop-replies reply=added lef
 - **Those stops seldom change what happens.** That is a lead for the work on ARC's autonomy levels. It is no reason to
   drop them: a stop that is there for a rare mistake gets a bare yes until the day it matters.
 
-{count stop-replies left_out= stage=none} stops belonged to no stage, and the table leaves out the replies that did something else.
+{count stop-replies left_out= stage=none} stops belonged to no stage, and the table leaves out the replies that did something else. A second reader labeled
+some of the replies again and agreed on {share stop-replies second=@reply of second!= left_out=}.
 
 ### What a second read of the success criteria adds
 
@@ -102,7 +103,8 @@ When a review of a plan has been answered with repairs, ARC has the repairs chec
 | All | {count review-findings kind=code left_out=} | {count review-findings kind=plan left_out=} |
 
 - **Few findings were wrong.** The line between the first two rows isn't firm, above all for plans, so take them
-  together.
+  together. A second reader gave the same label to {share review-findings second=@worth of kind=code second!= left_out=} of the code findings read twice and {share review-findings second=@worth of kind=plan second!= left_out=} of
+  the plan findings.
 - The person declined {count review-findings kind=code left_out= declined=yes} of the code findings and {count review-findings kind=plan left_out= declined=yes} of the plan findings.
 - These reviews used ARC's own brief. The count doesn't say what they missed or whether they were worth their cost.
 

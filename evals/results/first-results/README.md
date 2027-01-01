@@ -58,7 +58,8 @@ were a bare yes. The others added something (102), asked something (39), changed
 - **Those stops seldom change what happens.** That is a lead for the work on ARC's autonomy levels. It is no reason to
   drop them: a stop that is there for a rare mistake gets a bare yes until the day it matters.
 
-2 stops belonged to no stage, and the table leaves out the replies that did something else.
+2 stops belonged to no stage, and the table leaves out the replies that did something else. A second reader labeled
+some of the replies again and agreed on 40 of 40 (100%).
 
 ### What a second read of the success criteria adds
 
@@ -102,7 +103,8 @@ When a review of a plan has been answered with repairs, ARC has the repairs chec
 | All                                | 100  | 100   |
 
 - **Few findings were wrong.** The line between the first two rows isn't firm, above all for plans, so take them
-  together.
+  together. A second reader gave the same label to 17 of 20 (85%) of the code findings read twice and 13 of 20 (65%) of
+  the plan findings.
 - The person declined 27 of the code findings and 8 of the plan findings.
 - These reviews used ARC's own brief. The count doesn't say what they missed or whether they were worth their cost.
 
