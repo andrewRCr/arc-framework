@@ -5105,6 +5105,9 @@ review is refused.
   no earlier review while ARC's record held one. If it still trusts the request over the record after that unit lands,
   have it refuse or correct the mismatch, so `resolve` and `status` can't disagree.
 
+- _Also settle:_ whether a hosted review that takes over a cancelled local one needs its own approval. Today it runs on
+  the approval given for the local one, while another local reviewer needs a new one.
+
 - _Tests:_ an explicit hosted source after a clean look and after a material fix, on an Errand and a singleton; the
   default still local; a spent ceiling still asks; a source the project doesn't list is still refused.
 
