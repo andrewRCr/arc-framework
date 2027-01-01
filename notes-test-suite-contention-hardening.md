@@ -2508,7 +2508,8 @@ arm: the step's attempt filter was the derivation's gap. It is `low`, a determin
 ## The landing dispatch's timing misses
 
 Both attempts of landing dispatch `52987034517` at `e859d299b2` missed the same two timing bounds, which the diagnostic
-`ci.yml` run `52990643758` at the same head, between them, passed:
+`ci.yml` run `52990643758` at the same head, between them, passed. Landing dispatch `53053940376`, at `78120fef3b`
+after the base merge, passed both at attempt 1:
 
 | Run                     | macOS ten-file fan-out, 2,850 ms bound      | Linux small-store `session-init`, 2,000 ms adjusted |
 | ----------------------- | ------------------------------------------- | --------------------------------------------------- |
@@ -2516,6 +2517,7 @@ Both attempts of landing dispatch `52987034517` at `e859d299b2` missed the same 
 | `52990643758`           | 2,141 ms                                    | 1,936 ms raw, factor 1.109, about 1,745 ms adjusted |
 | `52987034517` attempt 2 | 3,043 ms                                    | 2,033 ms raw, factor 0.896, 2,269 ms adjusted       |
 | `main`, 12-24 to 12-31  | 2,889 and 2,859 ms missed; five 1,911–2,356 | 12-27 missed: 2,023 ms raw, 2,147 ms adjusted       |
+| `53053940376` attempt 1 | 2,358 ms                                    | 1,537 ms raw, passed                                |
 
 - **Suspected slow runners, not shown.** In both macOS misses the one-file fan-out and the full materialization also sat
   at the top of `main`'s range, the ten-file to one-file ratio, about 2.5, lies inside `main`'s 1.9 to 2.9, and every run
@@ -2526,5 +2528,6 @@ Both attempts of landing dispatch `52987034517` at `e859d299b2` missed the same 
   dispatch at the verified head, a Windows or macOS timing job that misses at attempt 1 is rerun once, and a passing
   rerun meets criterion 1's timing arm, the miss named beside the pass as a deviation in the Completion Notes; the
   criterion's text stands. A speed-adjusted Linux miss is reported with both results even when its rerun passes.
+  `53053940376` passed both at attempt 1, so no rerun was needed.
 - **Shard 12.** Windows shard 12 lost its runner at 142 minutes in attempt 1, leaving no log, and passed in 85 minutes
   in attempt 2, inside its usual 78 to 108; the first attempt's cause is unknown.
