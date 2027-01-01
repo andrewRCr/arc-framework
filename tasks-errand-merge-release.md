@@ -410,6 +410,7 @@ entry and one close entry, and a run with each condition failed or unread in tur
     - The word's method and fingerprint complete the request, which then runs today's sequence up to the point where
       Task 4.2 puts the conditions. Until that task is built it stops there with `conditions-unread`, so this task alone
       can send nothing.
+        - _Retired in:_ Phase 4
     - `approval-needed` and `conditions-unread` join the result schema for this request alone. Each names its
       conditions, and the first names the rule that failed where no word stands. The first has `ask --at other` as its
       step, and the second has this same request.
@@ -436,8 +437,8 @@ entry and one close entry, and a run with each condition failed or unread in tur
 - _Goal:_ A merge on a word is sent only after every condition passed at that head and the admission is stored, and the
   draft lock is not lifted before then.
 
-    - The conditions are checked after the last read of today's sequence and before `releaseLock`. The act entry
-      follows, with an observation of the log version the word was read from.
+    - The conditions are checked after the last read of today's sequence and before `releaseLock`, in place of the stop
+      Task 4.1 leaves there. The act entry follows, with an observation of the log version the word was read from.
     - Where the host refuses the merge and the base has moved, the run sends nothing more, as today. The lock goes back
       on and the command looks once more (`reobserveErrandAfterBaseMove`). It answers with what that look finds, such as
       a landing or a base to merge in, and otherwise with a retry. The next run reads everything again and writes an act
@@ -472,8 +473,9 @@ entry and one close entry, and a run with each condition failed or unread in tur
           running that the host lets by included
         - a required check that ARC reads as failed while the host allows the merge gives the ask, and an unfinished one
           the halt
-        - each D8 failure that first appears after the lock is lifted, or after the host refuses the merge, gives the
-          ask, with the lock back on
+        - a failed check, a missing review and one that asks for changes, each first seen after the lock is lifted or
+          after the host refuses the merge, give the ask, with the lock back on
+        - a method the host stops allowing during the run sends nothing, and the next run asks
         - open threads, a pending host and an open review closure leave the word standing and repeat this request
         - a base to merge in first prints today's step with the completed request, and that step cannot send a merge
         - each halt's request merges once its repair is made
@@ -554,10 +556,10 @@ within its limit with no limit raised, and the decision record reads Accepted.
     - It is ADR-055, which is reserved for this unit. Fetch and check that the number is still free when the file is
       written. `lint:adr -- next` skips the gap.
     - Its content is D14's, both ways to give a merge ahead included, with D11's limits and the cost it accepts.
-    - It builds on ADR-054, which says what a merge approval covers and when it ends. State where a word differs. A
-      changed host policy, a failed check and a missing required review each bring the ask again, where an approval
-      given at the merge ask stays in force, since nobody has looked since the word was given. None of them ends the
-      word by itself: the ending stored before that ask does.
+    - It builds on ADR-054, which says what a merge approval covers and when it ends. State where a word differs. A host
+      policy that changed and still allows the method, a failed check and a missing required review each bring the ask
+      again, where an approval given at the merge ask stays in force, since nobody has looked since the word was given.
+      None of them ends the word by itself: the ending stored before that ask does.
     - ADR-051 gains a dated annotation that points to it and names what it replaces for an Errand.
 
 ### `[ ]` **5.2 State the exception in the rules every session loads — D13, D14**
