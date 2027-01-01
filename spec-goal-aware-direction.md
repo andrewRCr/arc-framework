@@ -731,8 +731,9 @@ A person writes these documents. ARC changes one by itself in three cases and no
   record has changed since. ARC then looks and decides again, three times in all (`runDecision`). A landing and
   `arc direction tidy` then list every unit again, shipped ones included. A rename and a split read the open units
   (`openWork`), and by its UID one that is open no more. Each costs more the more work is finished (A8, § Cost).
-- **It puts no name on an entry that would mean two units** (A8). When another open unit has the name that a rename or a
-  split would put in, the entry stays as it is, and the result says why.
+- **It puts no name on an entry that another open unit has too** (A8). The entry then stays as it is, and the result
+  says why. It doesn't look for a name that another open unit gave up (A10). When the renamed unit, or one that a split
+  sent work to, has shipped by then, such a name can go in, and ARC shows it as unsettled.
 - **When it cannot make the change, the act's result says so** in one line: which document, why, and the command that
   repairs it. That line goes in the archive's `warnings`, the rename's `advisories` and the split's `notices`. The act
   still succeeds, and nothing tries again by itself.
@@ -855,8 +856,9 @@ what changed: added, removed, moved, its text or a field, with the text before a
   a person moved.
 - **A removal** made with a kind and a reason shows both.
 - It reports what the store recorded and guesses at nobody's intent.
-- **A limit** (A9). Several blank lines count as one, also in a code block, so a change that only adds or removes more of
-  them is not reported.
+- **A limit** (A9). Several blank lines count as one, also in a code block, so a change that only adds or removes more
+  of them is not reported. Nor is a first one between two lines that are written as fields, also where one of them is
+  text (A10), since ARC moves blank lines beside fields itself.
 
 A read of the store's history can ask for more about each version. It can ask who recorded it and when, which ARC reads
 for a single commit today (`readStoredMergeLabel`). It can also ask for the version's own commit and those it was made
@@ -1033,7 +1035,9 @@ reading of its own. Three cases are worth naming, and they are not a full list:
 up a landing, a rename or a split, it looks again, and that look reads shipped units too: all of them after a landing,
 and one that is open no more after a rename or a split, which the store finds among all the others. Listing all 346
 units of this repository again took 0.3 seconds. Without such a save there is no second look. What ARC decided from the
-older listing would rest on a shipped unit that can have another name by then.
+older listing would rest on a shipped unit that can have another name by then. One case needs no other save (A10). A
+rename of a shipped unit that is run again looks the unit up by its UID. That reads nothing more, unless the records of
+claims are damaged. It then searches the shipped units once more, as the rename itself does twice.
 
 The project inbox shows what a record's own history costs: it gathered 318 versions in four weeks, and reading every one
 took 0.07 seconds.
@@ -1172,6 +1176,9 @@ brings that to the maintainer if it does.
 - **A8** — 2027-01-01 — design: a second look at the units reads shipped ones too, a named exception to criterion 17.
   _Supersedes:_ § D6.1 ¶2. _Trigger:_ fix check. _Work:_ review-fix. _Revalidated:_ review-fix.
 - **A9** — 2027-01-01 — spec-depth: two limits are named, of a unit's name in an entry's text and of blank lines.
+  _Supersedes:_ none. _Trigger:_ fix check. _Work:_ review-fix. _Revalidated:_ review-fix.
+- **A10** — 2027-01-01 — spec-depth: three more limits are named, of a name that a unit gave up, of a blank line between
+  fields and of a repeated rename beside damaged claims.
   _Supersedes:_ none. _Trigger:_ fix check. _Work:_ review-fix. _Revalidated:_ review-fix.
 
 ---
