@@ -3394,15 +3394,14 @@ them or record a conflict.
 
 - _Observation, a silent drop:_ two editors have the same projected file open in one worktree. The first saves and a
   command takes that in. The second then saves without having reloaded. ARC merges against what the first save landed,
-  not the version the second one's stamp names (`selectPersistedBase` in
-  `lib/store/projection/base-selection.ts`), so the
-  first editor's lines read as deleted and leave the store and the file, with no conflict and no message. The rule
+  not the version the second one's stamp names (`selectPersistedBase` in `lib/store/projection/base-selection.ts`), so
+  the first editor's lines read as deleted and leave the store and the file, with no conflict and no message. The rule
   exists so that one editor that never reloads doesn't undo itself, and ARC can't tell that editor from a second one.
-  `base-selection.test.ts` holds the behavior: in "uses the last landed content for its old stamp after a refresh",
-  the second save removes "first edit". It covers any Markdown file a person may edit. Changes made by ARC's commands
-  or in another worktree survive, and the lost text stays in the ref's Git history. Reproduced at `5c878fc04a` with two
-  files. In the project inbox, saving an older copy drops an entry that another save added in between. In the project's
-  order, it drops an added entry and also undoes a changed title.
+  `base-selection.test.ts` holds the behavior: in "uses the last landed content for its old stamp after a refresh", the
+  second save removes "first edit". It covers any Markdown file a person may edit. Changes made by ARC's commands or in
+  another worktree survive, and the lost text stays in the ref's Git history. Reproduced at `5c878fc04a` with two files.
+  In the project inbox, saving an older copy drops an entry that another save added in between. In the project's order,
+  it drops an added entry and also undoes a changed title.
 
 - _Observation, an ID drawn again:_ a first save can draw a new ID, for an item that was copied with its ID or whose
   heading level changed. An editor that didn't reload still shows the text from before, and its next save brings the old
@@ -3419,9 +3418,9 @@ them or record a conflict.
   behavior for a single editor and may be enough. For the second case, don't count a conflict as resolved by a save
   that never held its markers.
 
-- _Captured during:_ a read-through of how edits are saved on 2026-12-23. Read in the code and its test
-  then, and reproduced on 2026-12-31 in the reviews of `goal-aware-direction`, whose tenth success criterion, changing
-  an order both in its file and by command, stays partly unmet until this is settled.
+- _Captured during:_ a read-through of how edits are saved on 2026-12-23. Read in the code and its test then, and
+  reproduced on 2026-12-31 in the reviews of `goal-aware-direction`, whose tenth success criterion, changing an order
+  both in its file and by command, stays partly unmet until this is settled.
 
 ### `[ ]` **Refuse to take in a file that isn't valid UTF-8, and leave its bytes alone**
 
