@@ -1,0 +1,63 @@
+findings:
+  - title: The replay still lacks a reproducible source for its 70 rows
+    severity: major
+    locus: .arc/active/current/tasks-errand-merge-release.md:355–365
+    evidence: >-
+      Task 3.5 says the scripts and recorded asks are kept with the unit's evidence but gives no path or record IDs. The supplied artifacts contain the totals and identify #1586. I reproduced its 172 changed paths from Git at 7113bd1c9c. The replay dates cover 187 first-parent pull-request merges, and the clone has no ARC state refs. The supplied evidence contains neither the selection of 70 nor their ordered asks and expected verdicts.
+    rationale: >-
+      The fix establishes when to write the table and bars deriving it from totals. The builder still needs a retrievable source for the selected merges, answer heads, and expected verdicts to execute Criterion 5.
+    fails: Closure and behavioral grounding.
+
+  - title: The independent trial cannot recover every ask that determines whether a word stands
+    severity: major
+    locus: .arc/active/current/tasks-errand-merge-release.md:373–384
+    evidence: >-
+      Task 3.6 gives both readers the same simulated settings and directs them to reconstruct asks from stored findings answers and commits. packages/arc-framework/arc/system/methods/code-review.md:102–107 and :171–176 route author checks and unrecorded findings through standalone reports without a producer-backed response. packages/arc-framework/src/handlers/review-report.ts:7–12 composes the report without recording its answer. Spec D4 also allows a session question to end a word without moving the head.
+    rationale: >-
+      The same commits and stored findings answers can describe a run where the word stands and a run where a later question ends it. Both readers need the same ordered ask evidence or a defined rule for cases where that evidence is missing. The settings assumptions and the fault sweep across both samples are now explicit.
+    fails: Closure and completeness.
+
+  - title: The sync cost fixture can apply the dependency edit without running its lookup
+    severity: major
+    locus: .arc/active/current/tasks-errand-merge-release.md:125–136
+    evidence: >-
+      The task requires proof that the lookup ran for the saves. For sync it requires an edit and proof that the write happened. The cited fixture at packages/arc-framework/__tests__/integration/store-ref-archive-read-bounds.test.ts:125–129 diverges the archive quarter by closing different items. packages/arc-framework/src/lib/store/ref/sync-merge.ts:156–167 chooses the merge path per ref, and `observeSyncChecks` runs from `mergeSyncTree` at sync-tree.ts:97. In review-probes/store-fold.mjs, a real ref-store pull applied a fast-forwarded dependency edit with zero sync check events. Diverging the edited work item's own ref produced the check events.
+    rationale: >-
+      A divergent quarter and a visible dependency edit can satisfy the fixture while bypassing the known growing read. Require divergence on the edited item's ref and prove that the sync-side lookup ran, as the save cases do.
+    fails: Closure and completeness.
+
+  - title: A method prohibition can appear during a run that still sends one merge request
+    severity: major
+    locus: .arc/active/current/tasks-errand-merge-release.md:479 and spec-errand-merge-release.md:345–349
+    evidence: >-
+      `sendErrandMerge` in packages/arc-framework/src/scripts/integration/errand-merge.ts:769–782 makes the post-release host read without a check observation. `settleReading` and `weighChecks` in src/scripts/review-gate/host-merge-reading.ts:172–181 and :220–245 can accept an allowed verdict without reading branch rules. In review-probes/fold.mjs, a prohibition introduced at release yielded zero sends when a hold prompted a rules read, and one refused send when the verdict stayed allowed. The next invocation returned `invalidated / request-approval` in both cases.
+    rationale: >-
+      D7's next-run rule holds for a persistent prohibition. Task 4.3's unconditional zero-send test requires a guarantee the retained sequence cannot provide. Limit zero sends to a prohibition the current run observes and cover the refused-send path separately.
+    fails: Behavioral grounding and propagation.
+
+  - title: Failed lock recovery can discard a host finding that must trigger a fresh ask
+    severity: major
+    locus: .arc/active/current/tasks-errand-merge-release.md:418–421 and :462–479
+    evidence: >-
+      `relock` and `withReheldTarget` in packages/arc-framework/src/scripts/integration/errand-merge.ts:498–515 replace the stopped result with `operation-failed / retry` when the lock cannot be restored. After a refused send, lines 884–886 can return that result before reading the host's explanation at all. In review-probes/fold.mjs, a missing review detected after release survived a successful re-lock as a typed finding. With re-lock failure it survived only in the diagnostic text, and the continuation retried the merge.
+    rationale: >-
+      Task 4.3 requires an ask for the failed condition and puts lock recovery first. Task 4.1 preserves the word-based retry in the lock remedy. The plan leaves the continuation unresolved when both rules apply. If the condition clears before the retry, following that remedy can admit a merge on the same word without the ask D7 requires.
+    fails: Propagation and completeness.
+
+  - title: Retirement can archive a newly created log without its close entry
+    severity: major
+    locus: .arc/active/current/tasks-errand-merge-release.md:508–523
+    evidence: >-
+      The fix binds preparation to retirement after its pull. `writeTransformAttempt` in packages/arc-framework/src/lib/errand/store-runtime.ts:191–205 plans companions before submitting the batch. `refRecordVersion` in src/lib/store/ref/record-version.ts:8–13 leaves the primary's version unchanged when a sibling log is created. `copyArchiveEntries` in src/lib/store/ref/write-archive.ts:145–164 copies the final group's entries. In review-probes/store-fold.mjs, a first ending written after the log was read as absent was archived by a primary-only retirement. The same retirement with a log-absence observation returned `version-conflict`.
+    rationale: >-
+      Preparing the entry after the pull fixes premature writes during retention. The retirement batch also needs to guard the log state it used, including absence. Otherwise it can retire a claim with a word or ending and omit the close entry. The existing completed-retirement path is idempotent, so retrying the close does not repair that archive.
+    fails: Closure and completeness.
+
+withstood:
+  - The single-quarter counter can expose the quadratic scan. The added archive-entry accesses rose from 304 to 1,120 when the probe doubled the fixture from 16 to 32 folders.
+  - Published-head reduction excluded the older run and manual dispatch. The current skipped run supplied the only witness, which supports counting success only after row filtering.
+  - The two pending-check paths are distinct in source. The probe saw the host permit a named required check that was still running and saw a wait where the current sequence held on the check.
+  - The task parser accepted the Phase 4 retirement marker. The merge probe returned today's reconciliation step after a refused send and moved base, and returned `merged / retry` with zero sends when a confirmed landing's close pull failed.
+  - Two branch names at one Git commit produced identical current final plans, and changing the allowed methods changed the policy fingerprint while preserving the selected method. Both proposed evidence fields address real omissions.
+
+verdict: "Andrew, no. The Heavy task-list fixes and their specification and notes chain do not hold at probe-backed fold scope. Runner independent. Session files loaded none."
