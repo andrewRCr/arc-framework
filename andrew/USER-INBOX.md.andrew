@@ -804,6 +804,8 @@
 
 - _Created:_ `2026-12-26`
 - _Id:_ `715cac79`
+- _Waits on:_ `test-suite-contention-hardening`'s pull request merging, then the known-failures check counting time
+  limits.
 
 - _Observation:_ `test-suite-contention-hardening` replaces case-by-case time limits with limits derived from measured
   hosted durations, and its success criterion is read only after it lands: `main`'s nightlies under the known-failures
@@ -818,9 +820,17 @@
   evidenced move or a suspected-hang listing, and restart the count from the next night. A night red only for other
   failures, or whose run has more than one attempt, is passed over and the next night continues the run; each night
   passed over costs the run one night. A Linux job, timing jobs included, never affects the count.
-- _Waits on:_ `test-suite-contention-hardening`'s pull request merging, then the known-failures check counting time
-  limits.
-- _Captured during:_ `test-suite-contention-hardening`, Task 6.5, so closeout cannot lose the reading.
+- _Reviewed inputs owed:_ the table's `reviewedInputs` holds only seven ordered pairs. In the change that makes the
+  next derivation that writes, land these first, each with the revision it was set at, so that derivation records
+  them: the helper classes (`CALL_LIMIT`, `NESTED_CALL_LIMIT` and `CI_PRODUCER_CALL_LIMIT` in `call-limit.ts`, the CLI
+  helper's `DEFAULT_TIMEOUT_MS` and the store writer's default); the burst writers' evidenced move in `6eaace1530`; and
+  every ordered pair whose inner side is a fixed limit a case or hook waits on, found by inventory, among them
+  `anchored-sequence.e2e.test.ts`'s case over its 2,000 ms step, `dev-build-rerun.test.ts`'s cases over their rebuild
+  watchdog and `git-executor-cancellation-stdin.test.ts`'s observer hook over its command. The burst pair's revision
+  becomes `6eaace1530`, where its two names arrive. Editing the table apart from a derivation leaves its recorded
+  digest unreproducible.
+- _Captured during:_ `test-suite-contention-hardening`, Task 6.5, so closeout cannot lose the reading; its review added
+  the reviewed inputs owed.
 
 ### `[ ]` **Before a store move deletes the old copy, check the new one at the address it was pushed to**
 
