@@ -34,7 +34,7 @@
     },
     "reference/agent-briefs/AGENT-BRIEF.ARC.md": {
       "classification": "Framework",
-      "pristine_hash": "750b969a9d0a1690baa79d6f86e7a53adebed4541156e38fcfc93f739504ac5b"
+      "pristine_hash": "3f61e4763fdc2eeafb366fd63832e59bd0012cda6bbdfef5287f59f825760cd7"
     },
     "reference/agent-briefs/AGENT-BRIEF.CONTRIBUTOR.md": {
       "classification": "Framework",
@@ -490,7 +490,7 @@
     },
     "system/rules/DEV-RULES.ARC.md": {
       "classification": "Framework",
-      "pristine_hash": "50624732d601bf7e29e73e22d84888822507b76a9e085fa528245448fa9e5f66"
+      "pristine_hash": "b50f0973809f4f82c2453baf43bb514095ee88914a2d3cf5529e7e36a3b04da1"
     },
     "system/rules/DEV-RULES.PROJECT.md": {
       "classification": "Configurable",

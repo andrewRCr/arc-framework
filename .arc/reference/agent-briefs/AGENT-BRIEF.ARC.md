@@ -84,8 +84,8 @@ Precise meanings — assume the technical sense.
   are reported and handled under DEV-RULES.ARC § Quality gate failure; an intentionally carried failure is named in
   the completion report and accepted at its approval gate before the deadline.
 - **Interlock:** Configurable control point gating an action — fires automatically, on user approval, or
-  only on explicit invocation, per type and config. Always-stop: `task-`, `workflow-`, `integration-`.
-  Configurable: `commit-`, `push-`.
+  only on explicit invocation, per type and config. Always-stop: `task-`, `workflow-`, `integration-`, whose
+  approval the user may give ahead on an Errand. Configurable: `commit-`, `push-`.
 - **Review increment:** One bounded unit of execution; closes with a structured approval gate that precedes any
   commit invocation, wrapped or raw. Applies
   universally — task list work, off-task / incidental, workflow stages.

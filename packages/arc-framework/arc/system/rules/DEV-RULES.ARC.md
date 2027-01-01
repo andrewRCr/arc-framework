@@ -125,7 +125,7 @@ did not hold included.
 
 No provisional candidate may merge without exact-head integration authorization. A pre-composition direction may
 authorize autonomous advance to that final interlock, but never prospective merge authority over a head that does
-not yet exist.
+not yet exist. The one exception is an Errand's merge approved ahead ([Merge authority](#merge-authority)).
 
 ---
 
@@ -232,6 +232,10 @@ Class tags name the fire-site type; routing follows § Workflow class-tag routin
 **Merge to integration / main requires explicit approval** · `[invariant]` (the integration-interlock).
 Agents must not infer merge approval from task approval, review completion, passing checks, or general
 "proceed" language. Integration may happen only when the user explicitly authorizes it.
+
+**On an Errand the user may give it ahead,** where the project allows that, in words, at an ask that offers
+it. A plain "yes" there never gives it. It covers the one head that answer leaves, and `arc errand merge`
+merges on it only while every condition it checks there holds. Otherwise the merge takes its own ask.
 
 ### Commit format · `[configurable]`
 
