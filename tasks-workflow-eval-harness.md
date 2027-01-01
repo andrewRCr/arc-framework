@@ -920,7 +920,7 @@ the plan review (5.2.b, 5.2.c) and the resuming job (5.4.d). Code review (5.3) w
         - A section under testing gives its place, its tool set and lock, and what its sandbox needs on Linux. It also
           says that the harness's own tests are outside the declared checks.
 
-### `[ ]` **5.10 Close the first published results** — validate exit criterion at segment scope
+### `[x]` **5.10 Close the first published results** — validate exit criterion at segment scope
 
 - _Goal:_ The path from a run the person approved to a decision about ARC, and to the change where one was made here, is
   shown to hold end to end.
