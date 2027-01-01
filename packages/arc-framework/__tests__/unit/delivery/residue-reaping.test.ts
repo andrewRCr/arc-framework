@@ -248,7 +248,7 @@ describe("delivery closeout residue", () => {
         if (!gates.has(path)) return { status: "adopted" as const };
         if (gates.get(path) !== expectedHead || failGateOnce) {
           failGateOnce = false;
-          return { status: "refused" as const };
+          return { status: "refused" as const, reason: "remove-failed", detail: "folder is in use" };
         }
         gates.delete(path);
         return { status: "removed" as const };
@@ -263,7 +263,7 @@ describe("delivery closeout residue", () => {
     const interrupted = await reapCompletedDeliveryResidue({
       plan, current: persisted, gitCommonDir: "/repo/.git",
     }, dependencies);
-    expect(interrupted).toMatchObject({ status: "blocked", reason: "gate-remove-refused" });
+    expect(interrupted).toMatchObject({ status: "blocked", reason: "gate-remove-refused", detail: "folder is in use" });
     expect(candidates.has(first.candidateRef)).toBe(false);
     expect(gates.has(first.gatePath)).toBe(true);
     expect(persisted.value.activeOperation).toMatchObject({

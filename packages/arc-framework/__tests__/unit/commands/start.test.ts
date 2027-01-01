@@ -30,6 +30,7 @@ import { createUserIOContext } from "../../../src/lib/io-context.js";
 import { getInternalTemplatePath } from "../../../src/lib/paths.js";
 import type { GitExec } from "../../../src/lib/git/index.js";
 import type { UserIOContext } from "../../../src/commands/user/types.js";
+import { makeGitProcessError } from "../../helpers/git-exec-fake.js";
 import { worktreePorcelainZ } from "../../helpers/worktree-porcelain.js";
 import { createLifecycleHarness, lifecycleSuccess } from "../../helpers/store/lifecycle-harness.js";
 import { useInRepoStore, useInRepoStoreForEach } from "../../helpers/in-repo-store-override.js";
@@ -592,6 +593,33 @@ describe("runCreateNew — create-new worktree spawn", () => {
     expect((await readWorktreeMarker(expectedPath)).kind).toBe("present");
 
     await rm(expectedPath, { recursive: true, force: true });
+  });
+
+  it("names the new checkout it could not clean up after the scaffold failed", async () => {
+    useInRepoStore();
+    await writeArcConfig(primaryRoot, { "worktree.location_template": siblingTemplate() });
+    const rec = recordingExecWithPrimary(primaryRoot);
+    const exec: GitExec = async (command, args, options) => {
+      if (args[0] === "worktree" && args[1] === "remove") {
+        throw makeGitProcessError({ command, args, exitCode: 128, stderr: "folder is in use" });
+      }
+      return rec.exec(command, args, options);
+    };
+    const io: UserIOContext = { ...createUserIOContext(), exec,
+      writeFile: () => Promise.reject(new Error("EACCES: permission denied")) };
+
+    const outcome = await runCreateNew(ctx(io), {
+      worktreePath: primaryRoot, identity: "andrew", name: "widget", baseRef: "abc123",
+    });
+
+    const checkout = resolveWorktreeLocation({
+      template: siblingTemplate(), repo: basename(primaryRoot), name: "widget", branch: "plan/widget",
+    });
+    if (outcome.ok) throw new Error("expected the scaffold to fail");
+    expect(outcome.reason).toMatch(/^could not scaffold the design unit: .*permission denied/su);
+    expect(outcome.reason).toContain(`the new checkout at ${checkout} or its branch could not be removed: `);
+    expect(outcome.reason).toContain("folder is in use");
+    await rm(checkout, { recursive: true, force: true });
   });
 
   it("resolves baseBranch / locationTemplate / repo from config, not hard-coded values", async () => {

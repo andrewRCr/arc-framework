@@ -6,7 +6,7 @@
  */
 
 import { execFile } from "node:child_process";
-import { access, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { access, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -101,6 +101,26 @@ describe("arc base sync", () => {
     });
     expect(await git(primary, ["rev-parse", "main"])).toBe(before);
     expect(await readFile(dirtyPath, "utf-8")).toBe("keep me\n");
+  });
+
+  it("says why Git could not update the base, then updates it once that is resolved", async () => {
+    const lock = join(primary, ".git", "index.lock");
+    await writeFile(lock, "", "utf-8");
+
+    const json = await runArcNoTty(["base", "sync", "--json"], linked);
+    expect(json.exitCode).toBe(1);
+    expect(JSON.parse(json.stdout.trim())).toMatchObject({
+      status: "refused",
+      reason: "update-failed",
+      base: "main",
+      detail: expect.stringContaining("index.lock"),
+    });
+    const text = await runArcNoTty(["base", "sync"], linked);
+    expect(text.exitCode).toBe(1);
+    expect(`${text.stdout}${text.stderr}`).toContain("index.lock");
+
+    await rm(lock);
+    expect((await runArcNoTty(["base", "sync", "--json"], linked)).exitCode).toBe(0);
   });
 
   it("updates only the ref when the base is not checked out", async () => {

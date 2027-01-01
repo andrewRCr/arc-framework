@@ -230,6 +230,20 @@ describe("node provisioning runtime", () => {
       expect(state.branch).toBe("main");
     });
 
+    it.each<{ result: BaseSyncResult; message: string }>([
+      { result: { status: "refused", reason: "update-failed", base: "main", detail: "index is locked" },
+        message: "Primary base synchronization refused (update-failed: index is locked)" },
+      { result: { status: "cleanup-required", base: "main", baseUpdated: true, to: HEAD, worktreePath: "/tmp/base",
+        detail: "folder is in use" },
+        message: "Primary base synchronization requires cleanup at '/tmp/base' (folder is in use)" },
+    ])("says why a $result.status base synchronization stopped the new branch", async ({ result, message }) => {
+      const state = { branch: "main", head: HEAD };
+      const runtime = primaryRuntime(state, [], {}, async () => result);
+
+      await expect(runtime.checkoutPrimary("/repo", "chore/sample", null)).rejects.toThrow(message);
+      expect(state.branch).toBe("main");
+    });
+
     it("refuses a null-branch checkout when the pinned base head changed", async () => {
       const state = { branch: "main", head: HEAD };
       const calls: string[][] = [];
