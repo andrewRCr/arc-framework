@@ -12,6 +12,7 @@ registration set independent of deferred review codecs. Callers read records thr
 | `cut-map/`                     | `work-item/cut-map`           | Canonical completed-map codec and registered semantic parsing                |
 | `task-list/`                   | `work-item/task-list`         | Tolerant header fields and pure task-list content operations                 |
 | `autonomy/`                    | `work-item/autonomy-grant`    | Strict codec of an Errand's grant, and version-checked access to it          |
+| `autonomy-log/`                | `work-item/autonomy-log`      | Strict schema of each entry, and the log's text read and added to            |
 | `autonomy/`                    | `personal/autonomy-grant`     | The same for a queue entry's grant, which waits in its giver's records       |
 | `review/outcome/`              | `review/outcome`              | Immutable ended attempts, producer bindings, pass and settlement derivations |
 | `review/decision/`             | `review/decision`             | Immutable choices, stable identities, and cross-record admission             |
