@@ -661,7 +661,7 @@ message from another session gives no word, as it gives no approval today.
   offer on; one for each word, and two at its merge.
 - At the merge: one pull, one read of the base's settings, one host read of the rules and one of the review verdict, and
   the overlap read with its fetch. The last grows with the work in flight and its checkouts.
-- Nothing is added to session start, status or a projection refresh.
+- None of this runs at session start, in status or in a projection refresh.
 - A log archives with its Errand, so commands that already read the names of finished work read one more for each such
   Errand: a file name and a format entry, about half of the 250 bytes `autonomy-levels` accepts for a granted Errand.
   That grows with a project's history, which `DEV-RULES.PROJECT.md` § Engineering Standards (Cost at scale) rules out,
