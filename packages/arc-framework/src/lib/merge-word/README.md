@@ -17,3 +17,5 @@ holds those entries and their one parser. This folder reads and writes the log f
 - `offer.ts` says whether an approval can be offered for an Errand here and, where it can't, the one reason why. Its
   seven reads run in a fixed order and stop at the first that fails, so the host is asked last. An offer carries all that
   storing an approval takes.
+- `command-lines.ts` builds the commands that write the log, so that each step or repair that names one prints the same
+  line.

@@ -30,7 +30,7 @@ const succeeded: RequiredChecksObservationResult = { ...observed, state: "green"
 function givenAhead({ overrides, ...arranged }: ErrandArranged = {}) {
   const errand = approvedErrand({ checks: () => succeeded, ...arranged, overrides: { readClosure: async () => reviewed, ...overrides } });
   const conditions = async () => {
-    const read = await readApprovedMerge(errand.request, errand.dependencies);
+    const read = await readApprovedMerge({ submitted: errand.request, completed: errand.request }, errand.dependencies);
     if (read.stopped !== undefined) throw new Error(`The merge stopped before its lock: ${read.stopped.detail}`);
     return checkGivenAheadConditions(composeGivenAheadInput(read, shown, true), ports);
   };

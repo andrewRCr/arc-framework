@@ -63,7 +63,7 @@ async function publishedErrand() {
     const request = ErrandMergeRequestSchema.parse({ schemaVersion: 1, identity: await merge.readCurrentIdentity(), lane: "reviewed",
       approvedTarget: { repository, pullRequest: 42, baseRef: "main", headRef: asking.branch, headSha: head },
       mergeMethod: { method: method.method, policyFingerprint } });
-    const read = await readApprovedMerge(request, merge);
+    const read = await readApprovedMerge({ submitted: request, completed: request }, merge);
     if (read.stopped !== undefined) throw new Error(`The merge stopped before its lock: ${JSON.stringify(read.stopped)}`);
     return checkGivenAheadConditions(composeGivenAheadInput(read, shown, true),
       createGivenAheadPorts({ cwd, exec, rawExec: createRawGitExec(cwd), runner, store, identity: "test-user" }));

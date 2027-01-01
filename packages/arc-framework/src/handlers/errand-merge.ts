@@ -24,10 +24,14 @@ import {
   ErrandMergeRequestSchema,
   ErrandMergeResultSchema,
   mergeErrand,
+  type ConfirmedErrandLanding,
   type ErrandMergeRequest,
   type ErrandMergeResult,
 } from "../scripts/integration/errand-merge.js";
 import { createErrandMergeDependencies } from "../scripts/integration/errand-merge-composition.js";
+import { GivenAheadMergeRequestSchema, mergeErrandGivenAhead, type GivenAheadMergeRequest } from "../scripts/integration/errand-merge-word.js";
+import { readErrandWordLog } from "../scripts/integration/errand-merge-word-log.js";
+import { describeConditions } from "../scripts/integration/given-ahead-answers.js";
 import { closeMergedErrandGeneration, keepErrandLanding, readErrandGenerationClosed } from "./errand-merge-close.js";
 import { readCommandResult, type ReadingFacts } from "./command-result-reading.js";
 import { describeFinishedEntries } from "./errand-queue-report.js";
@@ -113,7 +117,7 @@ export interface ErrandMergeHandlerDependencies {
   readonly readText: (source: string) => Promise<string>;
   readonly resolveRoot: () => string | null;
   readonly resolveIdentity: () => Promise<string | null>;
-  readonly merge: (root: string, identity: string, request: ErrandMergeRequest) => Promise<ErrandMergeResult>;
+  readonly merge: (root: string, identity: string, request: ErrandMergeRequest | GivenAheadMergeRequest) => Promise<ErrandMergeResult>;
   readonly reconcile: (root: string, identity: string, input: ErrandBaseReconcileInput) => Promise<ErrandBaseReconcileResult>;
   readonly write: (text: string, stream: "stdout" | "stderr") => void;
   readonly setExitCode: (code: number) => void;
@@ -176,10 +180,13 @@ function defaultDependencies(
     merge: (root, identity, request) => keepErrandLanding(command, async () => {
       await requireUnreplacedGitObjects(exec, root, "Errand merge");
       const reads = command.forCheckout(root, { readIdentity: () => Promise.resolve(SlugSchema.parse(identity)) });
-      return mergeErrand(request, { ...createErrandMergeDependencies({ cwd: root, exec: reads.exec, store: reads.store, reads, identity,
+      const merging = { ...createErrandMergeDependencies({ cwd: root, exec: reads.exec, store: reads.store, reads, identity,
         slug: request.identity.slug }),
-        readGenerationClosed: generation => readErrandGenerationClosed(reads, identity, generation, interaction),
-        closeGeneration: (generation, landed) => closeMergedErrandGeneration(reads, root, identity, generation, landed, interaction) });
+        readGenerationClosed: (generation: ErrandMergeRequest["identity"]) => readErrandGenerationClosed(reads, identity, generation, interaction),
+        closeGeneration: (generation: ErrandMergeRequest["identity"], landed: ConfirmedErrandLanding) =>
+          closeMergedErrandGeneration(reads, root, identity, generation, landed, interaction) };
+      return "kind" in request ? mergeErrandGivenAhead(request, { ...merging,
+        readWordLog: () => readErrandWordLog({ reads, cwd: root, identity, errand: request.identity }) }) : mergeErrand(request, merging);
     }),
     reconcile: (root, identity, input) => command.run(() => {
       const reads = command.forCheckout(root, { readIdentity: () => Promise.resolve(SlugSchema.parse(identity)) });
@@ -201,13 +208,13 @@ function errandMergeExitCode(result: ErrandMergeCommandResult): number {
   return result.state === "operation-failed" ? 1 : 0;
 }
 
-/** the accepted review risk, and any close notice and finished queue entries the merged Errand carries */
+/** each condition that failed or could not be read, the accepted review risk, and any close notice and finished queue entries the merged Errand carries */
 const errandMergeFacts: ReadingFacts = (result) => {
   const risk = AcceptedReviewRiskSchema.safeParse(result.acceptedRisk);
   const close = result.close;
   const notice = typeof close === "object" && close !== null && "notice" in close ? close.notice : undefined;
   const finished = FinishedQueueEntriesSchema.safeParse(typeof close === "object" && close !== null && "finished" in close ? close.finished : []);
-  return [...(risk.success ? [describeAcceptedReviewRisk(risk.data)] : []),
+  return [...describeConditions(result.conditions), ...(risk.success ? [describeAcceptedReviewRisk(risk.data)] : []),
     ...(typeof result.note === "string" ? [`Note: ${result.note}`] : []), ...(typeof notice === "string" ? [notice] : []),
     ...describeFinishedEntries(finished.data ?? [])];
 };
@@ -237,9 +244,13 @@ export function formatErrandMergeResult(
   return { ...readCommandResult(result, errandMergeFacts), exitCode };
 }
 
+const NamesApprovalAhead = z.object({ kind: GivenAheadMergeRequestSchema.shape.kind });
+
 function parseMergeSubmission(decoded: unknown, slug: string) {
   const reconcile = ErrandBaseReconcileInputSchema.safeParse(decoded);
-  const request = ErrandMergeRequestSchema.safeParse(reconcile.success ? reconcile.data.request : decoded);
+  // only the request that names itself is read as one given ahead, so every other input is refused as it always was
+  const request = NamesApprovalAhead.safeParse(decoded).success ? GivenAheadMergeRequestSchema.safeParse(decoded)
+    : ErrandMergeRequestSchema.safeParse(reconcile.success ? reconcile.data.request : decoded);
   if (!request.success) {
     return { kind: "refused" as const, detail: request.error.issues.map(({ message }) => message).join("; ") };
   }
