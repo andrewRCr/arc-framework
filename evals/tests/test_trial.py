@@ -4,13 +4,14 @@ import subprocess
 import tempfile
 import time
 import unittest
+from contextlib import contextmanager
 from pathlib import Path
 from threading import Event
 from unittest.mock import patch
 from urllib.parse import urlsplit
 
 import support
-from evals.harness import arcbuild, codingtool, runner, trial, validity
+from evals.harness import arcbuild, codingtool, runner, sandbox, trial, validity
 
 
 class AttemptTests(unittest.TestCase):
@@ -130,12 +131,22 @@ class AttemptTests(unittest.TestCase):
         self.assertLess(row["seconds"], end - began + 0.2)
 
     def test_held_back_only_before_the_start(self):
-        asked = iter([None])
+        asked = []
+
+        @contextmanager
+        def admit(reason=None):
+            # everything else stands by then, the proxy and its log included
+            asked.append((self.folder / "egress.log").exists())
+            if reason:
+                raise sandbox.Held(reason)
+            yield
+
         with support.serve({"default": ["Done."]}) as server:
-            row = self.play(server, hold_back=lambda: next(asked, "Token cap reached"))
+            row = self.play(server, admit=admit)
             self.assertEqual((row["ended_early"], row["stops"]), (None, 1))
             self.folder = self.root / "held"
-            row = self.play(server, hold_back=lambda: "Token cap reached")
+            row = self.play(server, admit=lambda: admit("Token cap reached"))
+            self.assertEqual(asked, [True, True])
             self.assertEqual(len([request for request in server.requests if request.message]), 1)
         self.assertEqual((row["ended_early"], row["end_detail"]), (runner.CALLER_STOP, "Token cap reached"))
         self.assertEqual(row["dialog"]["trials"], 0)

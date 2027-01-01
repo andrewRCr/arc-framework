@@ -214,8 +214,12 @@ def _meter(path: Path, ledger: dict, sessions: dict | None = None) -> dict:
 
 def _audit(path: Path, row: dict, *, token: bytes, sessions: dict | None = None) -> tuple[dict, list[str]]:
     ledger_path = path.with_suffix(".json")
-    ledger = _read(ledger_path, {})
-    removed = ledger.setdefault("removed", [])
+    try:
+        removed = (ledger := _read(ledger_path, {})).setdefault("removed", [])
+    except (OSError, ValueError, AttributeError) as error:
+        # nothing can be noted there, so an attempt that held the token must not be judged as it stands
+        validity.sweep(path, token, found=lambda _: (path / "attempt.json").unlink(missing_ok=True))
+        raise ValueError(f"Cannot read {ledger_path}: {error}") from error
     secret = json.dumps(token.decode(errors="replace"))[1:-1]
 
     def save() -> None:
@@ -352,6 +356,14 @@ class _Batch:
             if any(codingtool.usage_limited(home) for home in homes):
                 self.limited.add(path)
                 self.stop(_USAGE, hold=True)
+
+    @contextmanager
+    def admit(self, *, slip: bool = False) -> Iterator[None]:
+        """keep a stop from being recorded while a process starts, and refuse the start once one stands"""
+        with self.lock:
+            if self.data["stop"] and (self.held or not slip):
+                raise sandbox.Held(self.data["stop"])
+            yield
 
     def poll(self, path: Path, *, slip: bool = False) -> str | None:
         if self.lock.acquire(blocking=False):
@@ -512,7 +524,7 @@ class _Batch:
         result = None
         try:
             result = self.actions.slip(record, {} if plan.writer else spec.facts, folder=slip, endpoint=self.endpoint,
-                                       stop=lambda: self.poll(path, slip=True))
+                                       stop=lambda: self.poll(path, slip=True), admit=lambda: self.admit(slip=True))
         finally:
             # voids count in the order their checks return, so nothing else is decided until this attempt is
             with self.lock:
@@ -557,7 +569,7 @@ class _Batch:
             self.actions.attempt(
                 path, **self.identity(plan), prepared=prepared, opening=opening,
                 person=None if version.solo else spec.person, limits=limits, build=build if version.arc else None,
-                endpoint=self.endpoint, stop=lambda: self.poll(path), hold_back=lambda: self.data["stop"],
+                endpoint=self.endpoint, stop=lambda: self.poll(path), admit=self.admit,
                 **({"settings": (), "review_commit": build.commit} if spec.reviews else {}))
             with self.lock:
                 self.watch()
@@ -897,6 +909,11 @@ def _passed_gate(root: Path, data: dict, run: dict, levels: dict | None = None) 
             and reading.gate(_outcomes(plans).get(gate["keep"], [])) == reading.PASSED)
 
 
+def _current(key: str) -> scenario.Scenario | None:
+    with suppress(Refusal):
+        return _select(key)[1]
+
+
 def counts_only(root: Path, data: dict, key: str) -> str:
     """say why a run can only be counted, or nothing when it may give a rate"""
     run = data["runs"][key]
@@ -905,6 +922,9 @@ def counts_only(root: Path, data: dict, key: str) -> str:
     comparable, levels = _comparable([p for p in _plans(root, data) if p.run == key], run["terms"].get("models", {}))
     if not comparable:
         return "another model answered or the reasoning levels differ"
+    # any other run is a lead then, which its counts and rates can still be
+    if (run.get("kind") or run.get("readers")) and (changed := _changed_documents(run, _current(key))):
+        return f"its {' and '.join(changed)} changed after it ran"
     return _NO_GATE if run.get("kind") == "comparison" and not _passed_gate(root, data, run, levels) else ""
 
 
@@ -995,9 +1015,7 @@ def read(name: str) -> str:
         models = run["terms"].get("models", {})
         _, levels = _comparable(own, models)
         reason = counts_only(root, data, key)
-        spec = None
-        with suppress(Refusal):
-            spec = _select(key)[1]
+        spec = _current(key)
         changed = _changed_documents(run, spec)
         # a comparison without its gate still says below what has changed
         counts = bool(changed) or reason not in ("", _NO_GATE)

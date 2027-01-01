@@ -120,19 +120,25 @@ def _trial(name: str, run: dict, plan: batch.Planned) -> dict:
 
 def _ended(name: str, run: dict, plan: batch.Planned) -> bool:
     """tell whether a trial ended, and refuse a lost one, since its row would be gone with no sign of it"""
-    damaged = None
+    def lost(path: Path, remedy: str) -> Refusal:
+        return Refusal(f"Cannot read {path}, so {run['name']} would lose a trial", remedy)
+
+    # a score can be made again, and nothing but a copy brings an attempt's own record back
+    restore = f"python3 -m evals.harness show {name}"
     for path in chain(*(sorted(stage.glob("try-*/attempt.json")) for stage in (plan.path, plan.path / "reader"))):
         try:
-            batch._read(path)
-        except ValueError:
-            damaged = path
-    if not damaged:
-        final = plan.final()
-        if batch._finished(final) or run["status"] != "complete":
-            return batch._finished(final)
-        damaged = (final.last() or plan.path) / "score.json"
-    raise Refusal(f"Cannot read {damaged}, so {run['name']} would lose a trial",
-                  f"python3 -m evals.harness resume {name}")
+            whole = isinstance(batch._read(path), dict)
+        except (OSError, ValueError):
+            whole = False
+        if not whole:
+            raise lost(path, restore)
+    final = plan.final()
+    if batch._finished(final) or run["status"] != "complete":
+        return batch._finished(final)
+    last = final.last() or plan.path / "try-0001"
+    if not (last / "attempt.json").exists():
+        raise lost(last / "attempt.json", restore)
+    raise lost(last / "score.json", f"python3 -m evals.harness resume {name}")
 
 
 def _run(name: str, run: dict, plans: list[batch.Planned], counts_only: str) -> dict:
@@ -333,14 +339,18 @@ class _Tables:
         if verb in fits and (table != "trials" or not fits[verb]):
             raise _Problem("table shows a check of trials, such as checks.score, and cost their tokens or agent_tokens")
         named = {name for word in (column, whole, *words) for name in _named(word)}
-        rows = _narrowed(table, self.rows[table], words[split + 1:] if split else words)
+        scope = words[split + 1:] if split else words
+        rows = _narrowed(table, self.rows[table], scope)
         chosen = _narrowed(table, rows, words[:split])
         if not chosen and verb != "count?":
             raise _Problem("no row matches. Write count? where none is an answer")
         for asked in filter(None, (column, whole)):
             _known(table, rows, asked)
-        if "left_out" not in named and "left_out" in self.rows[table][0]:
-            raise _Problem(f"{table} has rows that were left out. Add left_out= for the others, or left_out!= for them")
+        # before the of of a share it would leave these rows in the whole
+        if any("left_out" in row for row in self.rows[table][:1]) and not any(
+                "left_out" in _named(word) for word in (column, whole, *scope)):
+            raise _Problem(f"{table} has rows that were left out. Add left_out= for the others, or left_out!= for them"
+                           + ", after of" * bool(split))
         if table == "trials":
             self.compared(rows, counts=verb in ("count", "count?"), block=verb == "table")
         reasons = "; ".join(self.dropped(table, rows).values())

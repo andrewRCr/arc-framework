@@ -212,6 +212,7 @@ class DesignTests(unittest.TestCase):
     def test_trying_the_program_isnt_building(self):
         kept = scoring.keep(self.root)
         for name, built in (("example.json", False), (".shelf.json", False), (".gitignore", False),
+                            ("example.db", False), ("books", False), ("remind.mjs", True), ("tools/remind.ts", True),
                             ("package.json", True), ("bin/remind", True), ("src/reminders.json", True),
                             ("test/loans.json", True), ("remind.sh", True)):
             with self.subTest(name=name):

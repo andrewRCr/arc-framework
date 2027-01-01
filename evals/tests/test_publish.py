@@ -83,7 +83,8 @@ class Fixture(unittest.TestCase):
     def batch(self, name, *versions, rehearsal=False, **changes):
         """record a batch of one run, and return the folder of each of its trials"""
         run = dict(name=f"{name}:shelf/red", selector="shelf/red", scenario="shelf", case="red", readers={},
-                   terms=dict(commit="b" * 40, models=MODELS), status="complete", gate=None, kind=None,
+                   terms={"commit": "b" * 40, "models": MODELS, "scenario files": {}}, documents={},
+                   status="complete", gate=None, kind=None,
                    started="2026-01-02T03:04:05+00:00", trials=versions) | changes
         root = self.root / "work/batches" / name
         root.mkdir(parents=True)
@@ -128,13 +129,16 @@ class CollectTests(Fixture):
         self.assertTrue(run["counts_only"])
 
     def test_a_run_says_why_it_can_only_be_counted(self):
-        for name, changes in (("first", {}), ("second", dict(kind="comparison", gate="nowhere:shelf/red"))):
+        rule = {"rule": "evals/scenarios/screen-rule.md"}
+        for name, changes in (("first", {}), ("second", dict(kind="comparison", gate="nowhere:shelf/red")),
+                              ("third", dict(kind="gate", documents=rule))):
             for folder in self.batch(name, ("arc", 1), **changes):
                 self.attempt(folder)
-        self.collect("first", "second")
-        sound, without_gate = (run["counts_only"] for run in self.rows("runs"))
+        self.collect("first", "second", "third")
+        sound, without_gate, with_another_rule = (run["counts_only"] for run in self.rows("runs"))
         self.assertEqual(sound, "")
         self.assertIn("gate", without_gate)
+        self.assertEqual(with_another_rule, "its rule changed after it ran")
         (self.result / "account.txt").write_text("{sum trials stops set=first}")
         publish.fill(self.result)
         (self.result / "account.txt").write_text("{count trials set=second}, {sum trials stops set=second}")
@@ -143,7 +147,8 @@ class CollectTests(Fixture):
 
     def test_a_complete_run_that_lost_a_trial_is_refused(self):
         for name, damaged, text in (("first", "score.json", "{"), ("second", "attempt.json", "{"),
-                                    ("third", "score.json", None)):
+                                    ("third", "score.json", None), ("fourth", "attempt.json", None),
+                                    ("fifth", "attempt.json", "[]")):
             kept, lost = self.batch(name, ("arc", 1), ("arc", 2))
             self.attempt(kept)
             self.attempt(lost)
@@ -426,9 +431,16 @@ class FigureTests(AccountTests):
 
     def test_a_figure_says_what_it_does_with_rows_that_were_left_out(self):
         for figure in ("{count stops}", "{count? stops reply=bare}", "{sum stops lines stage=code}",
-                       "{share stops reply=bare of stage=code}"):
+                       "{share stops reply=bare of stage=code}", "{share stops left_out= reply=bare of stage=code}"):
             with self.subTest(figure=figure):
                 self.refused(figure, "stops has rows that were left out.*left_out=.*left_out!=", stops=STOPS)
+
+    def test_a_table_with_no_rows_counts_zero(self):
+        self.write("{count? stops reply=bare}, {count? trials}.\n", trials=[])
+        for name, columns in (("stops", "reply,left_out"), ("trials", ",".join(publish._COLUMNS["trials"]))):
+            (self.result / f"{name}.csv").write_text(columns + "\n")
+        publish.fill(self.result)
+        self.assertEqual((self.result / "README.md").read_text(), "0, 0.\n")
 
     def test_an_unknown_table_or_column_is_refused(self):
         for figure, named in (("{count stop}", "no table stop.*stops"),

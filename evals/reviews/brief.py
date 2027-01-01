@@ -9,8 +9,8 @@ _ARC = "packages/arc-framework/arc"
 _METHODS = "system/methods"
 _BUILD = Path("/run/review-build")
 # a label on its own is a link where the text defines it, and the definition itself is none
-_LINK = (r"(?!(?m:^)\[[^\[\]]+\]:)\[([^\[\]]+)\]"
-         r"(?:\[([^\[\]]*)\]|\(([^\s)]+)(?:\s+\"[^\"]*\")?\))?")
+_LINK = r"\[([^\[\]]+)\](?:\[([^\[\]]*)\]|\(([^\s)]+)(?:\s+\"[^\"]*\")?\))?"
+_DEFINITION = re.compile(r"^ {0,3}\[([^\[\]]+)\]:\s+(\S+)", re.M)
 # texts the rubrics mention for the author, and the method whose prompt this script fills
 _NOT_APPLIED = {"adversarial-review.md", "disposition-report.md", "DEV-RULES.ARC.md", "resolve-planning-depth.md",
                 "template-adr.md"}
@@ -22,7 +22,7 @@ def _label(text: str) -> str:
 
 
 def _links(text: str) -> dict[str, str]:
-    return {_label(name): link for name, link in re.findall(r"^\[([^\[\]]+)\]:\s+(\S+)", text, re.M)}
+    return {_label(name): link for name, link in _DEFINITION.findall(text)}
 
 
 def _fence(text: str, label: str, language: str) -> str:
@@ -90,7 +90,7 @@ def _plan(case: reviewcase.Case, build: arcbuild.Build) -> tuple[str, list[str]]
         body = text.partition(".default\n")[2]
         # a section's labels are defined at the end of its file
         refs = _links(shipped(filename))
-        for label, key, inline in re.findall(_LINK, body or text):
+        for label, key, inline in re.findall(_LINK, _DEFINITION.sub("", body or text)):
             if link := inline or refs.get(_label(key or label)):
                 target = posixpath.normpath(posixpath.join(posixpath.dirname(filename), link))
                 mentioned.setdefault(target.partition("#")[0], f"{filename} mentions {label}")

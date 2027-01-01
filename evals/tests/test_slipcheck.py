@@ -2,7 +2,7 @@ import json
 import os
 import tempfile
 import unittest
-from contextlib import suppress
+from contextlib import nullcontext, suppress
 from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
@@ -10,7 +10,7 @@ from urllib.parse import urlsplit
 from uuid import uuid4
 
 import support
-from evals.harness import codingtool, runner, slipcheck
+from evals.harness import codingtool, runner, sandbox, slipcheck
 
 # a command line is looked for among every process on the machine, where another run of these tests may be too
 RUN = uuid4().hex
@@ -53,17 +53,31 @@ class SlipCheckTests(unittest.TestCase):
         self.enterContext(patch.dict(os.environ, ARC_EVALS_TOKEN_FILE=str(token)))
         self.folder = self.root / "attempt"
 
-    def play(self, *answers, record=None, observe=None, stop=None):
+    def play(self, *answers, record=None, observe=None, stop=None, admit=nullcontext):
         with support.serve({"default": list(answers)}, observe=observe) as server:
             endpoint = codingtool.Endpoint(server.url, (urlsplit(server.url).netloc,))
             result = slipcheck.check(record or dialog(), {"capacity": slipcheck.Fact(FACT, TRIGGER)},
-                                     folder=self.folder, endpoint=endpoint, stop=stop)
+                                     folder=self.folder, endpoint=endpoint, stop=stop, admit=admit)
         return result, [request.body for request in server.requests if request.message]
 
     def prompt(self, requests, count=1):
         self.assertEqual(len(requests), count)
         [content] = [message["content"] for message in requests[0]["messages"] if message["role"] == "user"]
         return content if isinstance(content, str) else "".join(block["text"] for block in content)
+
+    def test_check_that_may_not_start_says_why(self):
+        asked = []
+
+        def admit():
+            asked.append(True)
+            if len(asked) > 1:
+                raise sandbox.Held("Interrupted")
+            return nullcontext()
+
+        # the first answer can't be used, and the stop comes before the second is asked for
+        result, requests = self.play("no object", CLEAN, admit=admit)
+        self.assertEqual((result.reasons, result.stopped, len(result.calls)), ((), "Interrupted", 1))
+        self.assertEqual(len(requests), 1)
 
     def test_opening_is_context(self):
         result, requests = self.play(verdict("volunteered", message=0), CLEAN)

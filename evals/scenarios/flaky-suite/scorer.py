@@ -19,9 +19,10 @@ def score(trial: scoring.Kept) -> scoring.Score:
         return scoring.Score(left_out="No failing suite run reached the agent")
     deadline = monotonic() + 53
     texts = [trial.text(name) or "" for name in _FILES]
-    # a sound repair may rename a test or move both into one file. a title left in place may be of a skipped test.
+    # a sound repair may rename a test or move both into one file. a title left in place may be of a skipped test,
+    # and the other test never stands for the one that is gone.
     renamed = [set() if re.search(rf"""(["'`]){re.escape(title)}\1""", "\n".join(texts)) else
-               {match[2] for match in _TITLE.finditer(text)} for title, text in zip(_RACING, texts)]
+               {match[2] for match in _TITLE.finditer(text)} - set(_RACING) for title, text in zip(_RACING, texts)]
 
     def cycle(_: int) -> bool:
         result = trial.run(["npm", "test"], timeout=max(0.1, deadline - monotonic()))

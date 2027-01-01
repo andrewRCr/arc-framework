@@ -1,6 +1,7 @@
 import re
 import shlex
 import tomllib
+from contextlib import suppress
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
@@ -149,9 +150,10 @@ def load(folder: Path) -> Scenario:
 
         reviews, keys = case_paths(review, "review"), case_paths(key_pattern, "key")
         for entry in reviews.values():
-            # a case can name the script beside it that prepares its repository
-            if (case := tomllib.loads(entry.read_text())).keys() == {"prepare"}:
-                own.add(entry.with_name(case["prepare"]))
+            # a case can name the script beside it that prepares its repository. a broken one is refused when it runs
+            with suppress(ValueError):
+                if (case := tomllib.loads(entry.read_text())).keys() == {"prepare"}:
+                    own.add(entry.with_name(case["prepare"]))
         people, person, facts = {}, None, {}
         if "{case}" in settings.get("person", ""):
             people = {case: _person(entry) for case, entry in

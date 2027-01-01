@@ -87,8 +87,9 @@ python3 -m evals.harness drop practice two-tasks --reason 'The scenario needs a 
 - To stop for inspection, start with `--first-trial`. It runs the first trial of each run, using an ARC version first if
   there is one, then pauses before further trials. The batch also stops admitting attempts at the cap, on a usage limit
   or after three void attempts in a row. Three unanswered judge calls in a row stop scoring. Already running trials
-  normally finish. To stop at once, press Ctrl-C. No trial starts after that, and the running ones are cut short. A
-  restart by name goes on from there.
+  normally finish. To stop at once, press Ctrl-C in the batch's terminal. No trial starts after that, and the running
+  ones are cut short. When only the harness gets the signal, as from `kill -INT`, they finish first. A restart by name
+  goes on from there.
 - Use `show` to see the recorded usage, cap, stop reason and run status. Resume by batch name after a stop.
   A valid trial keeps its attempt. Unfinished checks or scoring can continue from the record. Two void attempts
   leave a trial missing. A missing judge answer leaves a valid trial unscored for a future resume.
@@ -314,27 +315,28 @@ python3 -m evals.publish check <result>
 ```
 
 - `collect` writes a row for each ended trial to `trials.csv` and one for each run to `runs.csv`, in place of the rows
-  that these batches had. Other rows stay. It refuses a rehearsal, and a run that is neither complete nor dropped.
-  `set` is the batch's name. A trial's usage is that of the attempt that counted, and `uncounted_tokens` is what its
-  other attempts used. A missing trial has neither usage nor checks. Sentences in a check are replaced by their number.
+  that these batches had. Other rows stay. It refuses a rehearsal, and a run that is neither complete nor dropped. `set`
+  is the batch's name. A trial's usage is that of the attempt that counted, and `uncounted_tokens` is what its other
+  attempts used. A missing trial has neither usage nor checks. Sentences in a check are replaced by their number.
   `judged` says for each item whether the judge credited it, without the words it rests on. When a second session read
-  the first one's document, `writer` holds what the first one used, and the trial's own columns hold both together.
-  A run's `tokens` are those of every attempt, with the ones in trials that never ended. Its `counts_only` says why it
+  the first one's document, `writer` holds what the first one used, and the trial's own columns hold both together. A
+  run's `tokens` are those of every attempt, with the ones in trials that never ended. Its `counts_only` says why it
   gives counts and no rate, as `read` decides it. A complete run with a trial that can't be read is refused, and the
-  message names the file. `python3 -m evals.harness resume <batch>` scores a kept trial again when its score is damaged.
+  message names the file. `python3 -m evals.harness resume <batch>` scores a kept trial again when its score is damaged
+  or gone. An attempt's own record comes back only from a copy.
 - `fill` writes `README.md` and lines up its tables. `check` fails when `README.md` is not what the account and the
   tables give.
 - Any other `*.csv` in the folder is read as it is. A column whose name starts with `allocated_` holds a share that was
   worked out and not measured, and each figure from it says `an allocation`. A column `left_out` gives the reason why a
   row enters no rate. Each figure from such a table has to say which rows it takes: `left_out=` for those that count,
-  `left_out!=` for the others, or `left_out=@left_out` for all.
+  `left_out!=` for the others, or `left_out=@left_out` for all. In a share that stands after `of`.
 - `prices.toml` holds a `date`, and for each model a table such as `[models.claude-opus-5-6]` with the list price in
   dollars of a million tokens of each kind: `new_input`, `cache_write_5m`, `cache_write_1h`, `cache_write_other`,
   `cache_read` and `output`.
 
 | Figure                                          | What it prints                                                 |
 | ----------------------------------------------- | -------------------------------------------------------------- |
-| `{count stops reply=bare}`                      | The number of rows. Only `count?` may print a zero.            |
+| `{count trials set=a version=arc}`              | The number of rows. Only `count?` may print a zero.            |
 | `{share stops reply=bare of left_out=}`         | `638 of 824 (77%)`. The filters after `of` pick the whole.     |
 | `{sum runs ended}`, `{millions trials tokens}`  | The sum of a column.                                           |
 | `{percent calls allocated_work of cost}`        | One column's sum as a part of another's.                       |
@@ -352,17 +354,19 @@ where a link leads, in a heading's own number such as `2.` and in a list's. A nu
 
 One figure never puts together trials that differ in scenario, case, set, agent model, reasoning level or tool version.
 A total over runs comes from `runs`. Only the table form shows two tool versions, with a row for each. A version gives
-counts only when one of its trials is missing, another model answered in one, or their levels differ. So does a run
-that says why under `counts_only`, such as a dropped one or a comparison with no passed gate on its own terms. The
-counts of a dropped run give the reason.
+counts only when one of its trials is missing, another model answered in one, or their levels differ. So does a run that
+says why under `counts_only`, such as a dropped one, a comparison with no passed gate on its own terms, or a screen, a
+gate or a comparison whose mark or rule changed after it ran. The counts of a dropped run give the reason.
 
 ## See what evidence each loaded passage has
 
 The [coverage map](texts/coverage.csv) has a row for each passage of ARC's text in five of the files a building session
 loads. `python3 -m evals.harness coverage` checks it against the shipped files, in `packages/arc-framework/arc/`. It
-prints the number and size of the passages in each state, and each file with no row that a session start loads or can
-point to. A file that ARC doesn't ship is marked as the project's own record, or with the template it is made from. The
-command exits 1 when a passage has moved out of its row or a size is off, so mend the map with the text.
+prints the number and size of the passages in each state. It also names each file with no row among those that the
+start's agenda names or that `session-init.md` declares as a method. What such a file leads on to isn't followed, so the
+list can be short of a file. A file that ARC doesn't ship is marked as the project's own record, or with the template it
+is made from. The command exits 1 when a passage has moved out of its row or a size is off, so mend the map with the
+text.
 
 | State                   | Meaning                                                                        |
 | ----------------------- | ------------------------------------------------------------------------------ |

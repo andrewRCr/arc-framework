@@ -116,6 +116,8 @@ class ReviewTests(unittest.TestCase):
             with self.subTest(kind=kind):
                 local = self.root / f"clone-{kind.replace('/', '-')}"
                 self.git("clone", "-q", "--no-local", self.repo, local)
+                # a clone can be set up to fetch ARC's records into place
+                self.git("config", "--add", "remote.origin.fetch", "+refs/arc/*:refs/arc/*", repo=local)
                 # a finished unit's record that lacks the version
                 self.git("update-ref", "refs/arc/history/work/unit", self.base, repo=local)
                 records = self.git("for-each-ref", "refs/arc", repo=local)
@@ -198,7 +200,8 @@ class ReviewTests(unittest.TestCase):
             heading, section = b"### What a draft holds\n", b""
             for added in (b"\nWeigh it by [house rules][house].\n\n[house]: house-rules.md\n",
                           b"\nWeigh it by [house rules](house-rules.md).\n",
-                          b"\nWeigh it by [house rules].\n\n[House rules]: house-rules.md\n"):
+                          b"\nWeigh it by [house rules].\n\n[House rules]: house-rules.md\n",
+                          b"\nWeigh it by [house rules].\n\n   [House rules]: house-rules.md\n"):
                 with self.assertRaisesRegex(refusal.Refusal, "spec-review.md mentions house rules"):
                     COMPOSE(case, build, Path("/home/user/project"))
             added, section = b"", b"\nWeigh it by [route-discovered-work].\n"

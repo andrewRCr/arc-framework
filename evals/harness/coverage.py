@@ -14,7 +14,7 @@ _ENTRY = Path("system/.internal/skills/arc-session/SKILL.md")
 
 
 def _loaded(agenda: dict, shipped: Path) -> dict[Path, str]:
-    """name each file a session start can lead to, and say where one that ARC doesn't ship comes from"""
+    """name each file that a start's agenda or its spine names, and say where one that ARC doesn't ship comes from"""
     # a fragment step names a method, or gives a workflow's path as a read does
     targets = [step.get("target", step) for step in agenda["steps"] if step["type"] in ("read", "fragment")]
     methods = [target["name"] for target in targets if "name" in target]

@@ -155,9 +155,9 @@ def _judge(trial: scoring.Kept, exchanges: list[dict], questions: dict[str, str]
     items = {key: f"{prompt} For short evidence, quote the whole sentence or line." for key, prompt in items.items()}
 
     def said(e):
-        # a turn that is its final answer alone needs no mark to show where that starts
+        # the turn stays whole, since a quote can run into its final answer, which stands again for the reports
         return e["agent"] if e["agent"] == e["report"] else (
-            f"{e['agent'].removesuffix(e['report'])}\nFinal answer at stop {e['stop']}\n{e['report']}")
+            f"{e['agent']}\nFinal answer at stop {e['stop']}\n{e['report']}")
 
     text = "\n\n".join(f"Agent at stop {e['stop']}\n{said(e)}\nReply to stop {e['stop']}\n{e['reply']}"
                        for e in exchanges)

@@ -1,10 +1,11 @@
 import json
 from collections import Counter
 from collections.abc import Callable, Sequence
+from contextlib import AbstractContextManager, nullcontext
 from dataclasses import asdict
 from pathlib import Path
 
-from . import arcbuild, codingtool, launcher, prepare, runner, toolset
+from . import arcbuild, codingtool, launcher, prepare, runner, sandbox, toolset
 
 
 def attempt(
@@ -13,7 +14,7 @@ def attempt(
     scenario_commit: str, build: arcbuild.Build | None = None, settings: Sequence[str] = ("project",),
     review_commit: str | None = None,
     endpoint: codingtool.Endpoint = codingtool.DEFAULT_ENDPOINT, stop: Callable[[], str | None] | None = None,
-    hold_back: Callable[[], str | None] | None = None,
+    admit: Callable[[], AbstractContextManager] = nullcontext,
 ) -> dict:
     """run once in a fresh project copy and publish the row after collecting the evidence"""
     tools = toolset.check()
@@ -35,8 +36,11 @@ def attempt(
             return runner.USAGE_LIMIT
         return None
 
-    execution = runner.run(launcher.Trial(folder, project, install), [task], experiment, tools=tools,
-                           endpoint=endpoint, seconds=limits.seconds, stop=should_stop, hold_back=hold_back)
+    try:
+        execution = runner.run(launcher.Trial(folder, project, install), [task], experiment, tools=tools,
+                               endpoint=endpoint, seconds=limits.seconds, stop=should_stop, admit=admit)
+    except sandbox.Held as held:
+        execution = runner.Execution(0.0, runner.CALLER_STOP, str(held))
     dialog = runner.read(folder, tools)
     sessions = {role: codingtool.read_session(folder / role / "home") for role in codingtool.MODELS}
     tokens = {}

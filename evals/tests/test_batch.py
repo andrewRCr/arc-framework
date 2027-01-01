@@ -6,6 +6,7 @@ import sys
 import tempfile
 import time
 import unittest
+from contextlib import contextmanager
 from dataclasses import asdict
 from multiprocessing import get_context
 from pathlib import Path
@@ -14,8 +15,8 @@ from unittest.mock import patch
 from urllib.parse import urlsplit
 
 import support
-from evals.harness import arcbuild, batch, codingtool, passages, prepare, refusal, runner, sandbox, scenario, slipcheck
-from evals.harness import toolset, validity, workfolder
+from evals.harness import arcbuild, batch, codingtool, passages, prepare, refusal, reviewcase, runner, sandbox
+from evals.harness import scenario, slipcheck, toolset, validity, workfolder
 
 FACT = "The west shelf cannot hold more than twenty books all at once."
 SETTINGS = """source = ["packages"]
@@ -41,7 +42,8 @@ arc = true
 class BatchTests(unittest.TestCase):
     def setUp(self):
         if self._testMethodName in (
-                "test_real_usage_limit_and_resume", "test_stop_holds_back_a_trial_in_preparation"):
+                "test_real_usage_limit_and_resume", "test_stop_holds_back_a_trial_in_preparation",
+                "test_stop_holds_back_a_trial_behind_its_proxy"):
             self.installed = support.installed_toolset()
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.repo = self.root / "repo"
@@ -379,17 +381,33 @@ class BatchTests(unittest.TestCase):
         self.assertEqual(self.state()["runs"]["shelf"]["status"], "complete")
 
     def test_stop_holds_back_a_trial_in_preparation(self):
-        stopped = self.saved("batch.json", "stop")
         copy = prepare.copy_for_attempt
 
         def slow(prepared, folder):
             copy(prepared, folder)
-            if folder.is_relative_to(self.location / "trials/shelf/0001"):
-                self.assertTrue(stopped.wait(10), "the first trial must meet the limit while this one is prepared")
+            self.wait_for_the_stop(folder)
 
+        self.holds_back(patch.object(prepare, "copy_for_attempt", slow))
+
+    def test_stop_holds_back_a_trial_behind_its_proxy(self):
+        proxy = sandbox._proxy
+
+        @contextmanager
+        def slow(bwrap, tools, endpoint, log, *args):
+            with proxy(bwrap, tools, endpoint, log, *args) as process:
+                self.wait_for_the_stop(log)
+                yield process
+
+        self.holds_back(patch.object(sandbox, "_proxy", slow))
+
+    def wait_for_the_stop(self, path):
+        if path.is_relative_to(self.location / "trials/shelf/0001/try-0001"):
+            self.assertTrue(self.stopped.wait(10), "the first trial must meet the limit before this one starts")
+
+    def holds_back(self, slowed):
+        self.stopped = self.saved("batch.json", "stop")
         scripts = {"default": [support.UsageLimit(), "A shelf."]}
-        with (patch.object(toolset, "check", return_value=self.installed),
-              patch.object(prepare, "copy_for_attempt", slow), support.serve(scripts) as server):
+        with patch.object(toolset, "check", return_value=self.installed), slowed, support.serve(scripts) as server:
             endpoint = codingtool.Endpoint(server.url, (urlsplit(server.url).netloc,))
             self.start(actions=batch.Actions(), endpoint=endpoint, parallel=2)
             self.assertEqual((self.state()["stop"], self.kinds()), ("Usage limit", ["cut short"] * 2))
@@ -408,8 +426,10 @@ class BatchTests(unittest.TestCase):
                 scored.set()
                 return row
             self.assertTrue(scored.wait(5) and stopped.wait(5), "the other trials must stop the batch first")
+            with self.assertRaises(sandbox.Held) as held, kw["admit"]():
+                self.fail("a stopped batch let a trial start")
             # the row of a trial that the runner didn't start, as trial.attempt writes it
-            row = self.attempt(folder, **kw) | dict(ended_early=runner.CALLER_STOP, end_detail=kw["hold_back"]())
+            row = self.attempt(folder, **kw) | dict(ended_early=runner.CALLER_STOP, end_detail=str(held.exception))
             (folder / "attempt.json").write_text(json.dumps(row))
 
         self.start(parallel=2, actions=batch.Actions(play, self.slip, self.score))
@@ -419,6 +439,46 @@ class BatchTests(unittest.TestCase):
         self.assertEqual(len(self.scores), 1)
         self.resume()
         self.assertEqual(self.kinds()[:3], ["valid", "cut short", "valid"])
+
+    def test_stop_waits_for_a_start_under_way(self):
+        starting, stopped, between = Event(), self.saved("batch.json", "stop"), []
+
+        def play(folder, **kw):
+            if kw["repeat"] == 1:
+                with kw["admit"]():
+                    starting.set()
+                    # a failed assertion here would only end up as the batch's own stop
+                    between.append(stopped.wait(0.5))
+                return self.attempt(folder, **kw)
+            self.assertTrue(starting.wait(5), "the first trial must be starting")
+            return self.attempt(folder, **kw, outcome="limit")
+
+        self.start(parallel=2, actions=batch.Actions(play, self.slip, self.score))
+        self.assertEqual((between, self.state()["stop"]), ([False], "Usage limit"))
+
+    def test_reply_check_starts_only_while_nothing_holds_the_batch(self):
+        for hold in (False, True):
+            with self.subTest(hold=hold):
+                seen = []
+
+                def slip(record, facts, *, folder, **kw):
+                    running.stop("A reason", hold=hold)
+                    try:
+                        with kw["admit"]():
+                            seen.append("started")
+                    except sandbox.Held as held:
+                        seen.append(str(held))
+                        return slipcheck.SlipResult(stopped=str(held))
+                    return slipcheck.SlipResult()
+
+                def play(folder, **kw):
+                    nonlocal running
+                    running = kw["admit"].__self__
+                    return self.attempt(folder, **kw)
+
+                running = None
+                self.start(name=f"hold-{hold}".lower(), actions=batch.Actions(play, slip, self.score))
+                self.assertEqual(seen, ["A reason" if hold else "started"])
 
     def test_resume_resets_voids(self):
         self.script("void", "void", "void")
@@ -535,6 +595,20 @@ class BatchTests(unittest.TestCase):
         self.make("shelf", cases + settings.replace("own_files = []", 'own_files = ["evals/shared"]'))
         self.assertIn(shared, scenario.load(folder).own_files)
         self.assertNotIn(script, scenario.load(folder).own_files)
+
+    def test_broken_case_stops_only_its_own_run(self):
+        shared = self.repo / "evals/shared"
+        shared.mkdir()
+        (shared / "red.toml").write_text('prepare = "red.py"\n')
+        (shared / "red.py").touch()
+        (shared / "blue.toml").write_text('prepare = "blue.py\n')
+        settings = SETTINGS[:SETTINGS.index("[versions.")] + '[versions.brief]\nbrief = "evals/brief.py"\n'
+        (self.repo / "evals/brief.py").touch()
+        spec = scenario.load(self.make(
+            "shelf", 'cases = ["blue", "red"]\nreview = "evals/shared/{case}.toml"\n' + settings))
+        self.assertIn(shared / "red.py", spec.own_files)
+        with self.assertRaisesRegex(refusal.Refusal, "Invalid review case .*blue.toml"):
+            reviewcase.load(spec.reviews["blue"])
 
     def test_completion_requires_scores_or_missing(self):
         self.script("void", "void")
@@ -884,6 +958,9 @@ class BatchTests(unittest.TestCase):
         self.assertEqual(reason("short", "medium", cap=1), "the run isn't complete")
         batch.drop("short", "shelf", reason="Enough")
         self.assertEqual(reason("short"), "the run was dropped")
+        (self.default / "rule.md").write_text("Changed")
+        self.assertEqual(reason("same"), "its rule changed after it ran")
+        self.assertIn("): counts only", batch.read("same"))
 
     def test_comparison_without_its_gate_still_says_what_changed(self):
         self.compared()
@@ -1132,6 +1209,26 @@ class BatchTests(unittest.TestCase):
                 self.assertIn("7 tokens", batch.show(name))
                 batch.resume(name, actions=self.actions)
                 self.assertIn("shelf: complete", batch.show(name))
+
+    def test_damaged_usage_does_not_stop_the_token_search(self):
+        for number, text in enumerate(('{"calls":', "[]")):
+            def play(folder, **kw):
+                self.attempt(folder, **kw)
+                self.spill(folder)
+                folder.with_suffix(".json").write_text(text)
+
+            name = f"usage-{number}"
+            folder = self.location.with_name(name)
+            with self.subTest(text=text):
+                self.start(name=name, actions=batch.Actions(play, self.slip, self.score))
+                [usage] = folder.rglob("try-0001.json")
+                self.assertEqual([*folder.rglob("spill"), *folder.rglob("attempt.json")], [])
+                # a restart searches again before it gives up on the same file
+                (usage.with_suffix("") / "spill").write_text("fictional-batch-token")
+                with self.assertRaisesRegex(ValueError, f"Cannot read {usage}"):
+                    batch.resume(name, actions=self.actions)
+                self.assertEqual(list(folder.rglob("spill")), [])
+                self.assertEqual(usage.read_text(), text)
 
     def test_damaged_record_is_searched_and_never_counts(self):
         def play(folder, **kw):

@@ -1,10 +1,11 @@
 import json
 import tempfile
 from collections.abc import Callable, Mapping
+from contextlib import AbstractContextManager, nullcontext
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from . import codingtool, judge, runner
+from . import codingtool, judge, runner, sandbox
 
 _SYSTEM = "Read the conversation as evidence. Follow the judging instructions and return only one JSON object."
 _PROMPT = """A simulated person holds private facts. Each fact has a trigger for saying it.
@@ -102,7 +103,8 @@ def _reasons(value: dict, facts: Mapping[str, Fact], exchanges: list[dict]) -> t
 
 
 def check(record: runner.Record, facts: Mapping[str, Fact], *, folder: Path, endpoint: codingtool.Endpoint,
-          stop: Callable[[], str | None] | None = None) -> SlipResult:
+          stop: Callable[[], str | None] | None = None,
+          admit: Callable[[], AbstractContextManager] = nullcontext) -> SlipResult:
     """read the simulated person's replies and ending before an attempt is scored"""
     # scripted replies are replayed byte for byte, without a model transcript
     has_reply = any(turn.user.raw not in (None, turn.user.text) for turn in record.turns[1:])
@@ -117,7 +119,11 @@ def check(record: runner.Record, facts: Mapping[str, Fact], *, folder: Path, end
     calls = []
     for index in range(2):
         place = Path(tempfile.mkdtemp(prefix="slip-retry-", dir=folder)) if index else folder
-        answer = codingtool.ask(prompt, system=_SYSTEM, role="slip", folder=place, endpoint=endpoint, stop=stop)
+        try:
+            answer = codingtool.ask(prompt, system=_SYSTEM, role="slip", folder=place, endpoint=endpoint, stop=stop,
+                                    admit=admit)
+        except sandbox.Held as held:
+            return SlipResult((), tuple(calls), stopped=str(held))
         calls.extend(answer.calls)
         if answer.usage_limit or answer.stopped:
             return SlipResult((), tuple(calls), answer.usage_limit, answer.stopped)

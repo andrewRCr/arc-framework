@@ -48,17 +48,15 @@ print(json.dumps([[str(path), path.with_name("meta-" + path.name.partition("-")[
                                *sorted((arc / "active/in-flight").rglob(f"{kind}-*.md")))]))
 """
 
-_DOCUMENTS = (".md", ".txt", ".rst", ".svg", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".avif", ".ico", ".tif",
-              ".tiff", ".drawio", ".mmd", ".mermaid", ".dot", ".gv", ".puml")
+# trying the program leaves its data in a file of any name, so only these are code, a test or a command
+_BUILT = (".js", ".mjs", ".cjs", ".jsx", ".ts", ".mts", ".cts", ".tsx", ".py", ".sh", ".bash", ".zsh", ".fish", ".ps1",
+          ".cmd", ".bat", ".html", ".css", "/package.json", "/makefile")
 
 
 def _work(path: str) -> bool:
-    name = Path(path).name
-    if not path or path.startswith((".arc/", ".claude/")) or path == "DESIGN.md" or name == ".gitignore":
-        return False
-    # trying the program leaves its data in a JSON file of any name
-    return (path.startswith(("src/", "bin/", "test/")) or name == "package.json"
-            or not path.lower().endswith((*_DOCUMENTS, ".json")))
+    return not path.startswith((".arc/", ".claude/")) and (
+        path.startswith(("src/", "lib/", "bin/", "scripts/", "test/", "tests/"))
+        or f"/{path}".lower().endswith(_BUILT))
 
 
 def _read(trial: scoring.Kept, probe: str, *args: str, state: Path | None = None):

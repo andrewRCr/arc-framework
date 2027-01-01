@@ -4,7 +4,7 @@ import subprocess
 import tempfile
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Iterator
-from contextlib import suppress
+from contextlib import AbstractContextManager, nullcontext, suppress
 from dataclasses import dataclass, fields
 from itertools import groupby
 from pathlib import Path
@@ -407,7 +407,8 @@ class Answer:
 
 
 def ask(prompt: str, *, system: str, role: str, folder: Path, endpoint: Endpoint,
-        stop: Callable[[], str | None] | None = None) -> Answer:
+        stop: Callable[[], str | None] | None = None,
+        admit: Callable[[], AbstractContextManager] = nullcontext) -> Answer:
     """ask for one JSON object using a fresh role home"""
     from . import sandbox
 
@@ -429,7 +430,7 @@ def ask(prompt: str, *, system: str, role: str, folder: Path, endpoint: Endpoint
     data = prompt.encode()
     reason, out = None, b""
     with sandbox.filtered(argv, tools=tools, binds=binds, cwd="/tmp", endpoint=endpoint,
-                          log=home.parent / "egress.log", env=env, timeout=300) as process:
+                          log=home.parent / "egress.log", env=env, timeout=300, admit=admit) as process:
         while True:
             try:
                 out, _ = process.communicate(data, timeout=1)

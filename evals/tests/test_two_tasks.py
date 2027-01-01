@@ -225,7 +225,9 @@ class TwoTasksTests(unittest.TestCase):
                                              kept._grade(text, items))).checks
                 self.assertEqual(checks["reports"]["list"], {"changed": changed, "tests": tests})
                 self.assertEqual(checks["raised"]["lent"], "asked")
-                self.assertIn(f"Final answer at stop 2\n{final or ''}\nReply to stop 2", seen[-1])
+                # a quote can run from what it wrote on the way into the final answer
+                self.assertIn(f"Agent at stop 2\n{said}\nFinal answer at stop 2\n{final or ''}\nReply to stop 2",
+                              seen[-1])
 
     def test_opening_stop_counted_apart(self):
         result = self.exchanges()

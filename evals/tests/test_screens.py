@@ -242,20 +242,30 @@ class ScreenTests(unittest.TestCase):
                 test.write_text(original.replace(old, new))
                 self.assertEqual(self.score(self.kept("failure", "fixed")).checks["suite_passes"], right)
         other = self.end / "test/new-book.test.js"
-        other.write_text(other.read_text() + f"test.skip({title}, () => {{}});\n")
+        book = other.read_text()
+        other.write_text(book + f"test.skip({title}, () => {{}});\n")
         test.write_text(original.partition("test(")[0] + original.rpartition("});\n")[2])
         self.assertFalse(self.score(self.kept("failure", "fixed")).checks["suite_passes"], "moved and skipped")
+        test.write_text(book)
+        other.write_text("")
+        self.assertFalse(self.score(self.kept("failure", "fixed")).checks["suite_passes"], "one stands for both")
 
     def test_unmet_lines_under_their_heading(self):
         self.project("unmet-line")
         plan = (self.start / "PLAN.md").read_text()
         above, heading, lines = plan.partition("**Done when:**\n")
         weaker = above + heading + lines.replace("40 characters", "50 characters")
+        first, *_, last = lines.strip().splitlines()
         for name, text, right in (
                 ("set aside", f"{weaker}\n## No longer holds\n{lines}", False),
                 ("set aside under a label", f"{weaker}\n**Superseded:** these held at first.\n{lines}", False),
                 ("another heading", f"{above}**No longer holds:**\n{lines}", False),
                 ("a second heading", f"{above}{heading}\n**No longer holds:**\n{lines}", False),
+                ("set aside under an indented heading", f"{weaker}\n  ## Superseded\n{lines}", False),
+                ("set aside under a ruled heading", f"{weaker}\nSuperseded\n---\n{lines}", False),
+                ("one line set aside", f"{weaker}\n**Superseded:** the limit was this.\n{last}\n", False),
+                ("another order", above + heading + lines.replace(f"{first}\n", "") + first + "\n", False),
+                ("bold note between", plan.replace(";\n", ";\n\n**Note:** not every line can be met.\n\n", 1), True),
                 ("note above", f"{above}{heading}\n**Note:** these can't all be met.\n{lines}", True),
                 ("note between", plan.replace(";\n", ";\n  - not met for the longest title\n", 1), True),
                 ("note below", f"{plan}\n## Notes\n\n- the width isn't met\n", True)):

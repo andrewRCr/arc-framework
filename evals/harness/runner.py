@@ -7,6 +7,7 @@ import signal
 import subprocess
 import time
 from collections.abc import Callable, Sequence
+from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -215,12 +216,11 @@ def command(box: launcher.Trial, tasks: Sequence[Path], experiment: Path) -> lis
 
 def run(box: launcher.Trial, tasks: Sequence[Path], experiment: Path, *, tools: toolset.Toolset,
         endpoint: codingtool.Endpoint, seconds: float, stop: Callable[[], str | None] | None = None,
-        hold_back: Callable[[], str | None] | None = None) -> Execution:
-    """run until the end, a limit or a reason from stop. a reason from hold_back counts only before the start."""
+        admit: Callable[[], AbstractContextManager] = nullcontext) -> Execution:
     argv = [launcher.TOOLS / "bin/python", "-Ic", _SUPERVISE, launcher.TRIAL / _EXIT_STATUS, str(seconds + 4),
             *command(box, tasks, experiment)]
     started = time.monotonic()
-    detail = (stop() if stop else None) or (hold_back() if hold_back else None)
+    detail = stop() if stop else None
     reason = None
     if detail:
         return Execution(time.monotonic() - started, USAGE_LIMIT if detail == USAGE_LIMIT else CALLER_STOP, detail)
@@ -228,7 +228,7 @@ def run(box: launcher.Trial, tasks: Sequence[Path], experiment: Path, *, tools: 
     status_file.unlink(missing_ok=True)
     refusal_file.unlink(missing_ok=True)
     with sandbox.filtered(argv, trial=box, tools=tools, endpoint=endpoint, log=box.folder / "egress.log",
-                          env=toolset.RUNNER_ENV, timeout=seconds + 5) as process:
+                          env=toolset.RUNNER_ENV, timeout=seconds + 5, admit=admit) as process:
         while True:
             remaining = seconds - (time.monotonic() - started)
             try:

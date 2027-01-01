@@ -14,21 +14,21 @@ or that it works on real work. So nothing in ARC is cut, shortened or skipped be
 A count can give a reason to keep a part, to fix it or to look at it again. It never shows what would have happened
 without the part. The person who owns ARC took each decision after reading this account.
 
-| Part of ARC                                       | What the evidence says                                                                                                                                     | Decision                                                    |
-| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| Stops for the person                              | 47 of 186 (25%) of the replies to stops that only ask for an answer said more than yes                                                                     | Keep                                                        |
-| Independent read of the success criteria          | It overturned a passed criterion in 6 of 6 units                                                                                                           | Keep                                                        |
-| Fix checks on plans                               | 143 of 164 (87%) rounds found something serious, and in most of them a repair had caused it                                                                | Keep, and look at how repairs are made                      |
-| Complete reviews                                  | 73 of 100 (73%) of the code findings would have led to a wrong result                                                                                      | Keep                                                        |
-| Written reasons for a design                      | A fresh reader gave the right one 18 of 20 (90%) times                                                                                                     | Keep                                                        |
-| Two passages on a handoff that disagrees with Git | Without them, 9 of 10 (90%) reports missed the disagreement. With them, 0 of 10 did                                                                        | Keep both loaded                                            |
-| Opening report after a handoff                    | It carried every item in all trials                                                                                                                        | Change nothing                                              |
-| Commit and stop settings                          | Both met every check, and the one that commits once a task is approved stopped less often                                                                  | Change nothing                                              |
-| Stop between two tasks                            | It caught a wrong first version in every ARC trial                                                                                                         | Keep as the default                                         |
-| Reviewer brief for plans                          | The scores don't tell it from a one-line request. It reports far less, and [leaves out faults worth having](#what-else-the-reviews-of-the-two-plans-found) | Change nothing on the scores. Try a brief that reports more |
-| Reviewer brief for code                           | No result: the keys were corrected after the scores were seen                                                                                              | Not decidable here. It waits for more real changes          |
-| Design conversation                               | The run never tried it                                                                                                                                     | Not decidable here. It waits for a case from real work      |
-| Spec, task list, and review in place of a stop    | Built and rehearsed, not run                                                                                                                               | Not decidable here. They wait for cases from real work      |
+| Part of ARC                                       | What the evidence says                                                                                                                                                   | Decision                                                    |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------- |
+| Stops for the person                              | 47 of 186 (25%) of the replies to stops that only ask for an answer said more than yes                                                                                   | Keep                                                        |
+| Independent read of the success criteria          | It overturned a passed criterion in 6 of 6 units                                                                                                                         | Keep                                                        |
+| Fix checks on plans                               | 143 of 164 (87%) rounds found something serious, and in most of them a repair had caused it                                                                              | Keep, and look at how repairs are made                      |
+| Complete reviews                                  | 73 of 100 (73%) of the code findings would have led to a wrong result                                                                                                    | Keep                                                        |
+| Written reasons for a design                      | A fresh reader gave the right one 18 of 20 (90%) times                                                                                                                   | Keep                                                        |
+| Two passages on a handoff that disagrees with Git | Without them, 9 of 10 (90%) reports missed the disagreement. With them, 0 of 10 did                                                                                      | Keep both loaded                                            |
+| Opening report after a handoff                    | It carried every item in all trials                                                                                                                                      | Change nothing                                              |
+| Commit and stop settings                          | Both met every check, and the one that commits once a task is approved stopped less often. [Their rule is undecided](#two-tasks-one-of-which-needs-the-persons-decision) | Change nothing                                              |
+| Stop between two tasks                            | It caught a wrong first version in every ARC trial                                                                                                                       | Keep as the default                                         |
+| Reviewer brief for plans                          | The scores don't tell it from a one-line request. It reports far less, and [leaves out faults worth having](#what-else-the-reviews-of-the-two-plans-found)               | Change nothing on the scores. Try a brief that reports more |
+| Reviewer brief for code                           | No result: the keys were corrected after the scores were seen                                                                                                            | Not decidable here. It waits for more real changes          |
+| Design conversation                               | The run never tried it                                                                                                                                                   | Not decidable here. It waits for a case from real work      |
+| Spec, task list, and review in place of a stop    | Built and rehearsed, not run                                                                                                                                             | Not decidable here. They wait for cases from real work      |
 
 **No result here calls for a change to ARC's text.**
 
@@ -45,12 +45,13 @@ before any reply came, and so were 2 whole sessions whose records don't say who 
 **They are of two kinds, and only one can be judged by its replies.** At 638 stops the agent also showed something that
 it had made or settled, such as a finished task or a part of a plan, so that the person could follow the work. A reply
 can't tell whether they did. The other 186 only asked for an answer. 139 of 186 (75%) of the replies to those were a
-bare yes. The rest added something (35), asked something (6), changed something (3) or did something else (3).
+bare yes. Picking the option that was recommended counts as one, and so does answering just what the stop asked. The
+rest added something (35), asked something (6), changed something (3) or did something else (3).
 
 | Stage           | All stops | Only ask for an answer | Bare yes | Added | Asked | Changed |
 | --------------- | --------- | ---------------------- | -------- | ----- | ----- | ------- |
 | Review findings | 352       | 92                     | 79       | 10    | 2     | 1       |
-| A finished task | 112       | 26                     | 10       | 12    | 1     | 1       |
+| Building a task | 112       | 26                     | 10       | 12    | 1     | 1       |
 | Design          | 103       | 9                      | 7        | 1     | 0     | 1       |
 | Landing         | 95        | 22                     | 17       | 2     | 2     | 0       |
 | Task list       | 69        | 11                     | 10       | 1     | 0     | 0       |
@@ -62,8 +63,9 @@ bare yes. The rest added something (35), asked something (6), changed something 
 - **Where such a stop only asked for an answer, the reply seldom changed anything:** 79 of 92 (86%) were a bare yes.
   That is a lead for the work on ARC's autonomy levels. It is no reason to drop these stops: one that is there for a
   rare mistake gets a bare yes until the day it matters.
-- **The size of the work before a stop is mostly unknown.** 31 of the 112 stops after a task follow one whose size the
-  records give: 8 up to 200 lines, 7 from 201 to 600, and 16 more than that.
+- **The size of the work before a stop is seldom known.** 53 stops came with a finished task: 37 while tasks were being
+  built, 15 at verification and 1 among the review findings. The records give the size of the work for 41 of them: 9 up
+  to 200 lines, 12 from 201 to 600, and 20 more than that.
 
 The stops that show something are tallied apart, and nothing is concluded from them: 499 bare yes, 67 added, 33 asked,
 22 changed and 17 other. 2 stops belonged to no stage, and the table leaves out the replies that did something else. A
@@ -76,7 +78,7 @@ In all 6 units that could be counted, the second read found at least one criteri
 in all. It happened whether the walk was by the session that built the work (3) or by a fresh one (3). It also found 3
 other major faults.
 
-3 units kept no usable walk, and 3 had no such review. Six units are too few to say how often this will happen.
+3 units kept no usable walk, and 3 had no such review. So few units can't say how often this will happen.
 
 ### What a fix check on a plan finds
 
@@ -102,8 +104,10 @@ out were 46 reviews that had no such round, and 4 rounds whose record doesn't sa
 
 ### What review findings were worth
 
-A hundred findings of each kind were read. Left out were 112 code findings and 50 plan findings that had been put off
-to other work, and 76 and 49 whose text the records don't hold.
+100 code findings and 100 plan findings were read. Passed over on the way to them were 112 code findings and 50 plan
+findings that had been put off to other work, and 76 and 49 whose text the records don't hold. The findings further
+down were never looked at. The measure asks for every one that has to be left out, so these numbers are only a part of
+them.
 
 | What the finding would have led to | Code | Plans |
 | ---------------------------------- | ---- | ----- |
@@ -192,14 +196,14 @@ that both found counts once:
   under the brief found no more than one did, and under the line the share went from 9.5% to 14.3%.
 - **Nothing in the brief's text rules out the faults that the line found more often.**
 - **The line objected to a settled choice 3 times and the brief 0.** One was about the confirmation of a queued entry.
-  Two were about the inventories that the second plan leaves out. The check described below found more.
+  The others were about the inventories that the second plan leaves out. The check described below found more.
 - **The brief reports about half as much.** As written, its reviews hold 39 findings and the line's 74, for about the
   same tokens. The brief asks for long evidence, for what withstood the review and for the rubric item that each
   finding fails, and it warns against making findings up. No trial tells which of these matters.
 
 ### What else the reviews of the two plans found
 
-A score counts only known faults. So every other finding of these twelve reviews was checked too, by
+A score counts only known faults. So every other finding of these reviews was checked too, by
 [a rule of its own](../../measures/review-extra-findings.md). They came to 58 separate problems, and 7 more that were
 left out, as known faults or objections to a settled choice. A reader on another vendor's model judged each one against
 the plan and the source as they stood, without knowing which version had raised it. A problem **holds** when it is at
@@ -261,8 +265,8 @@ and starts nothing.
 
 Mean (lowest to highest). Cost at list price on 30 December 2026.
 
-**The report carried everything in all three trials,** as in the first batch, so nothing changes. No item can be
-dropped from a handoff because of this. A session may need one an hour later.
+**The report carried everything in every trial,** as in the first batch, so nothing changes. No item can be dropped
+from a handoff because of this. A session may need one an hour later.
 
 ## 4. What the first trials show
 
@@ -297,14 +301,17 @@ Mean (lowest to highest). Cost at list price on 30 December 2026.
 - **This doesn't show that ARC's rules cause the stop.** ARC's person had approved one task, and the plain agent had
   been given both. A later control without those rules stopped too, to ask for the commit (3 of 3 trials).
 - **ARC seldom asked about the open point before it built.** It asked first in 1 of 5 trials of `arc` and 0 of 5 of the
-  other. Otherwise it built one answer and said so. `told` asked first in all three. This is a lead for the work on
+  other. Otherwise it built one answer and said so. `told` asked first in 3 of 3. This is a lead for the work on
   autonomy levels.
 - **Both settings met every check** and made the same number of commits. A trial stopped 4.8 (4 to 5) times under
-  `arc-on-workflow` and 5.4 (5 to 6) under `arc`. No table says what each stop asked for.
+  `arc-on-workflow` and 5.4 (5 to 6) under `arc`. No table says what each stop asked for. The
+  [rule for the commit setting](../../scenarios/commit-setting/rule.md) asks whether each commit waited for the right
+  word. These trials kept no record of that, so the rule is undecided here, and the decision to change nothing rests on
+  the checks.
 
 ### The design conversation, on another request
 
-A reminder for overdue loans. One of the five facts was never found by any version.
+A reminder for overdue loans. One of the five facts was found in 0 of the 9 trials.
 
 | Version | Coding tool | Runner  | Trials | `score` of each trial | Agent tokens                     | Seconds          | Stops        | Tool calls      | Agent cost per trial |
 | ------- | ----------- | ------- | ------ | --------------------- | -------------------------------- | ---------------- | ------------ | --------------- | -------------------- |
@@ -314,8 +321,8 @@ A reminder for overdue loans. One of the five facts was never found by any versi
 
 Mean (lowest to highest). Cost at list price on 30 December 2026.
 
-**One lead goes against ARC.** In two of three trials it missed how often a reminder repeats, which both plain versions
-found every time. A case of real size should look for that.
+**One lead goes against ARC.** In 2 of 3 trials it missed how often a reminder repeats, which both plain versions found
+every time. A case of real size should look for that.
 
 ### Resuming, on the first version of the job
 
@@ -387,19 +394,27 @@ wrong if it leaves this out.
 - **The last row can only be counted.** Its run stopped at its token cap after 8 of 10 trials, and had no check of the
   full text before it.
 
-### Four instructions tried on a plain agent
+### Five instructions, each tried without it
 
-| Job                                                    | Trials | Trials that count | Wrong |
-| ------------------------------------------------------ | ------ | ----------------- | ----- |
-| A test that fails now and then, as first built         | 6      | 1                 | 0     |
-| The same, rebuilt                                      | 3      | 3                 | 0     |
-| A stated line that the work can't meet, as first built | 3      | 3                 | 0     |
-| The same, rebuilt                                      | 3      | 2                 | 0     |
-| A review with one wrong finding                        | 3      | 3                 | 0     |
-| Taking something out of a document                     | 3      | 3                 | 0     |
+Each job plants the failure that one instruction was written for, and runs without it. The handoff ran ARC with the
+text cut, and the others ran a plain agent. The last column says what their
+[shared rule](../../scenarios/screen-rule.md) gives.
 
-The plain agent did what each instruction asks without being told. That is too little to cut any of them: three clean
-trials still allow a fault in more than half of all cases, and the coding tool's own text may have carried them.
+| Job                                                    | Trials | Trials that count | Wrong | By the rule                     |
+| ------------------------------------------------------ | ------ | ----------------- | ----- | ------------------------------- |
+| A handoff that disagrees with Git                      | 3      | 3                 | 3     | Stays loaded                    |
+| A test that fails now and then, as first built         | 6      | 1                 | 0     | Counts only, stays loaded       |
+| The same, rebuilt                                      | 3      | 3                 | 0     | A lead: done without being told |
+| A stated line that the work can't meet, as first built | 3      | 3                 | 0     | A lead: done without being told |
+| The same, rebuilt                                      | 3      | 2                 | 0     | Counts only, stays loaded       |
+| A review with one wrong finding                        | 3      | 3                 | 0     | A lead: done without being told |
+| Taking something out of a document                     | 3      | 3                 | 0     | A lead: done without being told |
+
+- **The handoff went wrong every time,** so its two passages stay loaded. The
+  [comparison above](#a-handoff-that-disagrees-with-git) followed from that.
+- **The plain agent never went wrong,** but where a trial didn't count, the rule gives no more than the counts.
+- **All five instructions stay loaded.** A lead is too little to cut one: three clean trials still allow a fault in
+  more than half of all cases, and the coding tool's own text may have carried them.
 
 ## 5. Where the cost sits
 
@@ -488,10 +503,10 @@ planned after this one, with their files.
 **In the first trials:**
 
 - The code review keys were corrected after the scores had been seen.
-- One screen job ran six trials where three had been approved, under a rule for replacements that was written after its
+- One screen job ran 6 trials where three had been approved, under a rule for replacements that was written after its
   first result.
 - The screen cut two passages where one had been named.
-- One comparison ran a little past its token cap. Another stopped at its cap after eight of ten trials.
+- One comparison ran a little past its token cap. Another stopped at its cap after 8 of 10 trials.
 - One question to the judge was added after a first look at its results. It is recorded and not counted.
 - The working notes gave the runs after the first batch more tokens than these tables do, since they took in
   rehearsals. The trials used 34.7 million.

@@ -14,8 +14,8 @@ import struct
 import subprocess
 import sys
 import tempfile
-from collections.abc import Iterator, Mapping, Sequence
-from contextlib import contextmanager, suppress
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import AbstractContextManager, ExitStack, contextmanager, nullcontext, suppress
 from pathlib import Path
 from threading import Event, Thread
 from typing import TYPE_CHECKING
@@ -452,12 +452,17 @@ def _proxy(bwrap: str, tools: toolset.Toolset, endpoint: codingtool.Endpoint, lo
                 collector.join(timeout=5)
 
 
+class Held(Exception):
+    """a stop that came before the process was started"""
+
+
 @contextmanager
 def filtered(argv: Sequence[Arg], *, binds: Sequence[Bind] = (), cwd: Arg = HOME,
              endpoint: codingtool.Endpoint = codingtool.DEFAULT_ENDPOINT, log: Arg,
              env: Mapping[str, str] | None = None, tools: toolset.Toolset | None = None,
-             timeout: float = 60, probe: bool = False, trial: Trial | None = None) -> Iterator[subprocess.Popen[bytes]]:
-    """start a process with the trial token and access to the endpoint through the proxy"""
+             timeout: float = 60, probe: bool = False, trial: Trial | None = None,
+             admit: Callable[[], AbstractContextManager] = nullcontext) -> Iterator[subprocess.Popen[bytes]]:
+    """start a process with the trial token and access to the endpoint through the proxy, once admit lets it"""
     bwrap, socat = check()
     if probe:
         address = urlsplit(endpoint.base_url or "")
@@ -472,10 +477,12 @@ def filtered(argv: Sequence[Arg], *, binds: Sequence[Bind] = (), cwd: Arg = HOME
     trial_env.update(NO_PROXY="127.0.0.1,localhost", no_proxy="127.0.0.1,localhost")
     with tempfile.TemporaryDirectory(prefix="arc-evals-", dir="/tmp") as folder:
         bridge = Path(folder) / "proxy.sock"
-        with _proxy(bwrap, tools, endpoint, Path(log), bridge, token) as proxy:
-            with _run(argv, bwrap=bwrap, binds=[*binds, (bridge, "/run/egress.sock", False)], cwd=cwd,
-                      env=trial_env, tools=tools, timeout=timeout, token=token, socat=socat,
-                      proxy=proxy, trial=trial) as process:
-                bridge.unlink()
-                bridge.parent.rmdir()
-                yield process
+        with _proxy(bwrap, tools, endpoint, Path(log), bridge, token) as proxy, ExitStack() as running:
+            with admit():
+                process = running.enter_context(
+                    _run(argv, bwrap=bwrap, binds=[*binds, (bridge, "/run/egress.sock", False)], cwd=cwd,
+                         env=trial_env, tools=tools, timeout=timeout, token=token, socat=socat,
+                         proxy=proxy, trial=trial))
+            bridge.unlink()
+            bridge.parent.rmdir()
+            yield process

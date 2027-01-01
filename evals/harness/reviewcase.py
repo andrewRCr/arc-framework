@@ -117,9 +117,9 @@ def _document(repo: Path, kind: str, doc: dict) -> bytes:
                 continue
             if hashlib.sha256(text).hexdigest() == doc["sha256"]:
                 return text
-    # a fetch into refs/arc would change the records that ARC itself works from
+    # a fetch into refs/arc would change the records that ARC itself works from, also by a clone's own fetch rules
     raise Refusal(f"Saved version of {path} for {uid} with SHA-256 {doc['sha256']} is unavailable",
-                  " || ".join(f"git fetch --no-tags --no-filter origin refs/arc/{name}:refs/evals/{name}"
+                  " || ".join(f"git fetch --no-tags --no-filter --refmap= origin refs/arc/{name}:refs/evals/{name}"
                               for name in names))
 
 
