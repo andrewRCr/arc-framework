@@ -402,10 +402,10 @@ size and word. 37 pass, 24 stop on a path, 2 on size and 7 on the word.
   its merge commit's second parent.
 - **A close that runs later.** A merge that landed without its close finishing is closed by `arc errand close`
   (`closeApart`), which is one of the two routes that write the close entry.
-- **The last read of the host comes after the draft lock is lifted.** `arc errand merge` lifts the lock, asks the host
-  for its verdict once more and puts the lock back if the answer is no (`sendErrandMerge`, `stopOnHostAnswer`). So an
-  act entry can stand with no merge sent. A failed check or a missing required review can also first appear there, after
-  the conditions passed. Today's result then stands, and the next run reads every condition again.
+- **The last read of the host comes after the draft lock is lifted.** Where `arc errand merge` lifts the lock, it asks
+  the host for its verdict once more and puts the lock back if the answer is no (`sendErrandMerge`, `stopOnHostAnswer`).
+  So an act entry can stand with no merge sent. A failed check or a missing required review can also first appear there,
+  after the conditions passed. Today's result then stands, and the next run reads every condition again.
 
 ## The task list's review in progress
 
