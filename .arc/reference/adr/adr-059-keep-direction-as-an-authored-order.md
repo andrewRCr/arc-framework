@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed
+Accepted (2026-12-31)
 
 Departs from one sentence of Principle 7 in [strategy-storage-evolution.md][storage-evolution], named under Decision
 item 3.
