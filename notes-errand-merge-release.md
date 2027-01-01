@@ -306,8 +306,9 @@ left:
 - `other`: a later ask that can give no word. It ends the one that stood.
 - `commit`: a commit that no ask accounts for. The word does not reach its head.
 
-A merge that breaks more than one rule is listed under the first of path, size and word. 37 pass, 24 stop on a path, 2
-on size and 7 on the word.
+The test's table keeps these kinds. `fixes` stands for either of two asks because the replay's records do not tell them
+apart, and both give a word on the same terms. A merge that breaks more than one rule is listed under the first of path,
+size and word. 37 pass, 24 stop on a path, 2 on size and 7 on the word.
 
 - #1435, `c77ef5c474`: gate `d93037b488`. Passes.
 - #1438, `a7cda68d9a`: gate `659a469392`. Passes.
@@ -440,3 +441,14 @@ fixed and one is declined, and no fix is new design. Prompt `95fdc170`, report `
 - **F5** (minor): where the lock cannot be put back, that result comes before the ask.
 - **F6** (minor, declined): a log's first entry written while the close is retiring the Errand can be archived with no
   close entry. It takes a second command inside that moment, and the Errand's own record still names the landing.
+
+**Fix check, round 2 after pass 1, independent.** Three findings, all confirmed at source: 1 major and 2 minor. All
+three are fixed, and no fix is new design. Each had drawn a finding in three looks in a row, so each was cut back
+instead of repaired again. Prompt `b3595a3b`, report `fe828744`. Round 3 follows.
+
+- **F2** (major): Task 3.6's trial no longer compares Word and Settings, which no finished Errand holds. Rejected:
+  listing every kind of stored answer that counts as an ask, which gives the trial a fourth rule about words that nobody
+  gave.
+- **F1** (minor): D7 and Task 4.3 say only that today's result and step come first where the lock cannot be put back. In
+  that one case a check that failed and has since passed can merge with no new ask.
+- **F3** (minor): the 70 rows keep `fixes` as one kind for two asks.
