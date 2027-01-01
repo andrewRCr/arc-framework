@@ -5212,3 +5212,24 @@ no extra review and no reason.
   Errand. If not, refuse with a plain reason and a remedy in every case. Once it can, `arc review status` can tell
   someone who names another reviewer how to ask for one.
 - _Captured during:_ the `stack-status-named-source` Errand.
+
+### `[ ]` **Go on to the next reviewer when a named one is rate limited**
+
+- _Kind:_ `Fix`
+- _Area:_ `Review`
+- _Created:_ `2027-01-01`
+- _Captured by:_ `andrew`
+- _Id:_ `8738ba89`
+
+Someone who names a hosted reviewer for a single pull request is told to ask it again each time it is rate limited,
+when another configured reviewer comes before it.
+
+- _Observation:_ with `review.standard_sources` as `coderabbit-pr`, `codex-pr`, `delegated-agent`, a request forced to
+  `codex-pr` and refused as rate limited, `arc review status --source codex-pr` offers the same `codex-pr` request
+  again. With `codex-pr` listed first it goes on to `delegated-agent`, as it should. The settlement read walks every
+  configured source and stops at `coderabbit-pr`, which was never asked, so the limited attempt never reaches the
+  request (`readReservedHeadStatus` in `status-singleton.ts`; `projectHostedReservationDischarge`). Reproduced on
+  2027-01-01 with a scratch test of `readHeadBoundSingletonStatus`. It needs two hosted reviewers configured.
+- _Approach:_ once the settlement read says a review is owed, collect the attempts for the request from the named
+  reviewer on. Keep the name out of what decides settlement.
+- _Captured during:_ the first review of `stack-status-named-source`, finding F1
