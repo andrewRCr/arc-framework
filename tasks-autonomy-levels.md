@@ -144,26 +144,12 @@ answers for each state D2.3 names.
 - _Goal:_ A project can turn grants off, and every reader can tell a setting someone chose from one nobody set and from
   one that cannot be read.
 
-    - `autonomy.ceiling` joins `ARC_CONFIG_FIELDS` (`lib/config/schema.ts`) with the values `task` and `merge-ready` and
-      the default `merge-ready`. Its line in the shipped `arc/system/arc-config.yml` lands with it, since
-      `inventory.test.ts` holds the two to one order.
-    - `readConfigSettings` passes an invalid ceiling through as written, since only the keys in `TOLERANT_POLICY_KEYS`
-      fall back. For a file it cannot read it gives every default, with a warning. The ceiling's reader allows no grant
-      in either case. It also joins `VALIDATION_DOMAIN_ORDER`, the list that `arc config validate` reports from.
-    - The ceiling stays out of `TOLERANT_POLICY_KEYS`. `openFromCheckout` refuses on any warning, so an invalid ceiling
-      would otherwise stop an Errand with no grant from publishing.
-    - `resolveGitConfigOverride` gives an invalid or empty value the default and the source `default`, as it does an
-      absent one, and throws where Git cannot read the setting (`gitConfigGet`). Its callers keep both. The grant's
-      readers also get whether the setting is present and whether it could be read, for `arc.commitInterlock` and
-      `arc.pushInterlock`, which are Git configuration alone. An invalid value, an empty one and a failed read each
-      withhold.
-    - `arc.diffCommand` is read from Git configuration alone, and never from a tracked file.
-    - Build `test-first` (one behavior at a time):
-        - the ceiling's two values, its absence, an invalid value and an unreadable file, of which the last two allow
-          no grant, and the invalid one is an error in `arc config validate`
-        - an Errand with no grant publishes as today under an invalid ceiling
-        - each of the two settings absent, chosen, invalid, empty and failing to read, of which the last three are named
-        - an `arc.diffCommand` in a tracked file has no effect
+- _Outcome:_ `readAutonomyCeiling` gives the ceiling's level, or says why no grant is allowed: an invalid value, or a
+  configuration file that is missing or cannot be read. An empty ceiling counts as unset, as it does for the other
+  settings of its kind. `readCommitInterlockChoice` and `readPushInterlockChoice` tell an absent setting from a chosen
+  one and from one that is invalid, empty or unreadable, and `resolveGitConfigOverride` is unchanged.
+  `readDiffCommand` reads Git configuration alone, and a failed read gives none. `arc status` lists the ceiling with the
+  project's other settings. The tables of settings in the shipped strategy are Task 6.3's.
 
 ### `[ ]` **1.6 Answer in one read whether a grant is in force — D2.3**
 
