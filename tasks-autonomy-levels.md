@@ -66,7 +66,7 @@ answers for each state D2.3 names.
           the row changes.
         - The test compares the two sizes, so it fails when a later change brings a growing read back.
 
-### `[ ]` **1.2 Store an Errand's grant with its terms — D2.1, D2.2**
+### `[x]` **1.2 Store an Errand's grant with its terms — D2.1, D2.2**
 
 - _Goal:_ A grant holds every term the person's answer covers, and a build that cannot read one whole treats it as
   releasing nothing.
