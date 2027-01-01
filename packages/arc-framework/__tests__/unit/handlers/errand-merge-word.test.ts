@@ -2,9 +2,11 @@
 import { describe, expect, it } from "vitest";
 import { formatErrandMergeResult, handleErrandMerge, type ErrandMergeHandlerDependencies } from "../../../src/handlers/errand-merge.js";
 import { ErrandMergeResultSchema } from "../../../src/scripts/integration/errand-merge.js";
+import { blockedErrandBaseReconcile } from "../../../src/scripts/integration/errand-base-reconcile.js";
 import { again, printed } from "../../helpers/approved-errand.js";
-import { digest } from "../../helpers/approved-merge.js";
+import { digest, planned } from "../../helpers/approved-merge.js";
 import { givenAheadErrand, readLog } from "../../helpers/given-ahead-errand.js";
+import { behind } from "../../helpers/host-merge-answers.js";
 
 const { request } = givenAheadErrand();
 const method = { method: "merge", policyFingerprint: digest("d") };
@@ -56,6 +58,24 @@ describe("a merge request given ahead", () => {
     expect(printed(failed)).toMatchObject({ argv: again, stdin: request });
     expect(result).not.toHaveProperty("approvalAskedAgain");
     expect(exits).toEqual([1]);
+  });
+});
+
+describe("the step that merges the base in first", () => {
+  const planning = (plan: object) => ({ overrides: { readFinalPlan: async (asked: Parameters<typeof planned>[0]) => ({ ...planned(asked), plan }) as ReturnType<typeof planned> } });
+
+  it.each([
+    { name: "a base that changes the same files", state: "reconcile-base", arranged: planning({ state: "reconcile", nextAction: "reconcile-base", rule: "overlapping" }) },
+    { name: "a generated file to rebuild", state: "reconcile-regenerable", arranged: planning({ state: "reconcile", nextAction: "reconcile-regenerable", rule: "regenerable-conflict" }) },
+    { name: "a head the host calls behind", state: "reconcile-base", arranged: { verdict: () => behind } },
+  ])("carries the merge with its method, and reaches nothing that could send it: $name", async ({ state, arranged }) => {
+    const { completed, merge } = givenAheadErrand(undefined, arranged), result = await merge();
+    expect(result.state).toBe(state);
+    const step = printed(result), started: unknown[] = [];
+    expect(step).toMatchObject({ argv: again, stdin: { kind: "reconcile-base", request: completed } });
+    const { merges } = await run(step.stdin, { reconcile: async (_root, _identity, input) => { started.push(input); return blockedErrandBaseReconcile(input, "Stopped here."); } });
+    expect(merges).toEqual([]);
+    expect(started).toEqual([step.stdin]);
   });
 });
 

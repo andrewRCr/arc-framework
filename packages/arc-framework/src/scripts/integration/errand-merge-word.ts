@@ -12,7 +12,7 @@ import {
   sendErrandMerge, type ErrandMergeDependencies, type ErrandMergeRequest, type ErrandMergeResult,
 } from "./errand-merge.js";
 import { admitGivenAheadMerge, type AdmissionPorts } from "./given-ahead-admission.js";
-import { approvalNeeded, conditionsUnread } from "./given-ahead-results.js";
+import { approvalNeeded, askAgain, conditionsUnread, stoppedWhileLocked } from "./given-ahead-results.js";
 import { commandLine } from "./spine-refusal.js";
 
 const { identity, approvedTarget, lane } = ErrandMergeRequestSchema.shape;
@@ -38,20 +38,27 @@ export async function mergeErrandGivenAhead(requestInput: GivenAheadMergeRequest
   try {
     landed = await closeLandedMerge({ submitted }, dependencies);
   } catch (error) {
-    return observationFailureResult({ submitted }, error, "provider-operation-failed", null, null);
+    return askAgain({ submitted }, observationFailureResult({ submitted }, error, "provider-operation-failed", null, null));
   }
   if (landed !== undefined) return landed;
   const found = await findWord({ submitted }, dependencies);
   if (found.answer !== undefined) return found.answer;
   const run = { submitted, completed: completeRequest(submitted, found.word) };
-  return answerErrandMerge(run, dependencies, async observing => {
+  let policy: string | undefined;
+  const resolveMergeMethod: ErrandMergeDependencies["resolveMergeMethod"] = async (...asked) => {
+    const resolved = await dependencies.resolveMergeMethod(...asked);
+    if (resolved.state === "validated") policy = resolved.policyFingerprint;
+    return resolved;
+  };
+  const result = await answerErrandMerge(run, { ...dependencies, resolveMergeMethod }, async observing => {
     const read = await readApprovedMerge(run, observing);
-    if (read.stopped !== undefined) return read.stopped;
+    if (read.stopped !== undefined) return stoppedWhileLocked(run, read.stopped);
     const admission = await admitGivenAheadMerge(run, { word: found.word, observed: found.log.observed }, read, dependencies);
     if (admission.status !== "admitted") return admission.answer;
     // an accepted stop fails the review condition, so a merge sent here has no accepted risk to report
     return sendErrandMerge(read.merge, read.identity, { note: read.note }, observing);
   });
+  return askAgain(run, result, policy);
 }
 
 /** the exact merge an approval covers, by the method and the policy it was given under */

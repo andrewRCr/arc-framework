@@ -8,7 +8,7 @@ import type { ChangeRangeResult } from "../../lib/merge-given-ahead/change-range
 import type { GivenAheadSettings } from "../../lib/merge-given-ahead/settings.js";
 import type { MergeEvidenceSchema } from "../../lib/store/kinds/autonomy-log/merge-entries.js";
 import type { RequiredCheck, RequiredChecksObservationResult } from "../review-gate/checks-await.js";
-import { listFew, readForHold } from "../review-gate/host-hold.js";
+import { listFew, readForHold, type HostHoldFinding } from "../review-gate/host-hold.js";
 import type { HostReviewStatus } from "../review-gate/host-review.js";
 import type { MergeMethod, MergeMethodResolveResult } from "../review-gate/merge-method.js";
 import type { ReviewClosure } from "../review-gate/review-closure-schema.js";
@@ -208,6 +208,21 @@ function judgeHostReview(review: HostReviewStatus): Answers["hostReview"] {
       return failed(review.state, `A review on the host asks for changes (${nameFew(review.blockingReviews.map(({ author }) => author)) || "no reviewer named"}).`);
     case "unavailable": return unread("host-review-unread", review.detail, `Make sure the host can be reached, ${TRY_AGAIN}`);
   }
+}
+
+/**
+ * judge the two conditions that the host's own answer can fail, from what it holds the merge for. a check that has not
+ * finished and an open review thread fail neither.
+ */
+export function judgeHostFindings(findings: readonly HostHoldFinding[]): Partial<Pick<Answers, "checks" | "hostReview">> {
+  const failedChecks = findings.flatMap(finding => finding.kind === "check-failed" ? [finding.check] : []);
+  const [review] = findings.flatMap((finding): HostReviewStatus[] => finding.kind === "review-required" ? [{ state: "approval-required" }]
+    : finding.kind === "changes-requested" ? [{ state: finding.kind, blockingReviews: finding.blockingReviews }] : []);
+  return {
+    // the host can hold the merge for a run that no rule requires, so this does not call the check a required one
+    ...(failedChecks.length === 0 ? {} : { checks: failed("check-failed", `A check failed on this head: ${namesOf(failedChecks, "failed")}.`) }),
+    ...(review === undefined ? {} : { hostReview: judgeHostReview(review) }),
+  };
 }
 
 /** judge the comparison with other work, which is null where the change's own paths are not known */

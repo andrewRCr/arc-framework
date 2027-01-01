@@ -51,8 +51,9 @@ const before: Ending[] = [
   { name: "a plan the host has yet to answer", state: "host-pending", arranged: planning(() => ({ plan: { state: "blocked", reason: "host-pending", detail: "Pending." } })) },
   { name: "a plan the host refused", state: "host-refused", arranged: planning(() => ({ plan: { state: "blocked", reason: "host-refused", detail: "Refused." } })) },
   { name: "a check still running", state: "awaiting-checks", arranged: { verdict: () => held, ports: explaining({}, [running]) } },
-  ...stops.map(({ name, arranged: { reading, lock, ports, checks, method = "merge", headContainsBase }, expected }): Ending => ({ name,
-    state: expected.reason === "host-pending" ? "host-pending" : "host-rules-unmet", log: readLog(errandLog([ENDING, ending], [WORD, { ...word, method }])),
+  ...stops.map(({ name, arranged: { reading, lock, ports, checks, method = "merge", headContainsBase }, expected, evidence }): Ending => ({ name,
+    // a check or a review that failed has the merge asked for, and every other stop is today's
+    state: /check-failed|review-required/u.test(JSON.stringify(evidence)) ? "approval-needed" : expected.reason === "host-pending" ? "host-pending" : "host-rules-unmet", log: readLog(errandLog([ENDING, ending], [WORD, { ...word, method }])),
     arranged: { lock, ports, checks, method, headContainsBase, verdict: () => reading } })),
 ];
 

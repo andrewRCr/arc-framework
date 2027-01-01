@@ -3,12 +3,12 @@
  *
  * an approval binds the head, the target and the merge method. a design unit's also binds the unit's record, with the
  * lifecycle it shows, and the settlement its checkpoint saved; a delivery's ends on those too, without counting them. a
- * delivery's also binds the policy fingerprint its method was resolved under. a merge result counts one
- * ask where it requires a new merge ask because one of those no longer binds what would land, and zero where it lands,
- * replays or retries under the approval. outside a delivery, a lock that could not be put back counts zero whatever it
- * followed, since the next attempt compares again. a base move alone changes none of them, so it counts zero, unless the
- * refusal it causes can only be remedied by a reconcile that lands a new head. the identity names the approval and
- * whether it was asked again, so every result that asks it again is one count.
+ * delivery's also binds the policy fingerprint its method was resolved under, and so does an Errand's given ahead. a merge
+ * result counts one ask where it requires a new merge ask because one of those no longer binds what would land, and zero
+ * where it lands, replays or retries under the approval. outside a delivery, a lock that could not be put back counts zero
+ * whatever it followed, since the next attempt compares again. a base move alone changes none of them, so it counts zero,
+ * unless the refusal it causes can only be remedied by a reconcile that lands a new head. the identity names the approval
+ * and whether it was asked again, so every result that asks it again is one count.
  *
  * @module
  */
@@ -217,4 +217,12 @@ export function errandApprovalAskedAgain(request: Parameters<typeof errandApprov
         ? method ?? { unavailable: "The merge method could not be resolved, so whether it moved is unknown." }
         : [];
   return approvalAskedAgain(ERRAND_MERGE_PRODUCER, errandApprovalBinding(request), changed);
+}
+
+/**
+ * the count of an approval given ahead whose policy changed, beside whatever else the result found changed. nobody has looked
+ * at the pull request since that policy was shown, so it counts even where it still allows the method.
+ */
+export function errandPolicyAskedAgain(request: Parameters<typeof errandApprovalBinding>[0], counted?: ReturnType<typeof errandApprovalAskedAgain>) {
+  return approvalAskedAgain(ERRAND_MERGE_PRODUCER, errandApprovalBinding(request), [...(counted?.status === "observed" ? counted.changed : []), "policy"]);
 }

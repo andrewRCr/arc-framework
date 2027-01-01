@@ -66,7 +66,7 @@ export type FailedCondition = z.infer<typeof FailedConditionSchema>;
 export type UnreadCondition = z.infer<typeof UnreadConditionSchema>;
 
 /** part what the conditions answered into those that failed and those that could not be read, in their own order */
-export function sortConditions(conditions: GivenAheadConditions): { failed: FailedCondition[]; unread: UnreadCondition[] } {
+export function sortConditions(conditions: Partial<GivenAheadConditions>): { failed: FailedCondition[]; unread: UnreadCondition[] } {
   const answers = Object.entries(conditions).map(([condition, { state, ...said }]: [string, ConditionAnswer<unknown, string, string>]) => ({ state, said: { condition, ...said } }));
   const inState = (wanted: string): object[] => answers.filter(({ state }) => state === wanted).map(({ said }) => said);
   return { failed: z.array(FailedConditionSchema).parse(inState("failed")), unread: z.array(UnreadConditionSchema).parse(inState("unread")) };
