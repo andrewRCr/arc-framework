@@ -121,15 +121,11 @@ answers for each state D2.3 names.
 - _Goal:_ A person's approval of an entry waits in that person's own records, with the entry's text as it was approved,
   and no one else's start can use it.
 
-    - `personal/autonomy-grant` holds D2.2's terms with no clone, no generation and no starting commit, the entry's ID
-      and version (`entryVersion`), and its text.
-    - Build `test-first` (one behavior at a time):
-        - it round-trips, and an unreadable one is not used
-        - a sync carries it with the giver's personal records once they have answered that those publish from this
-          clone (`publicationDecision`), leaves it out until then or where they answered `keep`, and another identity's
-          read does not find it
-        - one in conflict is not used until its entry is approved again
-        - no checkout has a file for it, and no path is reported as misplaced
+- _Outcome:_ `EntryGrantSchema` shares its members with the Errand's grant, and `GRANT_TERMS` reads a term from either.
+  It names one entry with the version approved and holds that entry's whole text, and it has no subject, clone,
+  generation or starting commit. `readStoredEntryGrant` gives none, a usable grant, one that is unreadable or one in
+  conflict, and another identity finds none. `replaceEntryGrant` and `removeEntryGrant` settle each conflict that stood
+  when the person answered in their own write, and apply nothing where the grant or its conflicts have changed since.
 
 ### `[x]` **1.5 Add the project ceiling and the settings a grant reads — D1.5, D2.7**
 
@@ -179,6 +175,10 @@ answers for each state D2.3 names.
         - Two test clones write, sync in either order, conflict on a grant (`reconcileSyncRecords`), discard the
           conflict (`runRefConflict`) and close the Errand. After each sync both clones read the same standing, changed
           coordinates and owed answers, and only the clone the grant names reads that it runs the Errand.
+        - An entry grant that only a newer build can read leaves every later refresh unfinished, a full rebuild included,
+          once a personal document is removed. The projection lists the giver's whole personal family, and one record it
+          cannot read makes that listing incomplete (`readProjectionInventory`, `planMissingRecord`). It is to ask for
+          the personal kinds it lays and no others, as it does for a work item (`listedWorkItemKinds`).
 
 ## **Phase 2:** The verbs and the boundary
 
@@ -641,6 +641,11 @@ edited after its approval starts with no grant and one question.
       leaves them queued.
     - `setErrandQueue` writes the queue alone today. It becomes one batch that also removes the grant of each entry it
       drops, and of any whose entry has left the queue another way.
+    - `replaceEntryGrant` and `removeEntryGrant` write one entry's grant each, and a batch of several takes the same
+      mutations. It keeps the observation they make, without which a write under another identity lands in the giver's
+      records. A conflict with no grant beside it goes in another write's `resolves`, or under the verb `resolve`.
+    - The notice of a grant in conflict names the command that settles it (`describeSettlement`), and the question ARC
+      asks before a person's own records publish names approvals among them.
     - Build `test-first` (one behavior at a time):
         - two entries listed by ID, title and concern, and one answer that grants both or neither
         - an entry not in the giver's queue is refused
