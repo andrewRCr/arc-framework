@@ -862,12 +862,12 @@ the plan review (5.2.b, 5.2.c) and the resuming job (5.4.d). Code review (5.3) w
         - What a session start loads is measured again from the resuming trials. How the person's attention splits is
           given as the count of stops at each stage.
 
-### `[ ]` **5.7 Publish the first results, with a decision for each part tested — D1.1, D1.4, D6.1**
+### `[x]` **5.7 Publish the first results, with a decision for each part tested — D1.1, D1.4, D6.1**
 
 - _Goal:_ Anyone can see what each tested part of ARC did, what it cost, what is decided about it, and what these
   results do not show.
 
-    - `[ ]` **5.7.a Write the account in `evals/results/`**
+    - `[x]` **5.7.a Write the account in `evals/results/`**
         - `evals/results/first-results/README.md` is filled from `account.txt` by `evals/publish.py`, with every figure
           worked out from the tables beside it. It leads with the counts, and says for each built job that wasn't run
           what it waits for.
@@ -884,7 +884,7 @@ the plan review (5.2.b, 5.2.c) and the resuming job (5.4.d). Code review (5.3) w
         - No row changed state. This change's runs all used the full text, and only a run without a passage can move one.
           The map still matches the shipped files.
 
-    - `[ ]` **5.7.d Check whether the plan reviews' findings outside the key are true**
+    - `[x]` **5.7.d Check whether the plan reviews' findings outside the key are true**
         - The result is a case for trying a reviewer brief that reports more. On both plans at least half of what the
           one-line request added holds, and its reviews raise more that does. On the first plan that rests on two
           verdicts. The brief itself isn't changed here, and the trial goes to `workflow-eval-coverage`.
