@@ -1,0 +1,119 @@
+findings:
+  - title: The unfinished-check exception can preserve a word after a failed check
+    severity: major
+    locus: Task 5.3.a at tasks-errand-merge-release.md:597–602 and spec D7 at spec-errand-merge-release.md:343–347
+    evidence: >-
+      In packages/arc-framework/src/scripts/review-gate/host-merge-await.ts:58–64, `stopped` returns `failed / stop`
+      and retains unfinished checks alongside failed ones. The source probe returned that result with one failed
+      required check and one unfinished required check.
+    rationale: >-
+      Task 5.3.a describes the exception by the presence of an unfinished check. That also describes the probed
+      stop, for which D7 requires an ending before the result is shown. A workflow following the task can keep
+      the word alive through the failure and use it after a rerun passes. The exception needs to be keyed to
+      `pending / await`.
+    fails: propagation and completeness, new failure
+
+  - title: The draft-check readiness instruction is missing when the host allows the merge
+    severity: major
+    locus: Spec D11 at spec-errand-merge-release.md:523–526 and Tasks 4.2 and 4.3 at tasks-errand-merge-release.md:463 and 483–484
+    evidence: >-
+      `weighUnsettledChecks` in packages/arc-framework/src/scripts/review-gate/host-merge-reading.ts:147–166
+      returns `proceed` with a note when the host allows the merge and the branch names a required check.
+      `awaitHostMerge` maps this to `settled / complete` in host-merge-await.ts:50–55 and 82–93. A probe with a
+      draft and an unfinished required check returned that result with no instruction to mark the PR ready.
+      The control with a held host verdict returned `pending / await` with the instruction.
+    rationale: >-
+      Task 4.3 expressly covers the allowed-host case and sends it to the Checks condition, which halts on the
+      unfinished check. That halt has no assigned readiness remedy. The already-ready test in Task 4.2 can pass
+      while a person with a draft is told only to retry a check that cannot start.
+    fails: closure, behavioral grounding, propagation and completeness
+
+  - title: The method retry exception is missing from the acceptance contract
+    severity: major
+    locus: Spec D7 at spec-errand-merge-release.md:348–353, Task 4.3 at tasks-errand-merge-release.md:470–489, and both copies of Success Criterion 2
+    evidence: >-
+      The probe exercised `retryForBranchRules` in packages/arc-framework/src/scripts/review-gate/host-merge-reading.ts:136–154
+      before draft release and got `host-pending / retry` through `describeHeldErrandMerge` in
+      packages/arc-framework/src/scripts/integration/errand-merge-host.ts:45–59. The early `resolveApprovedMethod`
+      read in errand-merge.ts:638–655 invalidates a method that is still disallowed. When the policy was restored,
+      the next resolver read validated it.
+    rationale: >-
+      D7 preserves the same-run retry. Task 4.3 and the success criteria still require an ask for each isolated
+      failure and include a method the host no longer allows. The notes also describe retries as a post-release
+      exception. The acceptance contract needs to distinguish an early prohibition from one first found during the
+      run, and make the next-run ask conditional on the prohibition persisting.
+    fails: closure, propagation and completeness
+
+  - title: The named check selector still keeps an older success when the reread is empty
+    severity: major
+    locus: Task 3.4 at tasks-errand-merge-release.md:332–335 and 353–354
+    evidence: >-
+      `mostRecentChecks` in packages/arc-framework/src/scripts/review-gate/host-merge-reading.ts:193–210 keeps
+      the original reading when the replacement is `pending` with an empty check list. The published GitHub
+      port can produce that observation through checks-await.ts:384–397 and the reduction in
+      packages/arc-framework/src/scripts/review-gate/checks-await.ts:193–200. A probe with an initial success,
+      a later empty reading, and a hold that cleared selected the old green result.
+    rationale: >-
+      The task calls for the newer reading while pointing to a selector that can discard it. The new skipped-row
+      test passes under either interpretation. If the branch names a check again by the separate policy read in
+      D8, carrying the older observation can supply success that the latest check read did not establish.
+    fails: closure, behavioral grounding
+
+  - title: The independent Review trial still leaves its historical inputs underspecified
+    severity: major
+    locus: Task 3.6 at tasks-errand-merge-release.md:379–388 and notes-errand-merge-release.md:399–402
+    evidence: >-
+      Git confirmed second-parent heads for all 22 named merges. In 17, the landing commit's first parent differs
+      from the head's merge base. The quarter archive is absent from this clone, so its contents could not be
+      verified here. In packages/arc-framework/src/scripts/integration/errand-merge-composition.ts:223–232 the
+      normal closure read gets the exact owner, project ID, and observed base tip. `readReviewClosure` filters by
+      project ID and reads checkout settings in review-gate/runtime/review-closure.ts:377–393 and 492–503.
+      The normal project identity reader uses the separate registry ref, as defined in
+      packages/arc-framework/src/lib/store/project-identity.ts:44–53 and registry.ts:171–176.
+    rationale: >-
+      Supplying the archive and merged head narrows the trial, but the two readers can still use different base
+      tips or review settings. A clone given only the quarter ref also lacks the registry input the normal command
+      uses. The comparison needs a common per-Errand snapshot that pins the base and settings and specifies how
+      both readers obtain the exact owner and project ID.
+    fails: closure, propagation and completeness
+
+  - title: The shared terms-digest exception is absent from the queue's acceptance criteria
+    severity: major
+    locus: Spec D2 and D12, review-context/autonomy-levels/spec-autonomy-levels.md:1182–1184 and 1679–1681, and review-context/autonomy-levels/tasks-autonomy-levels.md:789–791 and 824–825
+    evidence: >-
+      `canonicalDigest` in packages/arc-framework/src/lib/kernel/canonical/canonical-json.ts:51 and 131–154
+      normalizes strings to NFC. The probe gave equal digests to otherwise identical lists using precomposed
+      and decomposed spellings of the same pattern. D2 now acknowledges that exception. The sibling task stores
+      the same digest and calls the shared condition, while its specification and acceptance criteria still
+      promise an ask for any path-list change.
+    rationale: >-
+      The queue's stated contract can require a fresh ask for a spelling change that the shared Settings check
+      passes. The two implementations need the same equivalence rule and acceptance expectation.
+    fails: propagation and completeness
+
+  - title: The bare-close test still permits an error for a typed retirement refusal
+    severity: minor
+    locus: Spec D10 at spec-errand-merge-release.md:474–479 and Task 4.5 at tasks-errand-merge-release.md:528–529
+    evidence: >-
+      `finalizeAuthorizedClose` in packages/arc-framework/src/lib/errand/close-locus.ts:292–301 maps a returned
+      retirement refusal to `refused` with reason `identity-conflict`. It maps a thrown failure to `error`.
+      The probe reproduced both results and confirmed that `mergedResult` in
+      packages/arc-framework/src/scripts/integration/errand-merge.ts:356–377 wraps a blocked close as `merged / retry`.
+    rationale: >-
+      The two command envelopes are now distinguished. The bare-close acceptance bullet still accepts either
+      outcome for the typed refusal, so it would also pass if the implementation turned that refusal into an error.
+    fails: closure, behavioral grounding
+
+withstood:
+  - >-
+    Task 2.1's single offer read covers an excluded path already committed and a separate untracked file.
+    A disposable Git probe found both without needing the later head-to-head reader.
+  - >-
+    Task 3.1's opt-in submodule flag gives the new read visibility under `diff.ignoreSubmodules=all` while
+    preserving the default count used by existing review callers. The Git probe measured both invocations.
+  - >-
+    A PR already marked ready can pass the exact-target and lifecycle-readiness gate and return
+    `no-lock / already-in-state` without a host transition. The negative control still blocked on failed
+    readiness, and `sendErrandMerge` accepts the successful `no-lock` result.
+
+verdict: The changes do not all hold at fold scope across the task list, specification, and notes. Runner independent. Session files loaded none.
