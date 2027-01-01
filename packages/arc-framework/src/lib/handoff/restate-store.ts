@@ -42,7 +42,7 @@ export async function deriveStoreRestateCandidates(input: { cwd: string; store: 
   }
   return { commit: fields.commitAtHandoff, tasks: [...tasks],
     notes: changes.some((entry) => sameReference(entry.reference, notes))
-      ? [await workItemArtifactPath(input.cwd, meta.reference.owner.name, "notes", WorkUnitReadPlacementSchema.parse(meta.placement), fields.cohort)] : [] };
+      ? [await workItemArtifactPath(input.cwd, meta.reference.owner, "notes", WorkUnitReadPlacementSchema.parse(meta.placement), fields.cohort)] : [] };
 }
 function closedTasks(content: string): Set<string> {
   const scan = scanTaskListStructure(content);

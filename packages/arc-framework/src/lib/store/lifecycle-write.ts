@@ -127,7 +127,7 @@ export function mergeLifecycleLinks(prior: Links | undefined, patch: Links,
  */
 export async function workUnitMetaPath(checkoutRoot: string, record: StoreRecord, override?: ReadPlacement | WritePlacement): Promise<string> {
   const { placement, cohort } = metaReportCoordinates(record, override);
-  return workItemArtifactPath(checkoutRoot, record.reference.owner.name, "meta", placement, cohort);
+  return workItemArtifactPath(checkoutRoot, record.reference.owner, "meta", placement, cohort);
 }
 
 /** Validate and project in-repo lifecycle coordinates without reading a checkout. */

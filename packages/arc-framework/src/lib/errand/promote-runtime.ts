@@ -424,7 +424,7 @@ async function settlePromotedOccupancy(
   let metaPath = frame.metaPath;
   if (options.store?.capabilities.stateOffBranch) {
     await readCheckoutLayoutContext(frame.checkoutPath, { fresh: true });
-    metaPath = await workItemArtifactPath(frame.checkoutPath, options.name, "meta", { kind: "active" }, null);
+    metaPath = await workItemArtifactPath(frame.checkoutPath, { name: options.name, uid: frame.uid }, "meta", { kind: "active" }, null);
   }
   return {
     ...frame,

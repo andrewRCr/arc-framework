@@ -314,7 +314,7 @@ async function projectSeedMetaPath(checkoutRoot: string, path: string, active?: 
   const readPlacement = placement.kind === "active" ? { kind: "active" as const }
     : placement.kind === "backlog" ? { kind: "backlog" as const, commitment: placement.commitment }
       : placement;
-  return workItemArtifactPath(checkoutRoot, identified.slug, "meta", readPlacement, cohort);
+  return workItemArtifactPath(checkoutRoot, { name: identified.slug }, "meta", readPlacement, cohort);
 }
 
 function errorMessage(err: unknown): string {

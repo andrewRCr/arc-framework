@@ -32,7 +32,7 @@ async function staged(input: { archive: boolean; opened?: true; save?: boolean; 
     : await seed(f, recordReferences["personal/document"](OwnerIdentitySchema.parse({ type: "person", name: input.owner ?? "andrew" }),
       "scratch/example.md"), "Personal prose\n");
   const path = input.archive ? resolveArcPath({ kind: "work-unit-artifact", slug: SlugSchema.parse("alpha"), artifact: "meta",
-    placement: await workItemLayoutPlacement(checkout, "alpha", WorkUnitReadPlacementSchema.parse(record.placement), null) })
+    placement: await workItemLayoutPlacement(checkout, { name: "alpha" }, WorkUnitReadPlacementSchema.parse(record.placement), null) })
     : `.arc/user/${input.owner ?? "andrew"}/scratch/example.md`;
   const protection = createProjectionProtection({ store: f.store, checkout, identity: SlugSchema.parse("andrew"),
     exec: async () => { throw new Error("Archived or personal rights need no Git process"); } });

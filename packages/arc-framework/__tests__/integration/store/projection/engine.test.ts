@@ -52,12 +52,12 @@ describe("projection command entry", () => {
       createdFor: { kind: "work-unit" as const, name, uid: randomUUID() }, spawningIdentity: "andrew", createdAt: "2026-11-05T00:00:00Z" });
     await writeWorktreeMarker(h.checkout, marker("alpha"));
     const store = overrideEngineStore(h.store, { version: async () => {
-      expect(await workItemArtifactPath(h.checkout, "alpha", "meta", { kind: "active" }, null)).toBe(".arc/active/current/meta-alpha.md");
+      expect(await workItemArtifactPath(h.checkout, { name: "alpha" }, "meta", { kind: "active" }, null)).toBe(".arc/active/current/meta-alpha.md");
       await writeFile(resolveWorktreeMarkerPath(h.checkout), JSON.stringify(marker("beta")));
       return h.store.version();
     } });
     expect(await startProjection({ store, checkout: h.checkout })).toMatchObject({ kind: "ready" });
-    expect(await workItemArtifactPath(h.checkout, "beta", "meta", { kind: "active" }, null)).toBe(".arc/active/current/meta-beta.md");
+    expect(await workItemArtifactPath(h.checkout, { name: "beta" }, "meta", { kind: "active" }, null)).toBe(".arc/active/current/meta-beta.md");
   });
 
   it("writes a pending edit back before the command and settles its copies at the end", async () => {

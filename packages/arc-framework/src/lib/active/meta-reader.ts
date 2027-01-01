@@ -209,7 +209,7 @@ async function readHeldCandidates(cwd: string, selectedStore?: Store, missingRoo
   const candidates: MetaFileCandidate[] = [];
   const owners = new Map<string, OwnerIdentity>();
   for (const current of resolved.candidates) {
-    const path = await workItemArtifactPath(cwd, current.reference.owner.name, "meta", { kind: "active" }, null);
+    const path = await workItemArtifactPath(cwd, current.reference.owner, "meta", { kind: "active" }, null);
     try {
       const read = await store.read({ reference: current.reference });
       if (read.status === "refused") { warnings.push(`Unable to read ${path}: ${read.refusal.condition}`); continue; }

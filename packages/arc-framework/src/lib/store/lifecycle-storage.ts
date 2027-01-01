@@ -11,7 +11,7 @@ import type { Store } from "./contract.js";
 import { RecordReferenceSchema, type RecordVersion, type StateVersion } from "./identity.js";
 import { listLifecycleIndex, type LifecycleEntry, type LifecycleIndexOutcome } from "./lifecycle-index.js";
 import type { StoreResult } from "./refusal.js";
-import { resolveCheckoutContext } from "./checkout-layout.js";
+import { claimNamesOwner, resolveCheckoutContext, type PathOwner } from "./checkout-layout.js";
 
 /** One lifecycle version and its record-backed filesystem projection. */
 export interface StoreLifecycleSnapshot {
@@ -60,9 +60,9 @@ function repositoryPath(root: string, path: string): string {
   return relative(resolve(root), absolute).split(sep).join("/");
 }
 /** Project an artifact from its logical work-unit identity and read placement. */
-export async function workItemArtifactPath(checkoutRoot: string, slug: string, artifact: WorkUnitArtifactKind,
+export async function workItemArtifactPath(checkoutRoot: string, owner: PathOwner, artifact: WorkUnitArtifactKind,
   readPlacement: z.infer<typeof WorkUnitReadPlacementSchema>, cohort: string | null): Promise<string> {
-  return workItemArtifactPathAt(slug, artifact, await workItemLayoutPlacement(checkoutRoot, slug, readPlacement, cohort));
+  return workItemArtifactPathAt(owner.name, artifact, await workItemLayoutPlacement(checkoutRoot, owner, readPlacement, cohort));
 }
 /** Project already-resolved physical coordinates without observing a checkout. */
 export function workItemArtifactPathAt(slug: string, artifact: WorkUnitArtifactKind, placement: WorkUnitPlacement): string {
@@ -74,15 +74,16 @@ export function flatWorkItemArtifactPath(slug: string, artifact: WorkUnitArtifac
   return workItemArtifactPathAt(slug, artifact, flatWorkItemLayoutPlacement(readPlacement, cohort));
 }
 /** Adapt logical placement through the checkout's selected backend, claim and project layout. */
-export async function workItemLayoutPlacement(checkoutRoot: string, slug: string,
+export async function workItemLayoutPlacement(checkoutRoot: string, owner: PathOwner,
   readPlacement: z.infer<typeof WorkUnitReadPlacementSchema>, cohort: string | null): Promise<WorkUnitPlacement> {
   const placement = flatWorkItemLayoutPlacement(readPlacement, cohort);
   if (placement.kind !== "active") return placement;
   const context = await resolveCheckoutContext(checkoutRoot);
   if (context === undefined) return placement;
-  const { layout: { claim, layoutActive }, claimKind } = context;
-  // only a design unit is placed here, so an Errand's claim on the same slug leaves it in flight
-  const location = claim === slug && claimKind === "work-unit" ? { kind: "own" as const, claim, layoutActive }
+  const { layout: { claim, layoutActive }, claimKind, uid } = context;
+  // an Errand, or another design unit with the same slug, can hold the claim, which leaves this unit in flight
+  const location = claim !== null && claimKind === "work-unit" && claimNamesOwner({ claim, claimUid: uid }, owner)
+    ? { kind: "own" as const, claim, layoutActive }
     : { kind: "another" as const, item: "design-unit" as const };
   return { kind: "active", scope: { kind: "project", location } };
 }
@@ -97,7 +98,7 @@ function flatWorkItemLayoutPlacement(readPlacement: z.infer<typeof WorkUnitReadP
 
 /** Project a diagnostic path for a lifecycle record without reading through that path. */
 export async function lifecycleArtifactPath(checkoutRoot: string, entry: LifecycleEntry, artifact: WorkUnitArtifactKind): Promise<string> {
-  return workItemArtifactPath(checkoutRoot, entry.reference.owner.name, artifact,
+  return workItemArtifactPath(checkoutRoot, entry.reference.owner, artifact,
     WorkUnitReadPlacementSchema.parse(entry.placement), entry.fields.cohort);
 }
 const artifactKinds = { meta: "work-item/meta", draft: "work-item/draft", spec: "work-item/spec", tasks: "work-item/task-list", notes: "work-item/notes" } as const;

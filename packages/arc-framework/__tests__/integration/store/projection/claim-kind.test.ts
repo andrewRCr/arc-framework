@@ -14,7 +14,9 @@ import { writeWorktreeMarker } from "../../../../src/lib/git/worktree-marker.js"
 import { SlugSchema } from "../../../../src/lib/kernel/index.js";
 import type { Store } from "../../../../src/lib/store/contract.js";
 import { OwnerIdentitySchema, recordReferences, type RecordReference } from "../../../../src/lib/store/identity.js";
+import { resolveStoreViewTarget } from "../../../../src/handlers/view-store.js";
 import { workItemArtifactPath } from "../../../../src/lib/store/lifecycle-storage.js";
+import { workUnitMetaPath } from "../../../../src/lib/store/lifecycle-write.js";
 import { commitProjectionIndex, readProjectionIndex } from "../../../../src/lib/store/projection/index-file.js";
 import { parseStampedFile } from "../../../../src/lib/store/projection/stamp.js";
 import { projectionProcessState } from "../../../../src/lib/store/projection/process-state.js";
@@ -109,6 +111,20 @@ const content = async (h: Fixture, path: string): Promise<string> => parseStampe
 const folder = async (h: Fixture, path: string): Promise<string[]> => (await readdir(join(h.f.root, path)).catch(() => [])).sort();
 const settled = async (h: Fixture): Promise<void> => { expect((await indexed(h)).state).toBe(success(await h.f.store.version())); };
 
+it("answers for each of two design units sharing a slug with the path its files were laid at", async () => {
+  const h = await createAdoptionFixture({ placement: ACTIVE, ownLayout: "nested" });
+  directories.push(h.f.root);
+  const other = await plantUnit(h);
+  expect(await command(h)).toEqual([]);
+  for (const [reference, container] of [[h.primary.reference, OWN], [other, UNIT]] as const) {
+    expect(await folder(h, container)).toEqual(["meta-alpha.md"]);
+    expect(await workUnitMetaPath(h.f.root, success(await h.f.store.read({ reference })))).toBe(`${container}/meta-alpha.md`);
+    const { uid } = reference.owner as { uid: string };
+    expect(await resolveStoreViewTarget({ cwd: h.f.root, store: h.f.store, slug: uid }))
+      .toMatchObject({ status: "resolved", metaPath: join(h.f.root, container, "meta-alpha.md") });
+  }
+});
+
 describe("an Errand's checkout beside a design unit with its slug", () => {
   it.each(COMMANDS)("lays each in its own folder on %s", async (_name, options) => {
     const h = await errandCheckout(), before = await file(h, h.path), unit = await plantUnit(h);
@@ -126,7 +142,7 @@ describe("an Errand's checkout beside a design unit with its slug", () => {
     const h = await errandCheckout();
     await plantUnit(h);
     await command(h);
-    const path = await workItemArtifactPath(h.f.root, "alpha", "meta", ACTIVE, null);
+    const path = await workItemArtifactPath(h.f.root, { name: "alpha" }, "meta", ACTIVE, null);
     expect(path).toBe(`${UNIT}/meta-alpha.md`);
     expect(await file(h, path)).toContain("`P3`");
   });

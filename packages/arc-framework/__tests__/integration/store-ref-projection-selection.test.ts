@@ -183,7 +183,7 @@ it("selects owned in-flight Markdown and omits native protected, conflicted, and
   const old = await seed(f, RecordReferenceSchema.parse({ kind: "work-item/meta", owner: { type: "work-item", name: "old" } }),
     makeMetaFixture("old", { state: "Shipped", currentWorkflow: null, workClass: "Light", priority: "P1", owner: "andrew" }),
     { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") });
-  const placement = await workItemLayoutPlacement(f.root, "old", WorkUnitReadPlacementSchema.parse(old.placement), null);
+  const placement = await workItemLayoutPlacement(f.root, { name: "old" }, WorkUnitReadPlacementSchema.parse(old.placement), null);
   const own = Object.keys(projected.index.entries)[0];
   if (own === undefined) throw new Error("No own metadata");
   const paths = { own, note: ".arc/active/in-flight/design-units/beta/research-beta.md", protected: ".arc/active/in-flight/design-units/beta/meta-beta.md",
