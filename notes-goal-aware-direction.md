@@ -48,6 +48,18 @@ The spec states it (§ D6). The choices behind it, with what was set aside:
   resumed. A rule of this design's own was written for a resumed rename and withdrawn. The two differ only when another
   unit has had the same name.
 
+- **A change rests on more than the document** (A6). The rule read: "It reads the document as it stands then, and tries
+  up to three times when the document changes meanwhile." That guarded the document alone. A decision also rests on which
+  units are open and what a name means, and another session can change those without touching the document, or can change
+  it and bring the same bytes back. Patching each act by itself was tried first and left the others open. So the write
+  names the state it was decided at, and the store checks it. What it costs: any other save in the same moment makes ARC
+  decide again, and after three times it leaves the order alone and says so.
+
+- **Any other text that names open work holds an entry** (A7). ARC reads a field only in the forms it knows, and a line
+  in any other form was passed over without a word. Seventeen ordinary ways to write a second `Work` line each lost the
+  entry. Reading more forms does not end that list, so the check stands where ARC decides to remove. None of the 51
+  entries of this repository's order had such text when the rule was made.
+
 - **One rule in place of a list of cases.** The cost account, the repair after a split, and the remedy for an entry that
   another one covers were each wrong somewhere for as long as they listed cases. Each now states the rule that decides.
 
@@ -165,9 +177,6 @@ Each needs an unlikely sequence, or is already true of every entry list.
 
 - When other sessions keep changing a document through three attempts of `arc direction tidy`, housekeeping can ask
   about an entry that ARC would have removed.
-
-- **Two sessions that rename one unit at the same moment** can leave its entry under the name in between. The entry is
-  flagged, and housekeeping repairs it without asking.
 
 - **A folder in the place of one of ARC's own projection files** stops every command. Nothing in ARC makes one.
 
