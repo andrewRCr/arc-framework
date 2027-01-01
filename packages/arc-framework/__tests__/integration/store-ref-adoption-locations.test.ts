@@ -14,6 +14,8 @@ import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
 import { boundWorkUnitSubject } from "../helpers/store/bound-checkout.js";
 import { entry } from "../helpers/inbox-harness.js";
+import { overrideEngineStore } from "../helpers/store/projection/engine-fixture.js";
+import { plantRefPrimary } from "../helpers/store/ref-primary-plant.js";
 
 afterEach(() => { beginProjectionCommand(); });
 
@@ -185,4 +187,36 @@ it("keeps another person's new inbound list out of an Errand they do not own", a
   expect(await readFile(join(f.root, path), "utf8")).toBe(content);
   expect(await f.store.read({ reference: recordReferences["work-item/inbound"](primary.reference.owner) }))
     .toMatchObject({ status: "refused", refusal: { code: "not-found" } });
+});
+
+it.each(["before", "during"] as const)("holds a new inbound list whose Errand was replaced by a namesake %s the save", async when => {
+  const { f, primary, folder, projected } = await createErrandAdoptionFixture({ own: false });
+  const path = `${folder}/inbound-alpha.md`, content = `## Inbound\n\n${entry("12345678", "Concern", "Input for the first Errand")}\n`;
+  await writeFile(join(f.root, path), content);
+  const second = OwnerIdentitySchema.parse({ type: "work-item", name: "alpha", uid: "ffffffff-ffff-4fff-8fff-ffffffffff99" });
+  let looked = false, replaced = false;
+  const replace = async () => {
+    replaced = true;
+    success(await f.store.write({ ...update(f, primary, primary.content), placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") } }));
+    await plantRefPrimary(f, { kind: "work-item/record", name: "alpha", uid: "ffffffff-ffff-4fff-8fff-ffffffffff99",
+      content: primary.content.replaceAll("a".repeat(32), "b".repeat(32)) });
+    await seed(f, recordReferences["work-item/description"](second), "## Description\n\n");
+  };
+  if (when === "before") await replace();
+  // the second case replaces the Errand once the save has chosen it, and before the write rechecks that choice
+  await startProjection({ checkout: f.root, store: overrideEngineStore(f.store, {
+    lookup: input => { looked = true; return f.store.lookup(input); },
+    read: async input => {
+      const found = await f.store.read(input);
+      if (looked && !replaced && input.reference.kind === "work-item/record") await replace();
+      return found;
+    } }) });
+  const disk = await readProjectionIndex(projected.location, true, { groups: "all" });
+  if (disk.kind !== "index") throw new Error("Missing refused index");
+  expect(disk.index.entries[path]).toMatchObject({ kind: "ownerless", refused: {
+    reason: expect.stringContaining("is no longer the one named alpha"), remedy: { text: expect.stringContaining("Put the file back only if") } } });
+  expect(await readFile(join(f.root, path), "utf8")).toBe(content);
+  for (const owner of [primary.reference.owner, second]) {
+    expect(await f.store.read({ reference: recordReferences["work-item/inbound"](owner) })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
+  }
 });

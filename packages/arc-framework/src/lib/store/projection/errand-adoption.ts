@@ -2,16 +2,20 @@
 import { resolveArcPath, type ArcLayoutAddress } from "../../layout/index.js";
 import { ErrandReadPlacementSchema } from "../placement.js";
 import type { StoreRecord } from "../read.js";
+import { sameOwner, type OwnerIdentity } from "../identity.js";
 import type { AdoptionReference } from "./adoption-target.js";
 import type { ProjectionSelectionContext } from "./selection-context.js";
 import { readArchivedOwners } from "./archived-owners.js";
+import type { BacklogOwnershipInput } from "./container-ownership.js";
 import { completedErrandAddress } from "./errand-layout.js";
+import { loadProjectionPathGroup } from "./index-memory.js";
 import { markStoreRefusal } from "./refusal-mark.js";
 
 type ErrandAddress = Extract<ArcLayoutAddress, { kind: "errand-description" | "work-unit-inbound" }>;
 
 /** completed Errands select by quarter and slug; an active one's files retain their projected location */
-export async function resolveErrandAdoption(root: ProjectionSelectionContext, path: string, address: ErrandAddress): Promise<AdoptionReference> {
+export async function resolveErrandAdoption(root: ProjectionSelectionContext, index: BacklogOwnershipInput["index"], path: string,
+  address: ErrandAddress): Promise<AdoptionReference> {
   if (address.placement.kind === "completed") {
     const listed = await readArchivedOwners(root.store, "work-item/record");
     if (listed.kind === "refused") return listed;
@@ -24,7 +28,25 @@ export async function resolveErrandAdoption(root: ProjectionSelectionContext, pa
     : { kind: "refused", mark: markStoreRefusal(found.refusal) };
   const read = await root.store.read({ reference: found.result.reference });
   if (read.status === "refused") return { kind: "refused", mark: markStoreRefusal(read.refusal) };
-  return matchesErrand(read.result, path, address) ? bindFile(read.result, address) : missingErrand(path);
+  if (!matchesErrand(read.result, path, address)) return missingErrand(path);
+  const shown = shownErrand(index, address), current = read.result.reference.owner;
+  return shown === null || sameOwner(shown, current) ? bindFile(read.result, address) : replacedErrand(path, shown, current);
+}
+
+/** the Errand whose description the checkout shows beside the file, which a later one can share a name with */
+function shownErrand(index: BacklogOwnershipInput["index"], address: ErrandAddress): OwnerIdentity | null {
+  const { slug, placement } = address;
+  if (placement.kind !== "active") return null;
+  const description = resolveArcPath({ kind: "errand-description", slug, placement });
+  loadProjectionPathGroup(index.entries, description);
+  const entry = index.entries[description];
+  return entry?.kind === "record" ? entry.reference.owner : null;
+}
+
+function replacedErrand(path: string, shown: OwnerIdentity, current: OwnerIdentity): Extract<AdoptionReference, { kind: "refused" }> {
+  const uid = (owner: OwnerIdentity) => owner.type === "person" ? owner.name : owner.uid ?? owner.name;
+  return { kind: "refused", mark: { reason: `The Errand shown beside ${path} (${uid(shown)}) is no longer the one named ${current.name} (${uid(current)}).`,
+    remedy: { text: `Move the file out of its folder and run arc save, which shows ${uid(current)} there. Put the file back only if it belongs to that Errand.` } } };
 }
 
 function matchesErrand(record: StoreRecord, path: string, address: ErrandAddress): boolean {

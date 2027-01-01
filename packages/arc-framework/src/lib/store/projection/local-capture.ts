@@ -71,7 +71,7 @@ export async function captureProjectionLocal(input: ProjectionLocalCaptureInput)
   }
   const indexed = Object.entries(index.entries).flatMap(([path, entry]) => {
     const reference = entry.kind === "record" ? entry.reference : entry.minted?.reference;
-    return reference?.kind === "work-item/meta" && input.path.startsWith(`${dirname(path).replaceAll("\\", "/")}/`)
+    return (reference?.kind === "work-item/meta" || reference?.kind === "work-item/description") && input.path.startsWith(`${dirname(path).replaceAll("\\", "/")}/`)
       ? [{ path, reference }] : [];
   }).sort((a, b) => Buffer.compare(Buffer.from(a.path), Buffer.from(b.path)));
   return { status: "ok", result: { identity: settings.identity, binding, local: ProjectionAdmissionSchema.shape.local.parse({ path: input.path, source: input.source,

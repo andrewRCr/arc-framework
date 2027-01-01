@@ -35,7 +35,7 @@ export async function resolveLocatedAdoption(root: ProjectionSelectionContext, i
     ? address.placement.scope.location : undefined;
   if (location?.kind === "own") return resolveCurrentReference(root, target);
   if (address.kind === "errand-description" || (address.kind === "work-unit-inbound" && location?.item === "errand")) {
-    return resolveErrandAdoption(root, path, address);
+    return resolveErrandAdoption(root, index, path, address);
   }
   const container = ArcLayoutAddressSchema.parse({ kind: "work-unit-container", slug: target.workItem, placement: address.placement });
   if (container.kind !== "work-unit-container") return misplaced(path);
