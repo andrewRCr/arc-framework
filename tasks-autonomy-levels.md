@@ -162,7 +162,7 @@ _Purpose:_ Give a person a way to raise, end and answer, and give a session one 
 
 _Mode:_ `slice` through Phase 4 — closes on one open Errand run under a grant from its raise to its closed merge.
 
-### `[ ]` **2.1 Decide each kind of stop from the level, the settings and the ceiling — D1.1, D1.2, D1.5, D3.6**
+### `[x]` **2.1 Decide each kind of stop from the level, the settings and the ceiling — D1.1, D1.2, D1.5, D3.6**
 
 - _Goal:_ One rule says of each kind of stop and each act that it is released, or held and by which setting, or never a
   level's to release.
