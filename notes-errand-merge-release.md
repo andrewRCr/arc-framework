@@ -32,12 +32,12 @@ requests outside the 70, so the binding decisions move no verdict. Writing an en
 70 to an ask: four asks to approve a further review pass or its route, which an Errand's review no longer makes, and one
 question of the session's own. 37 of the 70 merge with no ask, and 41 as review runs today.
 
-Two costs that grow with finished Errands are known by their project inbox entries: the reads that load the whole saved
-state (`captureRefViewState`; `f9354e0e`), and the archive read that scans a quarter once for each folder
-(`archivedFolders`; `3f4ee1e2`), which about fifteen callers reach. A third, a listing by kind (`listCapturedRecords`),
-has been narrowed. The list kept growing by one, so the specification states the project's cost rule and lets the cost
-test decide what breaks it. That is a condition for switching on and not for building: the step ships switched off and
-writes no log until then.
+One cost that grows with finished Errands is known by its project inbox entry: the archive read that scans a quarter
+once for each folder (`archivedFolders`; `3f4ee1e2`), which about fifteen callers reach. Two others have been narrowed:
+the reads that loaded the whole saved state (`captureRefViewState`; #1698) and a listing by kind
+(`listCapturedRecords`). The list kept growing by one, so the specification states the project's cost rule and lets the
+cost test decide what breaks it. That is a condition for switching on and not for building: the step ships switched off
+and writes no log until then.
 
 The merge's record is the one `autonomy-levels` already gives a merge given ahead: the act entry written as the merge is
 admitted, naming the word and holding the evidence, and the close entry that names the landing once it is confirmed. So
