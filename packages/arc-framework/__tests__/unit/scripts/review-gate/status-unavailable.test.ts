@@ -115,7 +115,7 @@ it.each([
       currentBaseOid: "b".repeat(40), baseContained: true })),
   }));
   const text = printed.mock.calls.map(([chunk]) => String(chunk)).join("");
-  expect(text).toMatch(/^settled/u);
+  expect(text).toMatch(/^settled\nThe exact Errand standard-review lane is settled by verified convergence\.\n/u);
   if (says === undefined) expect(text).not.toContain("Checks on this head");
   else expect(text).toContain(says);
 });

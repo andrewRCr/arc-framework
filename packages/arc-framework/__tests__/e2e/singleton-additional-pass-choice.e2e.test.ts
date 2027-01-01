@@ -10,7 +10,7 @@ import { hostedCheckout, requestResult } from "../helpers/hosted-admission-e2e.j
 import { cleanCriteriaValues, type LandingDriver, type Printed } from "../helpers/landing-driver.js";
 import { follow } from "../helpers/landing-reads.js";
 import { changedPath, marks, mergeAtCheckpoint, openThrough, passReviewed, publicationAsk, publicationOf, publish, publishApproved, reads, readsAt, recordFreshMarks,
-  singleton, type Fixture }
+  branch, singleton, type Fixture }
   from "../helpers/landing-singleton.js";
 import { readResult } from "../helpers/review-closure-e2e.js";
 
@@ -133,6 +133,19 @@ it("stores the choice after publication, where a local read left no pull-request
   const { producerId } = ((await d.enter(f.prePublication)).closure as { creditedLook: { producerId: string } }).creditedLook;
   expect(await d.enter(await choiceArgs(f, producerId))).toMatchObject(owed);
   expect(await heldPasses(f)).toHaveLength(1);
+}, testTimeout);
+
+it("says who reviewed the published head when another source is named, and leaves it settled", async () => {
+  const f = await singleton({ sources: ["delegated-agent", "codex-pr"] });
+  const { d } = await passReviewed(f);
+  const { pending, headSha } = await readsAt(f, d);
+  await openThrough(d, await publish(d, await publicationAsk(f, d, pending)));
+  const status = (source: string) => d.enter(["review", "status", "--target",
+    JSON.stringify({ repository: "owner/repo", headRef: branch, headSha }), "--source", source]);
+  const detail = "No hosted review was reserved across publication.";
+  expect(await status("delegated-agent")).toMatchObject({ state: "settled", routedObligation: { detail } });
+  expect(await status("codex-pr")).toMatchObject({ state: "settled", routedObligation: {
+    detail: `${detail} \`delegated-agent\` did this review, and naming \`codex-pr\` does not reopen it.` } });
 }, testTimeout);
 
 it("runs a held pass on the pull request where the launch at the head found that the local reader beside it cannot run", async () => {

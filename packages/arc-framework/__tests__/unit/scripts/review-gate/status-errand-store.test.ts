@@ -252,6 +252,10 @@ it("drops a spent keyless additional-pass input on native Errand re-entry withou
     lane: "standard", precedingProducerId: producers[1]!.attemptId, completedPasses: 2, nextPass: 3 } });
   expect(spent, JSON.stringify(spent)).toMatchObject({ state: "settled" });
   expect(await h.run()).toEqual(spent);
+  await appendFile(join(h.cwd, ".arc/system/arc-config.yml"), "review.standard_sources: [codex-pr, delegated-agent]\n");
+  expect(await h.run({ sourceId: "delegated-agent" })).toEqual(spent);
+  expect(await h.run({ sourceId: "codex-pr" })).toMatchObject({ state: "settled",
+    detail: expect.stringContaining("`delegated-agent` did this review, and naming `codex-pr` does not reopen it.") });
   expect(await decisions.list()).toEqual(before);
   expect(lifecycleSuccess(await h.store.version())).toBe(version);
 });

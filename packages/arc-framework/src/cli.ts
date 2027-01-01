@@ -2067,7 +2067,7 @@ reviewCmd
   .option("--ceiling-override <override>", "Exact JSON consequence approving one additional review pass")
   .option("--additional-pass <authorization>", "Exact JSON Owner authorization for review after convergence")
   .option("--coverage <coverage>", "Requested review coverage (complete or incremental; hosted sources require complete)")
-  .option("--source <source-id>", "Explicit standard-review source for this status invocation")
+  .option("--source <source-id>", "Source for the next review owed; a settled review stays settled")
   .option("--local-code-reader-unavailable", "State that the local code reader cannot run a later read")
   .option("--json", RESULT_JSON_HELP)
   .action(withInteractionContext(

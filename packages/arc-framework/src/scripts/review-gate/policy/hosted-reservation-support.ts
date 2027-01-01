@@ -356,6 +356,7 @@ export function projectSelectedOwnerDischarge(
   return retainedFindings ?? {
     discharged: true,
     detail: `Hosted source \`${selected.sourceId}\` by explicit Owner selection.`,
+    settledBy: selected.sourceId,
     nextSource: null,
   };
 }
@@ -499,6 +500,8 @@ export interface HostedReservationDischarge {
   terminalPolicyState?: ReviewResolveEnvelope["state"];
   nextPassContext?: ReviewNextPassContext;
   discharged: boolean;
+  /** the source whose review settled it, when one did */
+  settledBy?: string;
   detail: string;
   nextSource: string | null;
   applicability?: ReviewContributionApplicabilityResult;

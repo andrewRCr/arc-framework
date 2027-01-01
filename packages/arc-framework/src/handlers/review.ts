@@ -1328,10 +1328,12 @@ async function resolveChecksAwaitPort(input: z.infer<typeof ChecksAwaitInputSche
   return createGhRequiredChecksPort(hostedGhRunner, input.headSha);
 }
 
-/** the head's checks beside a finished review, which its own text says nothing of */
-const settledStatusFacts: ReadingFacts = ({ state, deliveryCursor, requiredChecks, requiredChecksDetail }) => {
-  if (state !== "settled" || deliveryCursor !== undefined || requiredChecks === "green" || requiredChecks === "not-required") return [];
-  return [`Checks on this head: ${String(requiredChecks)}.${typeof requiredChecksDetail === "string" ? ` ${requiredChecksDetail}` : ""}`];
+/** what a finished review's result says of it, and the head's checks beside it */
+const settledStatusFacts: ReadingFacts = ({ state, routedObligation, selectedMember, deliveryCursor, requiredChecks, requiredChecksDetail }) => {
+  const review = (state === "settled" ? routedObligation : state === "member-discharged" ? selectedMember : undefined) as { detail?: unknown } | undefined;
+  const said = typeof review?.detail === "string" ? [review.detail] : [];
+  if (state !== "settled" || deliveryCursor !== undefined || requiredChecks === "green" || requiredChecks === "not-required") return said;
+  return [...said, `Checks on this head: ${String(requiredChecks)}.${typeof requiredChecksDetail === "string" ? ` ${requiredChecksDetail}` : ""}`];
 };
 
 /** the host's verdict, which a wait for a merge carries */

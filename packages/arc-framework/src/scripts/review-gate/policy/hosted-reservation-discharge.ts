@@ -334,10 +334,10 @@ export async function projectHostedReservationDischarge(input: {
     nativePassGrants: input.nativePassGrants, sources: reservation.sources, nextPassContext: input.nextPassContext,
     retainedFindingsBeforeRequest, requestContext, correctionContext: () => correctionContext(),
   });
-  const dischargeAfterRetained = async (detail: string): Promise<HostedReservationDischarge> =>
-    await retainedFindingsBeforeRequest() ?? { discharged: true, detail, nextSource: null };
+  const dischargeAfterRetained = async (settledBy: string, detail: string): Promise<HostedReservationDischarge> =>
+    await retainedFindingsBeforeRequest() ?? { discharged: true, settledBy, detail, nextSource: null };
   if (producer?.local?.effectiveCoverage === "incremental" && await input.readStandingCodeBar?.() === true) {
-    return { discharged: true, nextSource: null, detail: "The complete pass and its concluded code reads meet the review bar." };
+    return { discharged: true, settledBy: producer.sourceId, nextSource: null, detail: "The complete pass and its concluded code reads meet the review bar." };
   }
   const later = input.laterSources === undefined || activeCurrentAttempts.some(attempt =>
     attempt.outcome === "terminal-failure" || attempt.outcome === "ambiguous-delivery") ? null
@@ -380,7 +380,7 @@ export async function projectHostedReservationDischarge(input: {
           break;
         }
         if (policy.state === "pass-complete") {
-          return dischargeAfterRetained(currentTerminal.outcome === "clean"
+          return dischargeAfterRetained(sourceId, currentTerminal.outcome === "clean"
               ? `${sourceId === "delegated-agent" ? "Standard" : "Hosted"} source \`${sourceId}\`.`
               : `${sourceId === "delegated-agent" ? "Standard" : "Hosted"} source \`${sourceId}\` converged with `
                 + "no verified material findings.");
@@ -574,14 +574,14 @@ export async function projectHostedReservationDischarge(input: {
         if (policy.state !== "pass-complete") {
           return terminalDischarge.retained(policy, cleanApplicable);
         }
-        return dischargeAfterRetained(`${sourceId === "delegated-agent" ? "Standard" : "Hosted"} source `
+        return dischargeAfterRetained(sourceId, `${sourceId === "delegated-agent" ? "Standard" : "Hosted"} source `
           + `\`${sourceId}\` through contribution applicability.`);
       }
       const settledApplicable = applicable.find(({ outcome }) => outcome === "settled-findings");
       if (settledApplicable !== undefined) {
         const policy = await input.resolveEarlierTerminalPolicy(settledApplicable);
         if (policy.state === "pass-complete") {
-          return dischargeAfterRetained(`${sourceId === "delegated-agent" ? "Standard" : "Hosted"} source `
+          return dischargeAfterRetained(sourceId, `${sourceId === "delegated-agent" ? "Standard" : "Hosted"} source `
             + `\`${sourceId}\` through contribution applicability with no verified material findings.`);
         }
         if (policy.state !== "findings") return terminalDischarge.retained(policy, settledApplicable);
