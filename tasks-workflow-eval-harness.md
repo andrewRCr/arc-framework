@@ -933,7 +933,7 @@ the plan review (5.2.b, 5.2.c) and the resuming job (5.4.d). Code review (5.3) w
 
 ## **Phase 6:** Verification
 
-### `[ ]` **6.1 Complete verification** — load and follow `verify-design-unit.md`
+### `[x]` **6.1 Complete verification** — load and follow `verify-design-unit.md`
 
 - _Quality gates:_ at `11e60adfb8`, `main` merged through `166bc2e746`: `arc check gate merge` passed, and so did
   `arc check new-head` from the commit before. The harness's own 466 tests, which are outside the declared checks, all
