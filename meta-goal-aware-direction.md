@@ -94,9 +94,9 @@ shows where each piece of work stands, and each person can keep an order of thei
 **Delivered.** ARC stores a project's order of work and each person's own, as documents that people edit in a file or
 by command. It works out where each entry stands from the design units the entry names. It shows the order in the
 project view, in `arc direction` and at session start, and it updates the order itself when a design unit ships, is
-renamed or is split. Two changed copies merge with every item kept, and an order that nobody chose is marked.
-Housekeeping keeps the documents in shape. This repository's own order moved into the project document, and ADR-059
-records why an order is kept by position.
+renamed or is split. Two changed copies merge without losing an item that neither removed, and an order that nobody
+chose is marked. Housekeeping keeps the documents in shape. This repository's own order moved into the project document,
+and ADR-059 records why an order is kept by position.
 
 **Deviations.** Five amendments, none of which cut a capability:
 
