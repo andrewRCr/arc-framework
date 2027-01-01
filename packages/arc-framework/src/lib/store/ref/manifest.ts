@@ -64,10 +64,17 @@ export function isStateRef(ref: string): boolean {
 
 /** Compute Git's exact object IDs for a ref manifest, retaining its writable tree entries. */
 export function buildRefManifest(tips: ReadonlyMap<string, string>, format: ObjectFormat): RefManifest {
+  return assembleRefManifest(tips, format);
+}
+
+function assembleRefManifest(tips: ReadonlyMap<string, string>, format: ObjectFormat, documentRefs?: Map<string, string>): RefManifest {
   const node = (): ManifestNode => ({ tips: new Map(), children: new Map() });
   const root = node();
   for (const [ref, oid] of tips) {
-    if (!isManifestRef(ref)) continue;
+    if (!isManifestRef(ref)) {
+      if (documentRefs !== undefined && ref.endsWith("/direction")) documentRefs.set(ref, oid);
+      continue;
+    }
     const parts = ref.slice("refs/arc/".length).split("/");
     const name = parts.pop() ?? "";
     let parent = root;
@@ -93,6 +100,10 @@ function hashTree(node: ManifestNode, format: ObjectFormat, trees: ManifestTree[
 
 /** Persist a captured manifest and retain it with an expected-value local token ref. */
 export async function saveCapturedManifest(context: RefBackendContext, tips: ReadonlyMap<string, string>): Promise<StateVersion> {
+  return (await saveCapturedVersion(context, tips)).version;
+}
+
+async function saveCapturedVersion(context: RefBackendContext, tips: ReadonlyMap<string, string>): Promise<VersionWithDocuments> {
   const session = context.readSession;
   if (!session) return persistCapturedManifest(context, tips);
   while (session.retainedVersion) {
@@ -106,29 +117,31 @@ export async function saveCapturedManifest(context: RefBackendContext, tips: Rea
   return session.retainedVersion;
 }
 
-async function persistCapturedManifest(context: RefBackendContext, tips: ReadonlyMap<string, string>): Promise<StateVersion> {
-  const manifest = buildRefManifest(tips, await readObjectFormat(context));
+async function persistCapturedManifest(context: RefBackendContext, tips: ReadonlyMap<string, string>): Promise<VersionWithDocuments> {
+  const documentRefs = new Map<string, string>();
+  const manifest = assembleRefManifest(tips, await readObjectFormat(context), documentRefs);
+  const result = { version: manifest.version, documents: documentTips(documentRefs) };
   const tokenRef = context.readSource?.versionRef ?? "refs/arc/tmp/version";
-  if (tips.get(tokenRef) === manifest.version) return manifest.version;
+  if (tips.get(tokenRef) === manifest.version) return result;
   await writeObjectTrees(context, manifest.trees);
   // A competing checkout may retain a newer token; this captured manifest remains a valid result.
   await updateStoreRefTransaction(context, [{ ref: tokenRef, next: manifest.version, expected: tips.get(tokenRef) ?? null }], {
     cwd: context.checkoutRoot, oneShot: true,
   });
-  return manifest.version;
+  return result;
 }
 
 /** compute and retain the current manifest, with the tip of each document it leaves out, from one local ref-tip snapshot */
 export async function refVersionWithDocuments(context: RefBackendContext): Promise<VersionWithDocuments> {
-  return restartOnVanishedStore(context, async (bound) => {
-    const tips = await readRefTips(bound);
-    return { version: await saveCapturedManifest(bound, tips), documents: documentTips(tips) };
-  });
+  return restartOnVanishedStore(context, async bound => saveCapturedVersion(bound, await readRefTips(bound)));
 }
 
-function documentTips(tips: ReadonlyMap<string, string>): DocumentTips {
-  return DOCUMENT_KINDS.flatMap(kind => [...tips].filter(([ref]) => matchesFamilyRef(ref, familyOf(kind)))
-    .map(([ref, tip]) => ({ kind, owner: refOwnerNamed(ref, familyOf(kind), undefined).name, tip })));
+function documentTips(refs: ReadonlyMap<string, string>): DocumentTips {
+  return DOCUMENT_KINDS.flatMap(kind => {
+    const family = familyOf(kind);
+    return [...refs].flatMap(([ref, tip]) => matchesFamilyRef(ref, family)
+      ? [{ kind, owner: refOwnerNamed(ref, family, undefined).name, tip }] : []);
+  });
 }
 
 /** Compute and retain the current manifest from one local ref-tip snapshot. */

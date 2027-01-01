@@ -1,4 +1,5 @@
 /** two clones that each keep the project's direction document by its file, and meet through `arc sync` alone */
+import { WholeRecordConflictSchema } from "../../../../src/lib/store/conflict.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { handleStatus } from "../../../../src/handlers/status.js";
 import { runStateLeg } from "../../../../src/handlers/sync-state-leg.js";
@@ -107,6 +108,21 @@ describe("two clones", { timeout: 120_000 }, () => {
     for (const checkout of [h.cloneB, h.cloneA]) await sync(checkout);
     await expectAlike(h, settled);
     for (const checkout of [h.cloneA, h.cloneB]) expect(await conflictsListed(checkout)).toEqual([]);
+  });
+
+  it("keeps both whole documents when two clones independently give an outcome and an entry the same ID", async () => {
+    const h = await kept();
+    await meet(h, content => content + "\n## Launch\n\n- _Id:_ `cccccccc`\n", content => content + "\n### Write docs\n\n- _Id:_ `cccccccc`\n");
+    const [a, b] = [await stored(h.a), await stored(h.b)];
+    expect(b).toMatchObject({ content: a.content, conflicts: a.conflicts });
+    expect(a.content.match(/cccccccc/gu)).toHaveLength(1);
+    expect(a.conflicts).toHaveLength(1);
+    const [reference] = a.conflicts;
+    if (reference === undefined) throw new Error("Expected a whole-record conflict");
+    const { current, incoming } = WholeRecordConflictSchema.parse(JSON.parse(success(await h.a.store.read({ reference })).content));
+    const sides = [current.value?.content, incoming.value?.content];
+    expect(sides).toEqual(expect.arrayContaining([expect.stringContaining("## Launch"), expect.stringContaining("### Write docs")]));
+    for (const side of sides) expect(side?.match(/cccccccc/gu)).toHaveLength(1);
   });
 
   it.each([

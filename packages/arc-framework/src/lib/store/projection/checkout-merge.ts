@@ -1,4 +1,5 @@
 /** Merge projected edits locally when the backend cannot use their selected base. */
+import { entryMergeRefusal } from "./check-edit.js";
 import { stampEntryIds } from "../concurrency/stamp.js";
 import type { EntryListConfig } from "../concurrency/entries.js";
 import type { Store } from "../contract.js";
@@ -38,10 +39,13 @@ export async function mergeCheckoutBase(input: {
     if (input.random === undefined) throw new Error("An entry merge needs the edit's seeded ID stream");
     incoming = stampEntryIds(input.content, input.grammar, input.random);
   }
-  const { content, clash } = mergeCheckoutText({ record: input.reference, base: input.base, baseVersion: input.baseVersion,
+  const mergeInput = { record: input.reference, base: input.base, baseVersion: input.baseVersion,
     current: current.result.content, incoming,
     currentLabel: { actor: current.result.version, time: observed },
-    incomingLabel: { actor: input.actor, time: new Date(Number(input.mtimeNs / 1_000_000n)).toISOString() } }, input.grammar);
+    incomingLabel: { actor: input.actor, time: new Date(Number(input.mtimeNs / 1_000_000n)).toISOString() } };
+  const refusal = entryMergeRefusal(mergeInput, input.grammar);
+  if (refusal !== undefined) return { status: "refused", refusal };
+  const { content, clash } = mergeCheckoutText(mergeInput, input.grammar);
   return { status: "ok", result: { content, version: current.result.version,
     ...clash === undefined ? {} : { drawing: { record: current.result, ...clash } } } };
 }

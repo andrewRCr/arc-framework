@@ -116,6 +116,14 @@ describe("what a persisted write-back took in", () => {
       .toEqual({ status: "ok", result: null });
     expect(entry.persisted?.takenIn).toMatchObject({ kind: "copy", version: landed });
   });
+  it("restores exactly matching entries in order only when both copies have the same count", () => {
+    const entry = "### [ ] **Identical**\n\nSame text.\n";
+    const before = inbound(entry, entry);
+    const landed = stamped(before, 0.25, 0.5);
+    expect(restoreEntryIds(before, landed, INBOUND)).toBe(landed);
+    expect(restoreEntryIds(inbound(entry), landed, INBOUND)).toBe(inbound(entry));
+  });
+
   it("matches a complete multiline field header rather than its shared first line", () => {
     const grammar = ENTRY_CONFIGS["personal/working-memory"];
     const memory = (tail: string, body: string, id = "") =>

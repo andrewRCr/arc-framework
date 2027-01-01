@@ -105,12 +105,17 @@ async function chooseRecord(context: RefBackendContext, ref: string, sides: Sync
     readSyncRecordLabel(context, subject.value.reference, ref, sides.incoming.tip, sides.base.tip),
   ]);
   const definition = context.registry[subject.value.reference.kind];
-  if (metadataConflict || wholeRecordRequired(definition, records)) return {
-    selected: local, retainMetadata: true, conflicts: [{ record: subject.value.reference, location: { kind: "record" }, base: base?.value ?? null,
-      current: { value: local?.value ?? null, label: currentLabel }, incoming: { value: incoming?.value ?? null, label: incomingLabel } }],
-  };
+  if (metadataConflict || wholeRecordRequired(definition, records)) return wholeRecordChoice(subject.value.reference, records, currentLabel, incomingLabel);
   if (!local || !incoming) throw new Error("A text merge requires both present records");
   return mergeTextRecord(context, definition, { ...records, local, incoming }, metadata, currentLabel, incomingLabel);
+}
+
+function wholeRecordChoice(reference: RecordReference, { base, local, incoming }: RecordTriple,
+  currentLabel: SideLabel, incomingLabel: SideLabel): RecordChoice {
+  return { selected: local, retainMetadata: true, conflicts: [{
+    record: reference, location: { kind: "record" }, base: base?.value ?? null,
+    current: { value: local?.value ?? null, label: currentLabel }, incoming: { value: incoming?.value ?? null, label: incomingLabel },
+  }] };
 }
 
 /** Keep the record of the only side that changed it, without reading labels a side with no record change lacks. */
@@ -150,6 +155,7 @@ async function mergeTextRecord(context: RefBackendContext, definition: KindDefin
   const input = { record: local.value.reference, base: base?.value.content ?? "", baseVersion: base?.value.version ?? null,
     current: local.value.content, incoming: incoming.value.content, currentLabel, incomingLabel };
   const merged = definition.merge === "entry" && definition.entry ? mergeEntryText(input, definition.entry) : mergeLineText(input);
+  if (merged.wholeRecord !== undefined) return wholeRecordChoice(input.record, records, currentLabel, incomingLabel);
   const oid = await writeRefBlob(context, merged.content);
   return { selected: { entry: { ...local.entry, oid }, value: { ...local.value, content: merged.content,
     version: refRecordVersion(local.value.reference, oid, metadata, local.value.formatVersion) } }, conflicts: merged.conflicts };

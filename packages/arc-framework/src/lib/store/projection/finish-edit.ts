@@ -2,7 +2,7 @@
 import { localCalendarDate } from "../../local-calendar-date.js";
 import type { EntryListConfig } from "../concurrency/entries.js";
 import { withLastListLast } from "../concurrency/last-list.js";
-import { confirmEditedOrder } from "../kinds/order-confirmed.js";
+import { confirmEditedOrder, orderConfirmationProblem } from "../kinds/order-confirmed.js";
 
 /**
  * put the last list of a list whose headings are its items at the end, and the day on its order where the edit added,
@@ -14,7 +14,8 @@ import { confirmEditedOrder } from "../kinds/order-confirmed.js";
  * @returns the text to write
  */
 export function finishEdit(content: string, before: string, grammar: EntryListConfig | undefined, today: string): string {
-  return grammar?.shape === "outcomes" ? confirmEditedOrder(withLastListLast(content, grammar), before, today, grammar) : content;
+  if (grammar?.shape !== "outcomes" || orderConfirmationProblem(content, grammar) !== undefined) return content;
+  return confirmEditedOrder(withLastListLast(content, grammar), before, today, grammar);
 }
 
 /** give the day of a save: the one it was prepared under where the store replays it, else the machine's own */

@@ -1,19 +1,21 @@
 /** Historical stale-base merging, with validation of the bytes that will land. */
 
-import type { TextConflictRecord } from "../conflict.js";
+import type { ConflictRecord, ConflictRecordValue, WholeRecordConflict } from "../conflict.js";
 import type { StoreResult } from "../refusal.js";
 import type { RefBackendContext } from "./context.js";
 import type { ResolvedMutation } from "./write-resolution.js";
 import { readRefHistoryDetails } from "./history.js";
-import { mergeEntryText, mergeLineText, type EntryListConfig } from "../concurrency/index.js";
+import { mergeEntryText, mergeLineText, type EntryListConfig, type MergeTextInput } from "../concurrency/index.js";
 import type { RecordReference, RecordVersion } from "../identity.js";
 import { checkSerializationRules } from "../serialization.js";
 import { readMergeLabels } from "./side-labels.js";
 import { entryIdProblem } from "../concurrency/entry-ids.js";
 import type { ReadPlacement } from "../placement.js";
+import { refRecordVersion } from "./record-version.js";
+import { writeRefBlob } from "./tree-write.js";
 
 /** Mutation bytes and the preserved clashes produced while merging them. */
-export interface PreparedRefMutation extends ResolvedMutation { conflicts: TextConflictRecord[] }
+export interface PreparedRefMutation extends ResolvedMutation { conflicts: ConflictRecord[] }
 
 /** Merge a stale put, or report an absent historical base without changing trees. */
 export async function mergeRefMutation(context: RefBackendContext, write: ResolvedMutation,
@@ -45,7 +47,20 @@ export async function mergeRefMutation(context: RefBackendContext, write: Resolv
       rule: parserRule, condition: parserRule }),
     remedy: { text: "Read the record and write corrected content again over its current version." },
   } };
-  return { status: "ok", result: { ...write, mutation: { ...mutation, content: merged.content }, conflicts: merged.conflicts } };
+  const conflicts = merged.wholeRecord === undefined ? merged.conflicts
+    : [await wholeWriteConflict(context, input, currentVersion, definition.formatVersion)];
+  return { status: "ok", result: { ...write, mutation: { ...mutation, content: merged.content }, conflicts } };
+}
+
+async function wholeWriteConflict(context: RefBackendContext, input: MergeTextInput, currentVersion: RecordVersion,
+  formatVersion: number): Promise<WholeRecordConflict> {
+  const { record, base, current, incoming, baseVersion, currentLabel, incomingLabel } = input;
+  const value = (content: string, version: RecordVersion): ConflictRecordValue => ({ reference: record, content, version, formatVersion });
+  // direction records have no primary metadata, so the proposed side's version depends only on its blob and format
+  const incomingVersion = refRecordVersion(record, await writeRefBlob(context, incoming), { formatVersion: 1, formats: {} }, formatVersion);
+  return { record, location: { kind: "record" }, base: baseVersion === null ? null : value(base, baseVersion),
+    current: { value: value(current, currentVersion), label: currentLabel },
+    incoming: { value: value(incoming, incomingVersion), label: incomingLabel } };
 }
 
 function historicalEntryProblem(reference: RecordReference, content: string, version: RecordVersion | null,

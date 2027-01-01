@@ -519,8 +519,13 @@ describe("IDs that the merge cannot tell apart", () => {
   });
 
   it("lose neither item when one copy has an outcome and the other an entry with the same ID", () => {
-    const name = "- _Id:_ `aaaaaaaa`", result = merged(doc("a 1"), doc("a 1 2"), `# Direction\n\n### Goal a\n\n${name}\n\n${entry("1")}\n`);
-    expect(items(result).filter(({ id }) => id === "aaaaaaaa").map(({ item }) => item?.role).sort()).toEqual(["entry", "outcome"]);
-    expect(items(result).map(({ id }) => id)).toEqual(expect.arrayContaining(["11111111", "22222222"]));
+    const name = "- _Id:_ `aaaaaaaa`", base = doc("a 1"), current = doc("a 1 2");
+    const incoming = ["# Direction", "", "### Goal a", "", name, "", entry("1"), ""].join("\n");
+    const result = mergeOnce(base, current, incoming);
+    expect(result).toMatchObject({ content: current, wholeRecord: { base, current, incoming } });
+    const copies = [result.wholeRecord?.current ?? "", result.wholeRecord?.incoming ?? ""];
+    const held = copies.flatMap(items);
+    expect(held.filter(({ id }) => id === "aaaaaaaa").map(({ item }) => item?.role).sort()).toEqual(["entry", "outcome"]);
+    expect(held.map(({ id }) => id)).toEqual(expect.arrayContaining(["11111111", "22222222"]));
   });
 });

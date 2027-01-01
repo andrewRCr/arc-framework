@@ -26,7 +26,8 @@ Which copy is called current decides only the version of a clash that the merged
 - `outcome-merge.ts` chooses each item's text and place. A removal wins over a move and gives way to an edit, and an
   outcome that one copy removed comes back whole when an entry ends up under it. Two different texts of one item are one
   conflict over the whole item, never a merge of its lines. The texts around the items merge by lines. Where that would
-  cut a comment open, the whole text is one conflict, since every item below an open comment is hidden.
+  cut a comment open, the whole text is one conflict, since every item below an open comment is hidden. When the merged
+  document would contain items without distinct IDs, both complete versions are kept in one whole-record conflict.
 - `item-order.ts` orders the outcomes, and the entries of each place. Items that neither copy moved hold still, and so does
   one that a copy removed and the other edited, where that copy left it in its place. Each other one follows the item it
   followed in the copy that placed it. Beside one that this copy removed, it keeps the side it had before. Ties go by ID.

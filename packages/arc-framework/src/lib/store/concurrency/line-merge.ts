@@ -25,7 +25,12 @@ export interface MergeTextInput {
   readonly conflictMarkers?: { readonly length: number; readonly render: (input: ConflictMarkerInput) => readonly string[] };
 }
 /** Text to persist and the clashes to store alongside it. */
-export interface MergeTextResult { content: string; conflicts: TextConflictRecord[] }
+export interface MergeTextResult {
+  content: string;
+  conflicts: TextConflictRecord[];
+  /** the complete input versions when the result cannot be represented as distinct items */
+  wholeRecord?: Pick<MergeTextInput, "base" | "current" | "incoming">;
+}
 
 /** Merge complete text, optionally drawing its labelled conflicts inline.
  * @param input - Base and caller-labelled current and incoming versions.

@@ -124,6 +124,22 @@ export interface OutcomeBlock {
   readonly end: number;
 }
 
+const OUTCOME_HEADING = /^( {0,3})(#{2,3})(?=[ \t]|$)[ \t]*(.*)$/u;
+const EMPTY_HEADING_TITLE = /^#*$/u;
+
+/** find the first visible outcome or entry heading that cannot open an item in this text */
+export function outcomeHeadingProblem(text: string): string | undefined {
+  for (const line of maskComments(text).matchAll(/[^\n]+/gu)) {
+    const [, indent, , title] = OUTCOME_HEADING.exec(line[0].trimEnd()) ?? [];
+    if (indent === undefined || title === undefined) continue;
+    const written = text.slice(line.index, line.index + line[0].length).replace(/\r$/u, "");
+    if (!written.startsWith(indent + "#")) continue;
+    if (indent !== "") return `Heading "${written}" is indented. Start it at the beginning of the line.`;
+    if (EMPTY_HEADING_TITLE.test(title)) return `Heading "${written}" has no title. Give it a title.`;
+  }
+  return undefined;
+}
+
 /** find the stretches of an outcome list, which cover it whole
  * @param content - the document's text
  * @param config - its grammar
@@ -133,7 +149,7 @@ export function outcomeBlocks(content: string, config: OutcomeListConfig): reado
   const starts: Omit<OutcomeBlock, "end">[] = [{ kind: "top", title: "", start: 0 }];
   for (const line of maskComments(content).matchAll(/[^\n]+/gu)) {
     const [, level, title] = /^(###?)\s+([\s\S]+)$/u.exec(line[0].trimEnd()) ?? [];
-    if (title === undefined) continue;
+    if (title === undefined || EMPTY_HEADING_TITLE.test(title)) continue;
     starts.push({ kind: level === "###" ? "entry" : title === config.lastList ? "last-list" : "outcome", title, start: line.index });
   }
   return starts.map((block, index) => ({ ...block, end: starts[index + 1]?.start ?? content.length }));

@@ -158,18 +158,18 @@ check are outside that guarantee. Command start invokes no npm process and inter
 `taken-in.ts` records what a persisted write-back took in — a write that landed, whether or not the store's merge filed
 conflicts or an entry was refused beside it — with the stamp it read, and leaves the record as it was after any other
 outcome. Each entry of the content taken in first takes the ID the landed record gave it, through the one entry-ID
-matcher: an entry carrying no ID takes the ID of the one reference entry whose text, apart from its ID line, equals its
-own, else of the one sharing its heading or complete field-header paragraph, and a reference entry two entries match the
-same way goes to neither. Where the record read back is at the write's version and holds that content apart from the IDs
-the store stamped, the version is the content taken in; otherwise the content is kept as a copy under
-`arc-projection/taken-in/` until a later landing releases it. A Markdown save carrying the recorded stamp takes that
-content as its base. An accepted input whose read-back or required identity reference is unavailable keeps a raw copy
-with `persisted.recording: true`. `write-back-recording.ts` completes that mapping before another send, without
-installing a file; `recording-state.ts` refuses raw-basis consumption. Missing IDs use the accepted version, consulting
-per-record history only when needed and read-back names a newer version. Accepted adoption retains its own guarded
-installation continuation. Unavailable copies or history stay pending until repaired. For a file without a stamp, the
-take-in records its carried base blob id and retains both the landed version and any kept copy as candidates,
-independently of later refreshes.
+matcher. Entries still missing IDs pair with reference entries of identical text in order when the two counts match,
+ignoring the reference entries' ID lines. Of the entries left, each takes the ID of the one sharing its heading or
+complete field-header paragraph when that match is unique on both sides. Where the record read back is at the write's
+version and holds that content apart from the IDs the store stamped, the version is the content taken in. Otherwise,
+the content is kept as a copy under `arc-projection/taken-in/` until a later landing releases it. A Markdown save
+carrying the recorded stamp takes that content as its base. An accepted input whose read-back or required identity
+reference is unavailable keeps a raw copy with `persisted.recording: true`. `write-back-recording.ts` completes that
+mapping before another send without installing a file. `recording-state.ts` refuses raw-basis consumption. Missing IDs
+use the accepted version, consulting per-record history only when needed and read-back names a newer version. Accepted
+adoption retains its own guarded installation continuation. Unavailable copies or history stay pending until repaired.
+For a file without a stamp, take-in records its carried base blob id and retains the landed version and any kept copy
+as candidates, independently of later refreshes.
 
 `stampless.ts` reads a file other than Markdown, which carries no stamp, against its entry: the entry's version is its
 base, so a file restored to an older version is an edit, and an empty file is read only once its modification time is

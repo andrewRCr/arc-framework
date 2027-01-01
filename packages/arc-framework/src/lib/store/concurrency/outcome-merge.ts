@@ -2,6 +2,7 @@
  * so that a move in one copy and an edit in the other both hold */
 import type { TextConflictRecord } from "../conflict.js";
 import { BLANK_END, outcomeBlocks, type OutcomeListConfig } from "./entries.js";
+import { entryIdProblem } from "./entry-ids.js";
 import { orderItems, unmovedItems } from "./item-order.js";
 import { withoutHeading } from "./last-list.js";
 import { mergeLineText, type MergeTextInput, type MergeTextResult } from "./line-merge.js";
@@ -32,7 +33,10 @@ export function mergeOutcomeText(input: MergeTextInput, config: OutcomeListConfi
   const texts = new Map([...chosen].map(([key, { bytes }]) => [key, bytes]));
   texts.set(TOP, top.content);
   if (last.content !== undefined) texts.set(LAST, last.content);
-  return { content: joinBlocks(arranged, texts, chosen, sides), conflicts };
+  const content = joinBlocks(arranged, texts, chosen, sides);
+  if (entryIdProblem(content, config) === undefined) return { content, conflicts };
+  const { base, current, incoming } = input;
+  return { content: current, conflicts: [], wholeRecord: { base, current, incoming } };
 }
 
 /** choose each item's text and place. a removal wins over a move alone and gives way to an edit. */

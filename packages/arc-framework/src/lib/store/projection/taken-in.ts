@@ -22,8 +22,8 @@ import { unfinishedRecordingRefusal } from "./recording-state.js";
 export const TAKEN_IN_FOLDER = "taken-in";
 
 /**
- * Give each entry of `content` that carries no ID the ID of the one reference entry it matches: by text apart from the
- * ID line, else by heading, each only where the match is unique both ways.
+ * Give each entry of `content` that carries no ID the ID of a reference entry it matches. identical texts apart from
+ * the ID line pair in order when both copies have the same count. remaining headings match only where unique both ways.
  * @param content - The document whose entries take IDs.
  * @param reference - The document whose entries' IDs are given.
  * @param config - The kind's entry grammar.
@@ -35,34 +35,38 @@ export function restoreEntryIds(content: string, reference: string, config: Entr
   const candidates = entriesOf(splitEntryList(reference, config)).filter((entry) => entry.id !== undefined && !carried.has(entry.id));
   const missing = entriesOf(split).filter((entry) => entry.id === undefined);
   const given = new Map<ListEntry, string>();
-  // Text first; the heading pass reads only what the text pass left on both sides.
-  for (const matches of [
-    (entry: ListEntry, candidate: ListEntry) => sameText(entry, candidate, config),
-    (entry: ListEntry, candidate: ListEntry) => sameHeading(entry, candidate, config),
-  ]) {
-    const open = candidates.filter((candidate) => ![...given.values()].includes(candidate.id ?? ""));
-    const waiting = missing.filter((entry) => !given.has(entry));
-    for (const entry of waiting) {
-      const found = open.filter((candidate) => matches(entry, candidate));
-      const only = found.length === 1 ? found[0] : undefined;
-      // A reference entry two entries match the same way goes to neither.
-      if (only?.id !== undefined && waiting.filter((other) => matches(other, only)).length === 1) given.set(entry, only.id);
-    }
-  }
+  givePairedIds(given, groupEntries(missing, entry => entry.bytes), groupEntries(candidates, entry => withoutEntryId(entry, config)), true);
+  const used = new Set(given.values());
+  const waiting = missing.filter(entry => !given.has(entry));
+  const open = candidates.filter(entry => entry.id !== undefined && !used.has(entry.id));
+  const heading = (entry: ListEntry) => headingOf(entry, config);
+  givePairedIds(given, groupEntries(waiting, heading), groupEntries(open, heading), false);
   return rejoinEntryList({ parts: split.parts.map((part) => {
     const id = part.kind === "entry" ? given.get(part) : undefined;
     return part.kind !== "entry" || id === undefined ? part : { ...part, id, bytes: insertEntryId(part, config, id) };
   }) });
 }
 
-/** Whether an entry's text equals a reference entry's apart from that entry's ID line. */
-function sameText(entry: ListEntry, candidate: ListEntry, config: EntryListConfig): boolean {
-  return withoutEntryId(candidate, config) === entry.bytes;
+function groupEntries(entries: readonly ListEntry[], key: (entry: ListEntry) => string): Map<string, ListEntry[]> {
+  const groups = new Map<string, ListEntry[]>();
+  for (const entry of entries) {
+    const match = key(entry), group = groups.get(match);
+    if (group === undefined) groups.set(match, [entry]);
+    else group.push(entry);
+  }
+  return groups;
 }
 
-/** Whether two entries share a heading, or in a field-header list, a field header. */
-function sameHeading(entry: ListEntry, candidate: ListEntry, config: EntryListConfig): boolean {
-  return headingOf(entry, config) === headingOf(candidate, config);
+function givePairedIds(given: Map<ListEntry, string>, waiting: ReadonlyMap<string, ListEntry[]>,
+  open: ReadonlyMap<string, ListEntry[]>, matchRepeated: boolean): void {
+  for (const [key, entries] of waiting) {
+    const candidates = open.get(key);
+    if (candidates?.length !== entries.length || (!matchRepeated && entries.length !== 1)) continue;
+    for (const [index, entry] of entries.entries()) {
+      const id = candidates[index]?.id;
+      if (id !== undefined) given.set(entry, id);
+    }
+  }
 }
 
 /** the heading with its marks, so an outcome and an entry never share one, or a field-header list's title paragraph */

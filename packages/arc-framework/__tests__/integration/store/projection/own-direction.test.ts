@@ -3,13 +3,16 @@
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ArchiveQuarterSchema } from "../../../../src/lib/kernel/index.js";
+import { OwnerIdentitySchema, recordReferences } from "../../../../src/lib/store/identity.js";
+import { makeMetaFixture } from "../../../helpers/meta-fixture.js";
 import { localCalendarDate } from "../../../../src/lib/local-calendar-date.js";
 import { beginProjectionCommand } from "../../../../src/lib/store/projection/process-state.js";
 import { parseStampedFile } from "../../../../src/lib/store/projection/stamp.js";
 import { makeGitExec } from "../../../helpers/integration.js";
 import { command, concern, direction, directionClones, directionOf, edit, entry, FILE, held, inbox, laid, listing, own, OWN_FILE, OWN_REF, put, REF,
   startProcesses, text, tip, worktree, type Clones } from "../../../helpers/store/projection/direction-clones.js";
-import { success } from "../../../helpers/store/suite-tools.js";
+import { success, testProvenance } from "../../../helpers/store/suite-tools.js";
 
 afterEach(() => { vi.unstubAllEnvs(); beginProjectionCommand(); });
 
@@ -152,6 +155,31 @@ describe("what a command's start costs beside a document that only its owner's n
     expect(await settled(h.cloneA)).toEqual(five);
     await command(h.cloneA, store => put(store, own, listing("Mine first")));
     expect(await settled(h.cloneA)).toEqual(five);
+    await expectRight(h.cloneA, documents["the person's"], "Mine first");
+  });
+
+  it("looks at no archive ref to find the document tips, even with several finished quarters", async () => {
+    const h = await both();
+    const quarters = ["2024-q1", "2024-q2", "2024-q3", "2024-q4", "2025-q1"];
+    for (const [index, quarter] of quarters.entries()) {
+      const name = "finished-" + index;
+      const reference = recordReferences["work-item/meta"](OwnerIdentitySchema.parse({ type: "work-item", name }));
+      const content = makeMetaFixture(name, { state: "Shipped", owner: "andrew", workClass: "Light", priority: "P1", currentWorkflow: null });
+      success(await h.a.store.write({ action: "put", expected: null, reference, content,
+        placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse(quarter) }, provenance: testProvenance }));
+    }
+    await command(h.cloneA);
+    const archive = (await h.a.git(["for-each-ref", "--format=%(refname)", "refs/arc/archive/"])).stdout.trim().split("\n");
+    expect(archive).toHaveLength(quarters.length);
+    const tested: string[] = [], test = RegExp.prototype.test;
+    const measure = vi.spyOn(RegExp.prototype, "test").mockImplementation(function (this: RegExp, ref: string) {
+      if (typeof ref === "string" && ref.startsWith("refs/arc/archive/") && this.source.includes("direction")) tested.push(ref);
+      return test.call(this, ref);
+    });
+    try { await startProcesses(h.cloneA, {}); }
+    finally { measure.mockRestore(); }
+    expect(tested).toEqual([]);
+    await expectRight(h.cloneA, documents["the project's"], "First");
     await expectRight(h.cloneA, documents["the person's"], "Mine first");
   });
 

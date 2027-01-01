@@ -56,7 +56,7 @@ function headingFieldsEnd(lines: readonly string[], managedFields?: readonly str
       : key !== undefined && (managedFields.includes(key) || (key === "Disposition" && lines.slice(1, index).every((prior) => prior.trim() === "")));
     if (matches) position = index;
   }
-  while (/^\s{2,}\S/u.test(lines[position + 1] ?? "")) position++;
+  while (/^\s+\S/u.test(lines[position + 1] ?? "")) position++;
   return position;
 }
 

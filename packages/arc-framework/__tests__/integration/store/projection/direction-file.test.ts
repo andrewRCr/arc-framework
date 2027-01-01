@@ -3,13 +3,15 @@
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { WholeRecordConflictSchema } from "../../../../src/lib/store/conflict.js";
 import { readSessionDirection } from "../../../../src/lib/direction/session.js";
 import { localCalendarDate } from "../../../../src/lib/local-calendar-date.js";
 import { beginProjectionCommand } from "../../../../src/lib/store/projection/process-state.js";
 import { materializeSpawnedProjection } from "../../../../src/lib/store/projection/spawn-materialization.js";
 import { parseStampedFile } from "../../../../src/lib/store/projection/stamp.js";
-import { command, concern, direction, directionClones, edit, entry, FILE, inbox, locate, put, text, worktree, type Clones } from "../../../helpers/store/projection/direction-clones.js";
-import { success } from "../../../helpers/store/suite-tools.js";
+import { command, concern, direction, directionClones, edit, entry, FILE, INBOX, inbox, locate, put, REF, text, tip, worktree, type Clones } from "../../../helpers/store/projection/direction-clones.js";
+import { plantRef } from "../../../helpers/store/ref-plant.js";
+import { success, testProvenance } from "../../../helpers/store/suite-tools.js";
 
 afterEach(() => { vi.unstubAllEnvs(); beginProjectionCommand(); });
 
@@ -168,7 +170,86 @@ describe("a stamped file that the checkout's index does not name", () => {
   });
 });
 
+async function plantDirection(h: Clones, content: string): Promise<void> {
+  const rows = (await h.a.git(["ls-tree", "-r", REF])).stdout.trim().split("\n");
+  const entries = rows.flatMap(row => {
+    const [, oid, path] = /^100644 blob (\w+)\t(.+)$/u.exec(row) ?? [];
+    return oid === undefined || path === undefined ? [] : [path.endsWith(".md") ? { path, content } : { path, oid, mode: "100644" as const }];
+  });
+  expect(entries.filter(entry => "content" in entry)).toHaveLength(1);
+  await plantRef(h.cloneA, REF, entries, { parents: [await tip(h.cloneA)] });
+}
+
+describe("an edit based on a stored list", () => {
+  it.each([
+    { damage: "an entry without an ID", after: "### Another\n" },
+    { damage: "repeated entry ID 00000005", after: "### Another\n\n- _Id:_ `00000005`\n" },
+  ])("keeps the file when the current list has $damage and saves the other file", async ({ damage, after }) => {
+    const h = await kept();
+    await command(h.cloneA, store => put(store, inbox, concern("Issue")));
+    await edit(h.cloneA, content => content.replace("Someday.", "Next year."));
+    await edit(h.cloneA, content => content.replace("Issue", "Changed"), INBOX);
+    const edited = await text(h.cloneA);
+    await plantDirection(h, DOCUMENT + "\n" + after);
+    let ran = false;
+    const { diagnostics } = await command(h.cloneA, async () => { ran = true; });
+    expect(ran).toBe(true);
+    expect(diagnostics).toEqual([{ path: FILE, reason: expect.stringContaining(damage) }]);
+    expect(await text(h.cloneA)).toBe(edited);
+    expect(success(await h.a.store.read({ reference: inbox })).content).toContain("Changed");
+
+    const linked = await worktree(h.cloneA);
+    await command(linked);
+    await edit(linked, content => content.replace(after, "### Another\n\n- _Id:_ `00000009`\n"));
+    await save(linked);
+    expect((await stored(h)).content).toContain("- _Id:_ `00000009`");
+    expect((await save(h.cloneA)).diagnostics).toEqual([]);
+    expect((await stored(h)).content).toContain("Next year.");
+  });
+});
+
 describe("an edit that meets another", () => {
+  it.each(["a store write", "a checkout save"])("keeps the whole versions when %s would give an outcome and an entry the same ID", async origin => {
+    const h = await kept(), base = await stored(h);
+    const current = DOCUMENT + "\n## Launch\n\n- _Id:_ `cccccccc`\n";
+    const incoming = DOCUMENT + "\n### Write docs\n\n- _Id:_ `cccccccc`\n";
+    await put(h.a.store, direction, current);
+    if (origin === "a store write") {
+      success(await h.a.store.write({ action: "put", reference: base.reference, expected: base.version, content: incoming, provenance: testProvenance }));
+    } else {
+      await edit(h.cloneA, content => content.replace(DOCUMENT, incoming));
+      await save(h.cloneA);
+    }
+    const record = await stored(h);
+    expect(record.content).toBe(current);
+    expect(record.conflicts).toHaveLength(1);
+    const [reference] = record.conflicts;
+    if (reference === undefined) throw new Error("Expected a whole-record conflict");
+    const { location, current: left, incoming: right } = WholeRecordConflictSchema.parse(JSON.parse(success(await h.a.store.read({ reference })).content));
+    expect(location).toEqual({ kind: "record" });
+    expect(left.value?.content).toBe(current);
+    expect(right.value?.content).toBe(origin === "a store write" ? incoming : dated(incoming));
+    const settled = current + "\n### Write docs\n\n- _Id:_ `dddddddd`\n";
+    success(await h.a.store.write({ action: "put", reference: record.reference, expected: record.version, content: settled, resolves: [reference], provenance: testProvenance }));
+    expect(await stored(h)).toMatchObject({ content: settled, conflicts: [] });
+  });
+
+  it("shows both whole versions when an unreloaded editor collides with an outcome ID", async () => {
+    const h = await kept(), original = await text(h.cloneA) ?? "";
+    const buffer = original.replace(summer, "### First edit\n\n" + summer);
+    await write(h.cloneA, buffer);
+    expect((await save(h.cloneA)).diagnostics).toEqual([]);
+    const current = (await stored(h)).content.replace(later, "## Launch\n\n- _Id:_ `cccccccc`\n\n" + later);
+    await put(h.a.store, direction, current);
+    await write(h.cloneA, buffer + "\n### Write docs\n\n- _Id:_ `cccccccc`\n");
+    expect((await save(h.cloneA)).diagnostics).toEqual([{ path: FILE, reason: expect.stringContaining("checkout-conflict") }]);
+    expect(await stored(h)).toMatchObject({ content: current, conflicts: [] });
+    const drawn = await shown(h.cloneA);
+    expect(drawn).toMatch(/^<<<<<<<.*\n# Direction:[\s\S]+\n=======\n# Direction:[\s\S]+\n>>>>>>>/u);
+    expect(drawn).toContain("## Launch");
+    expect(drawn).toContain("### Write docs");
+  });
+
   it("keeps a move beside another save's edit of the same entry", async () => {
     const h = await kept();
     await edit(h.cloneA, content => content.replace(shared, "").replace(colors, colors + shared));
@@ -201,6 +282,19 @@ describe("an edit that meets another", () => {
     await write(h.cloneA, first.replace("Someday.", "Next year."));
     expect((await save(h.cloneA)).diagnostics).toEqual([]);
     expect((await stored(h)).content).toBe(before.replace("Someday.", "Next year."));
+  });
+
+  it("saves again from an editor that still has two identical unstamped entries", async () => {
+    const h = await kept(), original = await text(h.cloneA) ?? "";
+    const review = "### Review\n\nSame text.\n\n";
+    const buffer = original.replace(summer, review + summer + review);
+    await write(h.cloneA, buffer);
+    expect((await save(h.cloneA)).diagnostics).toEqual([]);
+    const first = (await stored(h)).content;
+    expect(first.match(/### Review\n- _Id:_ `[0-9a-f]{8}`/gu)).toHaveLength(2);
+    await write(h.cloneA, buffer.replace("Someday.", "Next year."));
+    expect((await save(h.cloneA)).diagnostics).toEqual([]);
+    expect((await stored(h)).content).toBe(first.replace("Someday.", "Next year."));
   });
 
   /** a clone whose editor saved a move and was not reloaded, beside another save that changed one line of the shared inbox */

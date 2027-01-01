@@ -1,5 +1,6 @@
 /** Compare every recorded base of a stampless save before allowing its write. */
 import { KIND_REGISTRY } from "../registry.js";
+import { entryMergeRefusal } from "./check-edit.js";
 import { mergeCheckoutText } from "./checkout-text.js";
 import { stampEntryIds } from "../concurrency/stamp.js";
 import type { RecordVersion } from "../identity.js";
@@ -66,7 +67,9 @@ async function compareCandidates(
     const prior = base.kind === "stored" ? await readHistoricalBaseContent(context, request.entry, base.version)
       : { status: "ok" as const, result: base.kind === "copy" ? base.content : "" };
     if (prior.status === "refused") return prior;
-    const merged = mergeCandidate(context, request, base, prior.result, current, content);
+    const candidate = mergeCandidate(context, request, base, prior.result, current, content);
+    if (candidate.status === "refused") return candidate;
+    const merged = candidate.result;
     if (merged === null || (agreed !== undefined && agreed !== merged)) {
       return { status: "ok", result: false };
     }
@@ -136,14 +139,17 @@ function ambiguousBase(): HeldBase {
   } } };
 }
 
-function mergeCandidate(context: BaseSelectionContext, request: TakeInRequest, base: RecoveredBase, prior: string, current: string, incoming: string): string | null {
+function mergeCandidate(context: BaseSelectionContext, request: TakeInRequest, base: RecoveredBase, prior: string, current: string, incoming: string): StoreResult<string | null> {
   const grammar = (context.registry ?? KIND_REGISTRY)[request.entry.reference.kind].entry;
   if (grammar !== undefined) {
     const restored = restoreWriteBackIds({ reference: request.entry.reference, base: prior, content: incoming, grammar });
     incoming = stampEntryIds(restored.content, grammar, restored.random);
   }
-  const { content, clash } = mergeCheckoutText({ base: prior, baseVersion: base.kind === "stored" ? base.version : null, current, incoming,
-    record: request.entry.reference, currentLabel: LABEL, incomingLabel: LABEL }, grammar);
-  if (clash === undefined) return `clean:${content}`;
-  return base.kind === "stored" ? `stored-clash:${clash.content}` : null;
+  const input = { base: prior, baseVersion: base.kind === "stored" ? base.version : null, current, incoming,
+    record: request.entry.reference, currentLabel: LABEL, incomingLabel: LABEL };
+  const refusal = entryMergeRefusal(input, grammar);
+  if (refusal !== undefined) return { status: "refused", refusal };
+  const { content, clash } = mergeCheckoutText(input, grammar);
+  if (clash === undefined) return { status: "ok", result: `clean:${content}` };
+  return { status: "ok", result: base.kind === "stored" ? `stored-clash:${clash.content}` : null };
 }

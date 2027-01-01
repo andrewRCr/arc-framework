@@ -6,6 +6,11 @@ import { makeMetaFixture } from "../../../helpers/meta-fixture.js";
 import { META_REGISTRATION } from "../../../../src/lib/store/kinds/meta/registration.js";
 import { createWriteBackPort } from "../../../../src/lib/store/projection/write-back.js";
 import { checkWriteBackEdit } from "../../../../src/lib/store/projection/check-edit.js";
+import { ENTRY_CONFIGS, type EntryListKind } from "../../../../src/lib/store/kinds/entry-configs.js";
+import { stampEntryIds } from "../../../../src/lib/store/concurrency/stamp.js";
+import { RecordVersionSchema } from "../../../../src/lib/store/identity.js";
+import { mergeCheckoutBase } from "../../../../src/lib/store/projection/checkout-merge.js";
+import { createHistoryMemo } from "../../../../src/lib/store/projection/base-recovery.js";
 import { parseEntryList } from "../../../../src/lib/store/kinds/entry-list.js";
 
 const fixtures: Awaited<ReturnType<typeof createWriteBackFixture>>[] = [];
@@ -94,4 +99,49 @@ describe("the hand-edit check", () => {
     expect(await checkWriteBackEdit({ context: fixture.context, request: fixture.request,
       base: { kind: "empty" }, content: "A newly adopted document.\n" })).toEqual({ status: "ok", result: [] });
   });
+});
+
+describe("entry IDs on the sides of a projected merge", () => {
+  const kinds = Object.keys(ENTRY_CONFIGS) as EntryListKind[];
+  const sides = ["current stored list", "stored base", "retained base"] as const;
+  it.each(kinds.flatMap(kind => [false, true].flatMap(repeated => sides.map(side => ({ kind, repeated, side })))))(
+    "holds $kind when IDs in the $side are damaged (repeated $repeated)", async ({ kind, repeated, side }) => {
+      const grammar = ENTRY_CONFIGS[kind];
+      const heading = grammar.shape === "outcomes" ? "" : "## " + grammar.sections[0] + "\n\n";
+      const row = grammar.shape === "field-header" ? "**First:**\n_Remove when: repaired._" : "### **First**";
+      const withoutIds = heading + row + "\n\n" + row.replace("First", "Second") + "\n";
+      const draws = [0.25, 0.5];
+      const content = stampEntryIds(withoutIds, grammar, () => draws.shift() ?? 0);
+      const broken = repeated ? content.replace("80000000", "40000000") : content.replace(/^(?:- )?_Id:_ `80000000`\n/mu, "");
+      const fixture = await createWriteBackFixture();
+      fixtures.push(fixture);
+      const reference = fixture.reference(kind);
+      const version = RecordVersionSchema.parse("current");
+      const older = RecordVersionSchema.parse("older");
+      const edited = content.replace("First", "Edited");
+      const current = (text: string) => async () => ({ status: "ok" as const,
+        result: { reference, version, formatVersion: 1, content: text, conflicts: [] } });
+      const request = { ...fixture.request, entry: { ...fixture.entry, reference } };
+      const history = (text: string) => async () => ({ status: "ok" as const,
+        result: [{ reference, version: older, content: text, provenance: { verb: "seed", lifecycleAction: "seed", reference } }] });
+      const check = async (prior: string, base: string) => {
+        const store = { ...fixture.store, read: current(prior), history: history(base) };
+        return checkWriteBackEdit({ context: { ...fixture.context, store, memo: createHistoryMemo(store) }, request,
+          base: { kind: "stored", version: older }, content: edited, random: () => 0 });
+      };
+      const problem = repeated ? "repeated entry ID 40000000" : "an entry without an ID";
+      const refused = (side: string) => ({ status: "refused", refusal: { code: "record-malformed",
+        condition: expect.stringContaining(side + " has " + problem),
+        remedy: { text: expect.stringContaining("freshly projected file") } } });
+      if (side === "current stored list") {
+        expect(await check(broken, content)).toMatchObject(refused("The current stored list"));
+      } else if (side === "stored base") {
+        expect(await check(content, broken)).toMatchObject(refused("The selected base"));
+      } else {
+        const store = { ...fixture.store, read: current(content) };
+        expect(await mergeCheckoutBase({ store, reference, base: broken, baseVersion: null, grammar, content: edited,
+          actor: "editor", mtimeNs: 0n, random: () => 0 })).toMatchObject(refused("The selected base"));
+      }
+    },
+  );
 });

@@ -1,6 +1,34 @@
 import { describe, expect, it } from "vitest";
 import { stampEntryIds } from "../../../../../src/lib/store/concurrency/stamp.js";
 
+import { ENTRY_CONFIGS, type EntryListKind } from "../../../../../src/lib/store/kinds/entry-configs.js";
+import { parseEntryList } from "../../../../../src/lib/store/kinds/entry-list.js";
+import { restoreEntryIds } from "../../../../../src/lib/store/projection/taken-in.js";
+
+const wrapped: { kind: EntryListKind; heading: string; field: string; first: string; rest: string; value: string }[] = [
+  { kind: "project-vector/direction", heading: "### Entry", field: "Work", first: "", rest: "`unit-one`, `unit-two`", value: "`unit-one`, `unit-two`" },
+  { kind: "user-vector/direction", heading: "### Entry", field: "Why here", first: "This is", rest: "important.", value: "This is important." },
+  { kind: "personal/inbox", heading: "## Work Unit\n\n### **Entry**", field: "Shapes", first: "This shapes", rest: "the build.", value: "This shapes the build." },
+];
+
+it.each(wrapped.flatMap(row => [" ", "\t"].map(indent => ({ ...row, indent }))))(
+  "preserves $field wrapped with $indent when stamping or restoring an ID", ({ kind, heading, field, first, rest, value, indent }) => {
+    const config = ENTRY_CONFIGS[kind];
+    const content = [heading, "", "- _" + field + ":_ " + first, indent + rest, ""].join("\n");
+    const base = content + "- _Id:_ `00000000`\n";
+    const stamped = stampEntryIds(content, config, () => 0);
+    const restored = restoreEntryIds(content, base, config);
+    const read = (text: string) => {
+      const parsed = parseEntryList(text, kind);
+      if (!parsed.success) throw new Error(parsed.error);
+      return parsed.data.entries[0];
+    };
+    expect(read(content)?.fields[field]).toBe(value);
+    expect(read(stamped)).toMatchObject({ id: "00000000", fields: { [field]: value } });
+    expect(read(restored)).toMatchObject({ id: "00000000", fields: { [field]: value } });
+  },
+);
+
 describe("kind-managed ID placement", () => {
   it.each(["\n", "\r\n"].flatMap(newline => ['- `WU_Target: some-unit`', '- WU_Target: some-unit (planned)']
     .map(target => ({ newline, target }))))("stamps after the admitted legacy target $target with $newline endings", ({ newline, target }) => {

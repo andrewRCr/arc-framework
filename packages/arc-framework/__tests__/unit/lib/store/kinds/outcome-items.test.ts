@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { DIRECTION_CONFIG } from "../../../../../src/lib/store/kinds/entry-configs.js";
 import { itemFields } from "../../../../../src/lib/store/concurrency/entries.js";
 import { ENTRY_FIELD_GRAMMAR, changeEntryFields, splitEntryText } from "../../../../../src/lib/store/kinds/entry-fields.js";
-import { parseListText, writeEntryList, type ParsedListEntry } from "../../../../../src/lib/store/kinds/entry-list.js";
+import { parseEntryList, parseListText, readEntryList, writeEntryList, type ParsedListEntry } from "../../../../../src/lib/store/kinds/entry-list.js";
 
 const newlines = ["\n", "\r\n"];
 
@@ -76,6 +76,16 @@ describe("a value that does not fit its field", () => {
     const content = `${heading}\n\n- _${field}:_ ${value}\n- _Id:_ \`aaaaaaaa\`\n\n## No outcome\n\n### Fine\n`, refused = refusal(content);
     expect(refused.error).toBe(`${name}: Invalid ${field} entry value: ${"shown" in rest ? rest.shown : value} \u2014 ${field} takes ${ENTRY_FIELD_GRAMMAR[field]}.`);
     expect(refused.readable?.entries.map(({ title }) => title)).toEqual(field === "By" ? ["Fine"] : ["Other", "Fine"]);
+  });
+
+  it.each([
+    { later: "`2027-02-30`", problem: "2027-02-30" },
+    { later: "2027-02-28", problem: "2027-02-28" },
+    { later: "`2027-03-01`", problem: "2027-03-01 — By takes one date" },
+  ])("refuses a later By value of $later", ({ later, problem }) => {
+    const content = ["## Goal", "- _By:_ `2027-02-28`", "- _By:_ " + later, ""].join("\n");
+    expect(refusal(content).error).toContain('Outcome "Goal": Invalid By entry value: ' + problem);
+    expect(read(content.replace(later + "\n", "`2027-02-28`\n"))[0]?.fields.By).toBe("2027-02-28");
   });
 
   it("is refused by the item's title where the item has no ID", () => {
@@ -162,5 +172,28 @@ describe("a comment that is never closed", () => {
   it("is named beside a value that does not fit", () => {
     expect(parseListText("## Goal\n\n- _By:_ `soon`\n\n### One <!-- soon\n", DIRECTION_CONFIG))
       .toEqual({ success: false, error: expect.stringMatching(/^Outcome "Goal": .*soon.*; Entry "One" \(Goal\) opens a comment/u) });
+  });
+});
+
+describe("a heading that cannot be read as an item", () => {
+  it.each([
+    { kind: "project-vector/direction", before: "## Goal\n- _Id:_ `aaaaaaaa`\n", line: "###  ", place: "Outcome aaaaaaaa (Goal)", remedy: "Give it a title" },
+    { kind: "user-vector/direction", before: "# Direction\n", line: "## <!-- give this a name -->", place: "The text above the first item", remedy: "Give it a title" },
+    { kind: "project-vector/direction", before: "### One\n- _Id:_ `11111111`\n", line: " ## Goal", place: 'Entry 11111111', remedy: "Start it at the beginning of the line" },
+    { kind: "user-vector/direction", before: "## No outcome\n", line: "   ### One", place: 'The text under "No outcome"', remedy: "Start it at the beginning of the line" },
+  ] as const)("refuses $line at write and read in $kind", ({ kind, before, line, place, remedy }) => {
+    const content = [before, line, "", "Prose.", ""].join("\n");
+    const parsed = parseEntryList(content, kind);
+    expect(parsed.success).toBe(false);
+    if (parsed.success) return;
+    expect(parsed.error).toContain(place);
+    expect(parsed.error).toContain(line);
+    expect(parsed.error).toContain(remedy);
+    expect(readEntryList(content, kind)).toEqual({ success: false, error: parsed.error });
+  });
+
+  it("keeps commented and code-block headings as text", () => {
+    const lines = ["### One", "<!--", "##", "   ### Hidden", "-->", "", "    ## Code", "    ###", ""];
+    expect(read(lines.join("\n")).map(({ title }) => title)).toEqual(["One"]);
   });
 });

@@ -26,6 +26,14 @@ function readOrderValue(line: string): string | undefined {
   return value !== undefined && validEntryFieldValue(FIELD, value) ? value : undefined;
 }
 
+/** report the first written value that would be refused when saving this document */
+export function orderConfirmationProblem(content: string, config: OutcomeListConfig): string | undefined {
+  const visible = maskComments(content);
+  const invalid = confirmedLines(visible, config).find(({ start, end, written }) =>
+    written !== "" && readOrderValue(visible.slice(start, end)) === undefined);
+  return invalid === undefined ? undefined : `The text above the first item: ${invalidEntryFieldValue(FIELD, invalid.written)}`;
+}
+
 /** set when the order was last confirmed, or take that out, leaving every other byte as it was
  * @param content - the document's text
  * @param value - a date as YYYY-MM-DD, `unconfirmed`, or undefined to take the line out
@@ -48,11 +56,16 @@ export function writeOrderConfirmed(content: string, value: string | undefined, 
  * @param today - the machine's local date as YYYY-MM-DD
  * @param config - the document's grammar
  * @returns the text with that day on the line. it is unchanged when no item was added, moved or removed, when it holds no
- *   item, and when the line read `unconfirmed` in either text, which only a person's own date clears.
+ *   item. an open question is kept or restored unless the person supplied a date.
  */
 export function confirmEditedOrder(content: string, before: string, today: string, config: OutcomeListConfig): string {
-  const order = itemPlaces(content, config), isOpen = [content, before].some(text => readOrderConfirmed(text, config) === UNCONFIRMED);
-  if (order.length === 0 || isOpen) return content;
+  const confirmed = readOrderConfirmed(content, config);
+  if (confirmed === UNCONFIRMED) return content;
+  if (readOrderConfirmed(before, config) === UNCONFIRMED) {
+    return confirmed === undefined ? writeOrderConfirmed(content, UNCONFIRMED, config) : content;
+  }
+  const order = itemPlaces(content, config);
+  if (order.length === 0) return content;
   const isChanged = order.includes(undefined) || order.join("\n") !== itemPlaces(before, config).join("\n");
   return isChanged ? writeOrderConfirmed(content, today, config) : content;
 }

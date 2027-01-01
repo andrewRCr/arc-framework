@@ -2,10 +2,12 @@
 import { createKindRegistry } from "../registry.js";
 import { PRODUCTION_REGISTRATIONS } from "../kinds/registrations.js";
 import { mergeEntryText } from "../concurrency/entry-merge.js";
-import { mergeLineText } from "../concurrency/line-merge.js";
+import { mergeLineText, type MergeTextInput } from "../concurrency/line-merge.js";
+import { entryIdProblem } from "../concurrency/entry-ids.js";
+import type { EntryListConfig } from "../concurrency/entries.js";
 import { finishEdit, saveDay } from "./finish-edit.js";
 import { stampEntryIds } from "../concurrency/stamp.js";
-import type { StoreResult } from "../refusal.js";
+import type { StoreRefusal, StoreResult } from "../refusal.js";
 import type { RefusedMark } from "./index-schema.js";
 import type { WriteBackContext } from "./write-back.js";
 import type { TakeInRequest } from "./take-in-port.js";
@@ -84,6 +86,24 @@ async function mergeCheckCopy(input: CheckEditInput, prior: StoreRecord | undefi
   }
   const mergeInput = { record: request.entry.reference, base: original.result, baseVersion: base.version,
     current: prior.content, incoming, currentLabel: LABEL, incomingLabel: LABEL };
+  const refusal = entryMergeRefusal(mergeInput, definition.entry);
+  if (refusal !== undefined) return { status: "refused", refusal };
   const merged = definition.entry === undefined ? mergeLineText(mergeInput) : mergeEntryText(mergeInput, definition.entry);
   return { status: "ok", result: merged.content };
+}
+
+/** refuse a projected merge whose entry IDs cannot identify each item in all three copies */
+export function entryMergeRefusal(input: MergeTextInput, grammar: EntryListConfig | undefined): StoreRefusal | undefined {
+  if (grammar === undefined) return undefined;
+  const sides = [["The current stored list", input.current], ["The selected base", input.base], ["The edited list", input.incoming]] as const;
+  for (const [side, content] of sides) {
+    const problem = entryIdProblem(content, grammar);
+    if (problem === undefined) continue;
+    const defect = problem.kind === "duplicate" ? `repeated entry ID ${problem.id}` : "an entry without an ID";
+    return { code: "record-malformed", class: "recoverable", reference: input.record, rule: "entry-id",
+      condition: `${side} has ${defect}.`,
+      remedy: { text: "Keep a copy of your edit. Open the current file in a clean checkout of this store. "
+        + "If its IDs are damaged, give each item a distinct ID and save. Reapply your edit to the freshly projected file, keeping its stamp, and save again." } };
+  }
+  return undefined;
 }

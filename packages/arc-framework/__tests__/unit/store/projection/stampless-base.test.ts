@@ -191,6 +191,21 @@ describe("stampless base agreement", () => {
     }
   });
 
+  it("holds a stampless edit when one possible retained base has an entry without an ID", async () => {
+    const content = "## Inbox\n\n### **First**\n- _Id:_ `11111111`\n\nFirst.\n";
+    fixture = await createWriteBackFixture({ kind: "project-inbox/inbox", content });
+    const badBase = content.replace("- _Id:_ `11111111`\n", "");
+    const edited = content.replace("First.", "Edited.");
+    const entry = { ...fixture.entry, persisted: { stamp: fixture.entry.base.blob, takenIn: {
+      kind: "copy" as const, version: fixture.entry.base.version, name: "held", blob: gitBlobId(badBase, "sha1"),
+    } } };
+    const request = { ...fixture.request, entry, base: { kind: "blob" as const, blob: entry.base.blob } };
+    expect(await selectStamplessBase({ ...fixture.context, readCopy: async () => badBase }, request, edited))
+      .toMatchObject({ status: "ok", result: { kind: "held", mark: {
+        reason: "The selected base has an entry without an ID.", remedy: { text: expect.stringContaining("freshly projected file") },
+      } } });
+  });
+
   it("keeps an unreadable retained copy pending and lands the edit once that copy is restored", async () => {
     fixture = await createWriteBackFixture({ path: ".arc/personal-document.txt" });
     const { index, entry, merged } = await mergedWriteBack(fixture);

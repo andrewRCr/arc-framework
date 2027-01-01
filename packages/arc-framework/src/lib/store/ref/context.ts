@@ -4,7 +4,7 @@ import type { GitBatchReadScope } from "../../git/batch-reader.js";
 import type { GitExecOptions, GitExecInput, RawGitExec } from "../../git/exec.js";
 import { withGitVersionFloor } from "../../git/version-floor.js";
 import type { RefStorePorts } from "../ports.js";
-import type { StateVersion } from "../identity.js";
+import type { VersionWithDocuments } from "../documents.js";
 import { createKindRegistry } from "../registry.js";
 import { parseProjectIdentity } from "./project-identity.js";
 import { validateRefAnchors } from "./anchor-registry.js";
@@ -39,7 +39,7 @@ export interface RefBackendContext extends RefStorePorts {
     lookupCapture?: Promise<StoreResult<RefLookupCapture>>;
     manifestVersion?: Promise<string>;
     /** the keeper attempt, kept after success. computing the version for a pinned read is independent. */
-    retainedVersion?: Promise<StateVersion>;
+    retainedVersion?: Promise<VersionWithDocuments>;
     manifests?: Map<string, Promise<ReadonlyMap<string, string> | null>>;
   };
   /** historical replay uses the session's reader and tips, with its own decoded values */

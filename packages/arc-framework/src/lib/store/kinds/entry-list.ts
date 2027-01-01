@@ -1,7 +1,7 @@
 /** Production entry-list parsing, preserving unknown descriptors and surrounding bytes. */
-import { fieldHeaderSpans, itemFields, maskComments, rejoinEntryList, splitEntryList, type EntryListConfig, type ItemStanding, type ListEntry, type OutcomeListConfig, type SplitEntryList } from "../concurrency/entries.js";
+import { fieldHeaderSpans, itemFields, maskComments, outcomeHeadingProblem, rejoinEntryList, splitEntryList, type EntryListConfig, type ItemStanding, type ListEntry, type OutcomeListConfig, type SplitEntryList } from "../concurrency/entries.js";
 import { ENTRY_CONFIGS, type EntryListKind } from "./entry-configs.js";
-import { entryVersion, fieldLines, invalidEntryFieldValue, matchInboxEntryTitle, readEntryField, readRemovalTrigger, openCommentAt, readWorkNames, validEntryFieldValue } from "./entry-fields.js";
+import { entryVersion, fieldLines, invalidEntryFieldValue, matchInboxEntryTitle, readEntryField, readRemovalTrigger, openCommentAt, readWorkNames, validEntryFieldValue, type FieldLines } from "./entry-fields.js";
 
 /** A split entry with only its kind's admitted fields decoded. */
 export interface ParsedListEntry extends ListEntry {
@@ -49,9 +49,10 @@ export function parseListText(content: string, config: EntryListConfig): ParseRe
     if (typeof parsed === "string") malformed.push(malformedEntry(part, config, parsed));
     else entries.push(parsed);
   }
-  const refused = malformed.map(entry => `${describeMalformedEntry(entry)}: ${entry.reason}`), unclosed = config.shape === "outcomes" ? unclosedComment(split, config) : undefined;
-  // items hide below such a comment, so what can still be read is not the rest of the document
-  if (unclosed !== undefined) return { success: false, error: [...refused, unclosed].join("; ") };
+  const refused = malformed.map(entry => `${describeMalformedEntry(entry)}: ${entry.reason}`);
+  const wholeDocumentProblem = config.shape === "outcomes" ? invalidOutcomeHeading(split, config) ?? unclosedComment(split, config) : undefined;
+  // an item boundary can be hidden, so the visible items may include another item's text
+  if (wholeDocumentProblem !== undefined) return { success: false, error: [...refused, wholeDocumentProblem].join("; ") };
   if (malformed.length === 0) return { success: true, data: { ...split, entries } };
   const error = refused.join("; ");
   const repeated = repeatedIdentity(split.parts);
@@ -96,13 +97,26 @@ function repeatedIdentity(parts: SplitEntryList["parts"]): string | undefined {
   return undefined;
 }
 
+function invalidOutcomeHeading({ parts }: SplitEntryList, config: OutcomeListConfig): string | undefined {
+  for (const part of parts) {
+    const problem = outcomeHeadingProblem(part.bytes);
+    if (problem !== undefined) return `${outcomeTextPlace(part, config)}: ${problem}`;
+  }
+  return undefined;
+}
+
+function outcomeTextPlace(part: SplitEntryList["parts"][number], config: OutcomeListConfig): string {
+  if (part.kind === "entry") return describeMalformedEntry(malformedEntry(part, config, ""));
+  const title = /^##\s+([^\r\n]+)/u.exec(maskComments(part.bytes))?.[1]?.trimEnd();
+  return title === config.lastList ? `The text under "${config.lastList}"` : "The text above the first item";
+}
+
 /** name the item of an outcome list, or the text around its items, that opens a comment and never closes it. it is the last
  * part of the document, since nothing below such a comment is read. */
 function unclosedComment({ parts }: SplitEntryList, config: OutcomeListConfig): string | undefined {
   const last = parts.at(-1);
   if (last === undefined || openCommentAt(last.bytes) === null) return undefined;
-  const place = last.kind === "entry" ? describeMalformedEntry(malformedEntry(last, config, ""))
-    : parts.length === 1 && !maskComments(last.bytes).startsWith("## ") ? "The text above the first item" : `The text under "${config.lastList}"`;
+  const place = outcomeTextPlace(last, config);
   return `${place} opens a comment and never closes it, which hides every item below it.`;
 }
 
@@ -147,10 +161,23 @@ function parseItem(part: ListEntry, config: OutcomeListConfig): ParsedListEntry 
     if (value === undefined) continue;
     // what a line says in a form its field does not take, as a date without its backticks, is refused rather than passed over
     if (read === undefined || !validEntryFieldValue(field, value)) return invalidEntryFieldValue(field, value);
+    if (field === "By") {
+      const problem = laterByProblem(visible, held, value);
+      if (problem !== undefined) return problem;
+    }
     fields[field] = value;
   }
   return { ...part, title: entryTitle(visible, config) ?? "", fields, version: entryVersion(part), work: readWorkNames(fields.Work ?? "") ?? [],
     misplaced: held.filter(({ field }) => !own.includes(field)).map(({ field, written }) => ({ field, value: written })) };
+}
+
+function laterByProblem(visible: string, held: readonly FieldLines[], first: string): string | undefined {
+  for (const { start, end, written } of held.filter(({ field }) => field === "By").slice(1)) {
+    const date = readEntryField(visible.slice(start, end), "By");
+    if (date === undefined || !validEntryFieldValue("By", date)) return invalidEntryFieldValue("By", date ?? written);
+    if (date !== first) return `Invalid By entry value: ${date} — By takes one date.`;
+  }
+  return undefined;
 }
 
 function completeHeadingTitle(heading: string): string | null {

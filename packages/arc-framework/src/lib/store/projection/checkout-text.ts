@@ -17,6 +17,7 @@ export interface CheckoutText { readonly content: string; readonly clash?: { rea
  */
 export function mergeCheckoutText(input: MergeTextInput, grammar: EntryListConfig | undefined): CheckoutText {
   const entry = grammar === undefined ? mergeLineText(input) : mergeEntryText(input, grammar);
+  if (entry.wholeRecord !== undefined) return { content: entry.content, clash: drawWholeClash(input) };
   if (entry.conflicts.length === 0) return { content: entry.content };
   if (grammar?.shape === "outcomes") return { content: entry.content, clash: drawItemClashes(input, grammar) };
   const merged = mergeLineText(input);
@@ -25,6 +26,15 @@ export function mergeCheckoutText(input: MergeTextInput, grammar: EntryListConfi
   const drawn = mergeLineText({ ...input, conflictMarkers: { length: renderer.length,
     render: set => renderer.renderLines(set, { shows: "checkout" }) } });
   return { content: merged.content, clash: { content: drawn.content, length: renderer.length } };
+}
+
+function drawWholeClash(input: MergeTextInput): { content: string; length: number } {
+  const renderer = createMarkerRenderer([input.current, input.incoming]);
+  const drawn = renderer.renderLines({ length: renderer.length,
+    current: { lines: textLines(input.current), label: input.currentLabel },
+    incoming: { lines: textLines(input.incoming), label: input.incomingLabel },
+  }, { shows: "checkout" });
+  return { content: drawn.join("\n") + (input.incoming.endsWith("\n") ? "\n" : ""), length: renderer.length };
 }
 
 /** draw both whole versions of each item that clashes, and the lines that differ in a text around the items. merging the other

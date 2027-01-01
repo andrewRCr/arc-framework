@@ -3,6 +3,9 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { splitEntryList } from "../../../../../src/lib/store/concurrency/entries.js";
 import { DIRECTION_CONFIG } from "../../../../../src/lib/store/kinds/entry-configs.js";
+import { parseEntryList } from "../../../../../src/lib/store/kinds/entry-list.js";
+import { ENTRY_REGISTRATIONS } from "../../../../../src/lib/store/kinds/entry-registration.js";
+import { finishEdit } from "../../../../../src/lib/store/projection/finish-edit.js";
 import { confirmEditedOrder, readOrderConfirmed, writeOrderConfirmed } from "../../../../../src/lib/store/kinds/order-confirmed.js";
 
 const newlines = ["\n", "\r\n"];
@@ -149,6 +152,27 @@ describe("the day an edited file sets", () => {
     expect(saved(dated(day, moved), dated("unconfirmed", before))).toBe(dated(day, moved));
     expect(saved(dated(day, before), dated("unconfirmed", before))).toBe(dated(day, before));
     expect(saved(dated("unconfirmed", moved), dated(day, before))).toBe(dated("unconfirmed", moved));
+  });
+
+  it("restores a deleted unconfirmed line and keeps it on the next move", () => {
+    const without = saved(before, dated("unconfirmed", before));
+    expect(read(without)).toBe("unconfirmed");
+    const moved = without.replace(goal + one + two, goal + two + one);
+    expect(read(saved(moved, without))).toBe("unconfirmed");
+  });
+
+  it.each(["soon", "`2027-02-30`"])("is refused at a write as %s, also when the edit moves an item, and reads as never where it is stored", value => {
+    const write = (content: string, kind: string) => ENTRY_REGISTRATIONS.find(each => each.kind === kind)?.parser?.(content);
+    const moved = goal + two + one + second + three;
+    const edit = [label + " " + value, "", moved].join("\n");
+    const prepared = finishEdit(edit, dated("unconfirmed", before), DIRECTION_CONFIG, today);
+    expect(write(prepared, "project-vector/direction")).toMatchObject({
+      success: false, error: expect.stringMatching(/text above the first item.*Invalid Order confirmed entry value.*(?:soon|2027-02-30)/u),
+    });
+    expect(write(finishEdit(edit, before, DIRECTION_CONFIG, today), "user-vector/direction")).toMatchObject({ success: false });
+    expect(write(`${edit}\n- _Work:_ bare\n`, "project-vector/direction")).toMatchObject({ success: false, error: expect.stringMatching(/Work entry value.*Order confirmed entry value/u) });
+    expect(parseEntryList(edit, "project-vector/direction")).toMatchObject({ success: true });
+    expect(read(edit)).toBeUndefined();
   });
 
   it("is today for a first document that holds an item, and is left alone in one that holds none", () => {
