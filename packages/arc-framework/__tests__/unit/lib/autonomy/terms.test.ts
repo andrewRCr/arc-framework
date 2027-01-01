@@ -1,7 +1,7 @@
 /** one list holds every term of a grant, whichever work it is for, and what a change to each does */
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { GRANT_MEMBERS_NO_TERM, GRANT_TERMS } from "../../../../src/lib/autonomy/terms.js";
+import { AUTONOMY_COORDINATES, GRANT_MEMBERS_NO_TERM, GRANT_TERMS } from "../../../../src/lib/autonomy/terms.js";
 import { AutonomyGrantSchema, EntryGrantSchema } from "../../../../src/lib/store/kinds/autonomy/index.js";
 import { wholeEntryGrant, wholeGrant } from "../../../fixtures/autonomy-grant.js";
 
@@ -49,6 +49,9 @@ describe("the terms of a grant", () => {
       ["chosen-review-source", "not-compared", "codex-connector"],
       ["pass-ceiling", "cap", 3],
     ]);
+  });
+  it("give the names a suspension takes, with the two settings that suspend as well. stored logs hold these names", () => {
+    expect(AUTONOMY_COORDINATES).toEqual(["owner", "concern", "publication", "review-sources", "ceiling", "protection"]);
   });
   it("are read from a queue entry's grant, under the same names and with the same effects", () => {
     const { source, coordinates } = wholeEntryGrant(), grants = [wholeGrant(), wholeEntryGrant()];

@@ -1,6 +1,9 @@
 /** what a run's log says a person still owes an answer to, and what became of each grant, whatever the grant says now */
-import { parseAutonomyLog, type AutonomyAnswer, type AutonomyCorrection, type AutonomyStop, type LoggedEntry, type ProvisionalDecision,
-  type UnknownAutonomyEntry } from "../store/kinds/autonomy-log/index.js";
+import { parseAutonomyLog, type AutonomyAnswer, type AutonomyCorrection, type AutonomyEntry, type AutonomyStop, type LoggedEntry,
+  type ProvisionalDecision, type UnknownAutonomyEntry } from "../store/kinds/autonomy-log/index.js";
+
+/** a grant's suspension as its log holds it, with the ID that a resume names */
+export type LoggedSuspension = LoggedEntry<Extract<AutonomyEntry, { kind: "suspended" }>>;
 
 /** a provisional decision a person reversed, which is direction and owes no answer */
 export interface AutonomyReversal {
@@ -21,6 +24,8 @@ export interface AutonomyLogFacts {
   readonly reversals: readonly AutonomyReversal[];
   /** the ID of each grant the log ends, whichever copy of the grant the store kept */
   readonly endedGrants: readonly string[];
+  /** each suspension that no resume has named. it stands whatever has become of the thing that changed */
+  readonly openSuspensions: readonly LoggedSuspension[];
   /** whether a change to a grant is logged. answers and acts alone are no sign that the work ever had one */
   readonly showsGrant: boolean;
 }
@@ -50,11 +55,13 @@ function readFacts(stored: readonly LoggedEntry[]): AutonomyLogFacts {
   const settled = new Set(answers.filter(({ choice }) => choice === "confirm" || choice === "reverse").map(({ to }) => to));
   const ended = entries.flatMap(entry => entry.type === "change" && entry.kind === "ended" || entry.type === "answer" && entry.choice === "end"
     ? [entry.grant] : []);
+  const resumed = new Set(entries.flatMap(entry => entry.type === "change" && entry.kind === "resumed" ? [entry.answers] : []));
   return {
     unansweredStops: entries.filter(entry => entry.type === "stop").filter(({ id }) => !answered.has(id)),
     owedDecisions: decisions.filter(({ id }) => !settled.has(id)),
     reversals: readReversals(entries, decisions, answers.filter(({ choice }) => choice === "reverse")),
     endedGrants: [...new Set(ended)].sort(),
+    openSuspensions: entries.filter(isSuspension).filter(({ id }) => !resumed.has(id)),
     showsGrant: entries.some(({ type }) => type === "change"),
   };
 }
@@ -68,3 +75,4 @@ function readReversals(entries: readonly LoggedEntry[], decisions: readonly Logg
 
 function isProvisional(entry: LoggedEntry): entry is LoggedEntry<ProvisionalDecision> { return entry.type === "deviation" && entry.kind === "provisional"; }
 function isCorrection(entry: LoggedEntry): entry is LoggedEntry<AutonomyCorrection> { return entry.type === "deviation" && entry.kind === "correction"; }
+function isSuspension(entry: LoggedEntry): entry is LoggedSuspension { return entry.type === "change" && entry.kind === "suspended"; }

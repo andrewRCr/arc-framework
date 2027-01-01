@@ -20,10 +20,11 @@ export const newerGrant = (passCeiling: number): string =>
 
 /** an Errand's description with one entry, which holds the text */
 export const descriptionOf = (text: string): string => `## Description\n\n### **Tidy imports**\n\n- _Id:_ \`5e6f7a8b\`\n\n${text}\n`;
-/** an open Errand's record with the intent given */
-export const errandRecord = (intent: string): string => serializeTransientIdentityRecord(TransientIdentityRecordSchema.parse({ version: 3, kind: "errand",
-  purpose: "errand", slug: "tidy-imports", claimId: "ab".repeat(16), createdAt: "2026-12-23T00:00:00Z", updatedAt: "2026-12-23T00:00:00Z", intent,
-  branch: "chore/tidy-imports", owner: "andrew", origin: "description", originEntry: null, state: "open", savedHead: null, changeRequest: null }));
+/** an open Errand's record with the intent given, and any other member as given */
+export const errandRecord = (intent: string, changes: Record<string, unknown> = {}): string => serializeTransientIdentityRecord(TransientIdentityRecordSchema.parse({
+  version: 3, kind: "errand", purpose: "errand", slug: "tidy-imports", claimId: "ab".repeat(16), createdAt: "2026-12-23T00:00:00Z",
+  updatedAt: "2026-12-23T00:00:00Z", intent, branch: "chore/tidy-imports", owner: "andrew", origin: "description", originEntry: null, state: "open",
+  savedHead: null, changeRequest: null, ...changes }));
 
 /** store a record's content over whatever the store holds for it */
 export async function put(store: Store, reference: RecordReference, content: string, placement?: WritePlacement): Promise<RecordReference> {

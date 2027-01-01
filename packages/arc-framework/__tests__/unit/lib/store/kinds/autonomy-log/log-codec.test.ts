@@ -1,5 +1,6 @@
 /** an autonomy log's text: each entry reads back whole or as one this build doesn't know, and adding one changes nothing else */
 import { describe, expect, it } from "vitest";
+import { AUTONOMY_COORDINATES } from "../../../../../../src/lib/autonomy/terms.js";
 import { addAutonomyEntry, MAX_AUTONOMY_ENTRY_CHARS, parseAutonomyLog, type AutonomyEntry } from "../../../../../../src/lib/store/kinds/autonomy-log/index.js";
 import { answerTo, AT, commit, drawing, ENTRIES, HOSTILE_TEXT, logOf, strangeEntry, withEntry } from "../../../../../fixtures/autonomy-log.js";
 
@@ -82,6 +83,12 @@ describe("an entry this build does not know", () => {
     mergeByWord: { evidence: { ...ENTRIES.mergeByWord.evidence, paths: -1 } }, moved: { clone: "the laptop" }, closeUnchanged: { proof: "clean" },
   } satisfies Partial<Record<keyof typeof ENTRIES, object>>))("is one with a value its member never takes, in the form of: %s", (name, value) => {
     expect(parseAutonomyLog(storing({ ...ENTRIES[name as keyof typeof ENTRIES], ...value }))).toEqual(notKnown);
+  });
+  it("is a suspension that names anything but what can suspend a grant, and one that names any of those is known", () => {
+    for (const name of AUTONOMY_COORDINATES) expect(parseAutonomyLog(storing({ ...ENTRIES.suspended, coordinates: [name] })), name)
+      .toEqual({ entries: [{ ...ENTRIES.suspended, coordinates: [name], id: ID }, { ...ENTRIES.stall, id: NEXT }], unknown: [] });
+    for (const name of ["pass-ceiling", "plan", "Owner", "the base branch"]) expect(parseAutonomyLog(storing({ ...ENTRIES.suspended, coordinates: ["owner", name] })), name)
+      .toEqual(notKnown);
   });
   it("is an act with both a generation and a merge word, or with neither, and any act but a merge with a word", () => {
     const word = "5e6f7a8b", generation = "2b3c4d5e";

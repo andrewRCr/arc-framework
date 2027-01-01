@@ -15,4 +15,15 @@ each already read, and reads nothing itself. While `arc release commit` or `arc 
 nobody chose holds that act too, and one value for each command says which applies. It also gives the words for a level
 that every surface shows.
 
+`read-standing.ts` answers whether an Errand's grant is in force, and every surface asks it. `standing.ts` ranks the
+answer and `coordinates.ts` names what changed, both from values already read. A caller acts only under `release`, which
+is null wherever the grant releases nothing in this clone. An unanswered stop is in `owed` and still holds an act. Two
+clones that hold the same records and the same project settings read the same state, and only the one the grant names
+runs the Errand.
+
+What suspends a grant is every term in `terms.ts` whose change is `suspends`, with the project's ceiling and its branch
+protection. `AUTONOMY_COORDINATES` names them all, and a logged suspension takes no other name. A new term of that kind
+needs a live reading in `coordinates.ts`. A suspension in the log stands until a `resumed` change names it, also once
+everything is back as it was.
+
 The stored records and their codecs are in `src/lib/store/kinds/autonomy/` and `src/lib/store/kinds/autonomy-log/`.

@@ -7,7 +7,7 @@ import type { AutonomyEntry } from "../../../../src/lib/store/kinds/autonomy-log
 import { answerTo, AT, ENTRIES, GRANT, logOf, strangeEntry, withEntry } from "../../../fixtures/autonomy-log.js";
 
 const [FIRST, SECOND, THIRD, FOURTH] = ["11111111", "22222222", "33333333", "44444444"] as const;
-const NO_FACTS = { unansweredStops: [], owedDecisions: [], reversals: [], endedGrants: [], showsGrant: false };
+const NO_FACTS = { unansweredStops: [], owedDecisions: [], reversals: [], endedGrants: [], openSuspensions: [], showsGrant: false };
 const NOTHING = { status: "whole", ...NO_FACTS };
 const logged = <Entry extends AutonomyEntry>(id: string, entry: Entry): Entry & { id: string } => ({ ...entry, id });
 
@@ -61,6 +61,13 @@ describe("what a log says is owed", () => {
     expect(readAutonomyLog(logOf([FIRST, ENTRIES.ended], [SECOND, other], [THIRD, ENTRIES.end]))).toMatchObject({ endedGrants: ["0f0f0f0f", GRANT] });
     expect(readAutonomyLog(logOf([FIRST, ENTRIES.given], [SECOND, ENTRIES.suspended], [THIRD, ENTRIES.mergeWithdrawn], [FOURTH, ENTRIES.goOn]))).toMatchObject({ endedGrants: [] });
   });
+  it("is each suspension of a grant until a resume names it, and a resume of one leaves the other", () => {
+    const log = logOf([SECOND, ENTRIES.suspended], [FIRST, { ...ENTRIES.suspended, grant: "0f0f0f0f", coordinates: ["concern"] }], [THIRD, answerTo(SECOND, "resume")]);
+    const first = logged(FIRST, { ...ENTRIES.suspended, grant: "0f0f0f0f", coordinates: ["concern"] }), second = logged(SECOND, ENTRIES.suspended);
+    expect(readAutonomyLog(log)).toMatchObject({ openSuspensions: [first, second] });
+    expect(readAutonomyLog(withEntry(log, FOURTH, { ...ENTRIES.resumed, answers: SECOND }))).toMatchObject({ openSuspensions: [first] });
+    expect(readAutonomyLog(withEntry(log, FOURTH, { ...ENTRIES.resumed, answers: THIRD }))).toMatchObject({ openSuspensions: [first, second] });
+  });
   it("shows that the work had a grant by a change to one alone", () => {
     const { given, ended, mergeWithdrawn, suspended, resumed, moved, ...others } = ENTRIES;
     for (const entry of [given, ended, mergeWithdrawn, suspended, resumed, moved]) expect(readAutonomyLog(logOf([FIRST, entry])), entry.kind).toMatchObject({ showsGrant: true });
@@ -81,10 +88,11 @@ describe("the order of what is owed", () => {
   it("is the same with the entries' times and places shuffled, and so is the rest of the reading", () => {
     const entries = [[THIRD, ENTRIES.provisional], [FIRST, ENTRIES.breakOut], [SECOND, ENTRIES.mergeAsk], [FOURTH, answerTo(THIRD, "reverse")],
       ["55555555", { ...ENTRIES.reversalMade, reverses: THIRD }], ["66666666", { ...ENTRIES.end, to: SECOND }], ["77777777", ENTRIES.given],
-      ["88888888", { ...ENTRIES.ended, grant: "0f0f0f0f" }], ["99999999", ENTRIES.provisionalHeld], ["aaaaaaaa", ENTRIES.breakOut], ["bbbbbbbb", ENTRIES.provisional]] as const;
+      ["88888888", { ...ENTRIES.ended, grant: "0f0f0f0f" }], ["99999999", ENTRIES.provisionalHeld], ["aaaaaaaa", ENTRIES.breakOut], ["bbbbbbbb", ENTRIES.provisional],
+      ["dddddddd", ENTRIES.suspended], ["cccccccc", ENTRIES.suspended]] as const;
     const read = readAutonomyLog(logOf(...entries));
     expect(read).toMatchObject({ unansweredStops: [{ id: FIRST }, { id: "aaaaaaaa" }], owedDecisions: [{ id: "99999999" }, { id: "bbbbbbbb" }],
-      endedGrants: ["0f0f0f0f", GRANT], showsGrant: true });
+      endedGrants: ["0f0f0f0f", GRANT], openSuspensions: [{ id: "cccccccc" }, { id: "dddddddd" }], showsGrant: true });
     for (const turn of entries.keys()) {
       const shuffled = [...entries.slice(turn), ...entries.slice(0, turn)].reverse().map(([id, entry], index) => [id, entry, new Date(AT.getTime() - index * 86_400_000)] as const);
       expect(readAutonomyLog(logOf(...shuffled))).toEqual(read);

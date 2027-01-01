@@ -37,6 +37,22 @@ export const GRANT_TERMS = [
 /** the name of a term, so a surface that words each one can be held to all of them */
 export type GrantTermName = (typeof GRANT_TERMS)[number]["name"];
 
+type SuspendingTerm = Extract<(typeof GRANT_TERMS)[number], { readonly change: "suspends" }>;
+/** the name of a term whose change suspends a grant */
+export type SuspendingTermName = SuspendingTerm["name"];
+
+/** the terms whose change suspends a grant, and no other */
+export const SUSPENDING_TERMS: readonly SuspendingTerm[] = GRANT_TERMS.filter((term): term is SuspendingTerm => term.change === "suspends");
+
+/** the two project settings that suspend a grant too. no grant holds either, since each is read as it stands now */
+export const SUSPENDING_SETTINGS = ["ceiling", "protection"] as const;
+
+/** the name of everything whose change suspends a grant, as an answer about one and a logged suspension both give it */
+export const AUTONOMY_COORDINATES: readonly (SuspendingTermName | (typeof SUSPENDING_SETTINGS)[number])[]
+  = [...SUSPENDING_TERMS.map(({ name }) => name), ...SUSPENDING_SETTINGS];
+/** one of those names */
+export type AutonomyCoordinate = (typeof AUTONOMY_COORDINATES)[number];
+
 type GrantMember = keyof AutonomyGrant | `subject.${keyof AutonomyGrant["subject"]}`;
 
 /** what a grant stores that is no term: a member is named here or read by a term above */

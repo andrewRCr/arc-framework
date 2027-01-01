@@ -1,6 +1,7 @@
 /** what each type of entry in an autonomy log holds */
 import { z } from "zod";
 import { MergeMethodSchema } from "../../../../scripts/review-gate/merge-method.js";
+import { AUTONOMY_COORDINATES } from "../../../autonomy/terms.js";
 import { BaseMovementSchema } from "../../../git/base-drift-types.js";
 import { CanonicalDigestSchema, SlugSchema } from "../../../kernel/index.js";
 import { LocusGitOidSchema } from "../../../locus/schema/index.js";
@@ -68,7 +69,7 @@ const ActSchema = z.union([
 const change = { grant: EntryIdSchema, verb: text, reason: text };
 const ChangeSchema = z.union([
   z.strictObject({ type: z.literal("change"), kind: z.enum(["given", "ended", "merge-withdrawn"]), ...change }),
-  z.strictObject({ type: z.literal("change"), kind: z.literal("suspended"), ...change, coordinates: z.array(text).min(1) }),
+  z.strictObject({ type: z.literal("change"), kind: z.literal("suspended"), ...change, coordinates: z.array(z.enum(AUTONOMY_COORDINATES)).min(1) }),
   z.strictObject({ type: z.literal("change"), kind: z.literal("resumed"), ...change, answers: EntryIdSchema }),
   z.strictObject({ type: z.literal("change"), kind: z.literal("moved"), ...change, clone }),
 ]);
