@@ -1280,6 +1280,6 @@ None blocks the build. Each is a detail of carrying it out.
 ## Amendments
 
 - **A1** — 2026-12-30 — design: a small job can call for a fix and never a cut; four jobs wait for real cases.
-  _Supersedes:_ Goals ¶2; Success Criteria > 1. _Trigger:_ 5.2.a must-stop. _Work:_ 5.R. _Revalidated:_ pending → 5.10.
+  _Supersedes:_ Goals ¶2; Success Criteria > 1. _Trigger:_ 5.2.a must-stop. _Work:_ 5.R. _Revalidated:_ 5.10.
 
 ---
