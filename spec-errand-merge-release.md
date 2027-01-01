@@ -24,9 +24,10 @@ at the head that lands, and each has to pass on a result it read, never on the a
 did the work judges none of them.
 
 **What this builds on.** The merge command for an Errand, `arc errand merge`, already refuses a moved head, a changed
-merge method, a failed required check, a conflict and an open review (`runErrandMerge`). The store already registers the
-list this design writes to (`work-item/autonomy-log`), and no build writes to it yet. A sibling design,
-`autonomy-levels`, defines that list's format and adds a second way to give a merge ahead, with a queue's approval.
+merge method, a conflict and an open review, and a failed required check unless the host allows the merge beside it
+(`runErrandMerge`). The store already registers the list this design writes to (`work-item/autonomy-log`), and no build
+writes to it yet. A sibling design, `autonomy-levels`, defines that list's format and adds a second way to give a merge
+ahead, with a queue's approval.
 
 ## Goals
 
@@ -103,7 +104,8 @@ Three settings join `merge.strategy` in `arc-config.yml` and in `ARC_CONFIG_FIEL
   merge command does not compare the two today. So the Settings condition also fails where the branch it fetched is not
   the word's base branch.
 - **The terms digest** is a `canonicalDigest` over the parsed list and the line limit. A word holds the digest its ask
-  went by, so a later change to either, looser or stricter, brings the merge ask.
+  went by, so a later change to either, looser or stricter, brings the merge ask. Two Unicode spellings of one text
+  share a digest.
 - **A person stops a merge given ahead** by taking their word back (D4). A project stops all of them by turning the
   switch off, which takes a merge to the base branch. Nothing here stops them all at once without that merge, short of
   the host's own controls on the base branch, which hold every merge.
@@ -124,9 +126,9 @@ A word is offered only where all of these hold. They are read in this order, and
 7. The base branch requires at least one check (`readGhRequiredStatusPolicy`), and the merge method resolves
    (`resolveMergeMethod`).
 
-For work not yet committed, the sixth reads the working tree against the merge base with the base branch: tracked
-changes and untracked files that Git does not ignore. The offer decides nothing. The merge reads every condition again
-at the head.
+One read of the change serves the sixth at all three asks: the working tree against the merge base of the Errand's
+branch and the base branch. It takes in tracked changes, committed or not, and untracked files that Git does not ignore.
+The offer decides nothing. The merge reads every condition again at the head.
 
 A host or a base copy that cannot be read here means no offer, with the reason given.
 
@@ -286,8 +288,9 @@ step, as it does after an approval.
 It holds no merge method. The command takes that from the word. Nothing in this input says that a word exists, and an
 input of this kind can never merge without one. Today's request keeps its shape and its meaning.
 
-**How the pull request is identified does not change** (`checkActTarget`, `liveTarget`, `readMerged`). Where that fails,
-no request is printed or nothing merges, and the result's next action says what becomes of the word (Results, below).
+**How the pull request is identified does not change** (`checkActPullRequest`, `liveTarget`, `readMerged`). Where that
+fails, no request is printed or nothing merges, and the result's next action says what becomes of the word (Results,
+below).
 
 **The order in the command:**
 
@@ -344,7 +347,9 @@ wait for.
 - **A refusal that is one of D8's failures asks, until the draft lock is lifted.** Where the command answers one of them
   with a retry or a stop, as it may for a failed check, a missing required review or a review that asks for changes, it
   answers this request with `approval-needed` and names the condition. Once the lock is lifted, today's results stand.
-  The next run reads every condition again, and asks where one still fails.
+  The next run reads every condition again, and asks where one still fails. One failure gets today's retry before then
+  too: a merge method the host stops allowing while the command runs (`retryForBranchRules`). The next run reads the
+  method first, and asks (`resolveApprovedMethod`).
 - **Every other state today's command can answer keeps its meaning.** `review-closure-open`, `awaiting-checks` and
   `host-pending` are halts already: the word stands and no ask comes. A step that repeats the merge repeats the
   `given-ahead` request.
@@ -382,10 +387,11 @@ All are read by the command at the exact head. Each passes only on a result it r
 - **Paths and size share one range,** from the head's merge base with the base commit the plan read, to the head. Size
   is what `resolveChangeStats` counts over it. Paths are what `readChangedPaths` lists, which reads without rename or
   copy detection, so a rename counts at both ends and the unchanged source of a copy does not count. `affectedPaths` in
-  `change-facts.ts` is not used, since it also counts that source. Both functions gain `--ignore-submodules=none`, which
-  `resolveReviewDifferenceStats` already passes, so that no Git setting hides a changed submodule. Every other read of
-  changed paths this design makes passes it too, D3's of uncommitted work and D9's included. A binary file counts as no
-  lines, so the size condition does not bound one. A range with no single merge base fails both.
+  `change-facts.ts` is not used, since it also counts that source. Both functions gain an option for
+  `--ignore-submodules=none`, which `resolveReviewDifferenceStats` already passes, so that no Git setting hides a
+  changed submodule. Only this design's reads use the option, so what the functions' other callers read does not change.
+  Every other read of changed paths this design makes passes the flag too, D3's and D9's included. A binary file counts
+  as no lines, so the size condition does not bound one. A range with no single merge base fails both.
 - **Method is this step's own condition,** read by `resolveMergeMethod`. Today's sequence makes the same comparison and
   answers `merge-method-moved`. It is repeated here so that it holds if that sequence stops making it (§ Cross-cutting
   Considerations, the merge path's other change).
@@ -403,7 +409,7 @@ All are read by the command at the exact head. Each passes only on a result it r
   looking. A pull request's own runs do not stand in for a required check (`projectPublishedHeadRuns`).
 - **The host's review (`readHostReview`) fails on any verdict but `clear`,** a required review still missing included. A
   word never releases the draft lock. A host that asks for its review only when the request leaves draft would otherwise
-  be waited on for something nothing can request.
+  be waited on for something nothing has requested.
 - **The list is open to one more.** `merge-confirmation` adds a condition when it lands: no confirmation owed. Nothing
   is built for it here.
 
@@ -466,8 +472,10 @@ ending:
 
 The command that closes the Errand (`closeFullProtectionErrand`) writes it in the batch that retires the claim, so
 neither is stored without the other, whether that is `arc errand merge` or `arc errand close`. A close that runs again
-and finds the entry writes no second one. If the write is refused, the claim is not retired, and the landing is reported
-with the close still to finish, as a failed close is today (`merged / retry`).
+and finds the entry writes no second one. If the write is refused, the claim is not retired, and each command answers as
+it does today for a close that fails. `arc errand merge` reports the landing with the close still to finish
+(`merged / retry`). `arc errand close` answers `refused` or `error`, and its result has no place for the other answer
+(`ErrandTerminalResultSchema`).
 
 `pullRequest` is the number of the request the close already confirmed: the approved target in `arc errand merge`, or
 the pull request the host's answer matched in `arc errand close` (`classifyExactCoordinates`). Neither route passes it
@@ -509,9 +517,12 @@ Each is accepted as it stands.
 - **What the overlap read cannot see:** work another machine has not pushed; work whose branch it pushed before its next
   `arc sync` published the record; and an edit made to another item after it was last read. In each case that item meets
   the change when it next takes in the base. Today's merge ask sees none of them.
-- **Where a host requires a review, or a current branch, a word seldom reaches a merge.** Under the draft lock, a
-  required check that starts only once the request leaves draft never reports while the word waits. That halt does not
-  clear by waiting: the person takes the word back, and today's ask offers the release.
+- **Where a host requires a review, or a current branch, a word seldom reaches a merge.** A missing review brings the
+  ask (D8), and merging the base in leaves a head with no word (D6).
+- **A required check that starts only once the request leaves draft** does not report under the draft lock, so the word
+  waits on it. The wait ends with the step to take, which is to mark the pull request ready on GitHub (`describeHold`).
+  No ending is written for it (D7), so the word stands, and the merge goes ahead once the check has passed. The cost is
+  one step by hand.
 - **A word does not follow an Errand to another machine,** and an Errand two clones have written to takes the merge ask
   from then on.
 
@@ -640,8 +651,8 @@ others. The size expected is well under what would call for a split.
 - **A project's settings, off by default, and not a person's own switch.** Giving the word is already the person's
   choice for each Errand. A project has to be able to rule the step out, and one that turns it on has to say what it
   excludes, because paths stopped 24 of the 70 recorded merges.
-- **An ask for a missing host review, and not a halt.** Under the draft lock nothing would ever request the review the
-  halt waits for.
+- **An ask for a missing host review, and not a halt.** Under the draft lock nothing requests the review the halt would
+  wait for.
 
 **What it rests on.** The conditions were replayed over the 70 recorded merges, with the path list and the size limit
 fixed first. 37 merge with no ask. Paths stop 24 and size 2 more. Of the other seven, one had an answer other than yes
@@ -690,10 +701,10 @@ and whichever lands second is fitted to what it finds:
 - It is to have the merge act read checks and the host's verdict before it answers, and to turn some of today's refusals
   into retries that keep the approval. D7's rules for a word hold in either landing order. A `stop` from the merge act
   or the wait brings an ending. A result that waits, retries or completes brings none, even one that reports a missing
-  required review. Until the draft lock is lifted, a refusal that is one of D8's failures asks, even where that design
-  answers it with a retry, as it does for a failed check and a missing required review. Someone who approves at the
-  merge ask has just seen the pull request. Nobody has looked since a word was given, so a word does not wait for those
-  to clear.
+  required review. Until the draft lock is lifted, a refusal that is one of D8's failures asks, with the one exception
+  D7 names, even where that design answers it with a retry, as it does for a failed check and a missing required review.
+  Someone who approves at the merge ask has just seen the pull request. Nobody has looked since a word was given, so a
+  word does not wait for those to clear.
 - `act-ready / merge-given` then comes only after those reads, and "the path without a word" (D1) is whatever that path
   then is.
 - The fields and next action this design adds to the merge act's answer (`errandMergeContinuation`) are additions, so
