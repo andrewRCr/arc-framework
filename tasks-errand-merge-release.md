@@ -22,28 +22,12 @@ cost test names every read that grows with finished logs.
 - _Goal:_ Every reader of an Errand's log sees the same words, endings, admissions and landings, and a reader that meets
   something it does not know can tell.
 
-- _Note:_ `autonomy-levels` extends this module with its own types if it lands second (its Task 1.3), and this task
-  extends that one if it lands first. Either way there is one parser.
-
-    - The module sits in `lib/autonomy/` and covers `merge-word` in both forms, `act` of kind `merge`, and `close` with
-      a landing. Each type has a strict schema, and the entry's one JSON object is read through the schema its `type`
-      names.
-    - Writing composes an entry's title, its ID (`drawEntryId`) and its one line, with each `<` stored as `\u003c`, and
-      appends it under `## Log`, which the first entry creates. The kind's registration stays as it is, so the store
-      still checks an entry's ID alone.
-    - An append can carry an observation of the log's version and conflicts (`observeRecords`). An expected version is
-      not enough, since the store merges a late write to this kind in (`mergeCapturedStaleWrite`).
-    - Build `test-first` (one behavior at a time):
-        - each entry round-trips through the stored text, a base branch name of 244 characters included
-        - an entry over 2,000 characters as stored is refused, and a word whose list of endings no longer fits says so
-        - an unknown type, a missing member, one too many and an entry with no object each read as unknown, and the rest
-          of the log is still read
-        - a malformed entry is told apart from an unknown one, and a log that cannot be read at all from both
-        - an act entry names a word or a generation, and one with both or neither reads as unknown
-        - a title that holds an entry's heading, a rule or an open comment stays a title, and the next entry is read
-        - entries added in two clones all survive the merge, and any order of them gives the same reading
-        - a write that carries an observation is refused with `version-conflict` once the log has changed, and nothing
-          is written
+- _Outcome:_ The parser is in `src/lib/store/kinds/autonomy-log/`, where `autonomy-levels` has its own copy, and not in
+  `lib/autonomy/`. The notes' § What is shared with `autonomy-levels` says how the two join. It knows `merge-word`, the
+  merge act and the landed close, so a grant's entries read as unknown. Above it, `readErrandLog` tells a malformed entry,
+  an unknown one and an unreadable log apart. It also refuses a log with a comment outside its entries, which could hide
+  an ending. `appendToErrandLog` takes the observation. The store accepts no write to a log that holds a malformed entry,
+  so neither an ask nor a withdrawal can add an ending there, and a merge on such a log halts.
 
 ### `[ ]` **1.2 Decide from a log alone whether a word stands — D6**
 
