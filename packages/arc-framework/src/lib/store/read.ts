@@ -76,14 +76,14 @@ export type ReadInput = z.infer<typeof ReadInputSchema>;
 export const ListInputSchema = z.strictObject({
   family: FamilyIdSchema,
   kind: KindIdSchema.optional(),
-  /** several work-item kinds in place of one, for a reader of most of them; the rest are never loaded or reported */
+  /** several kinds of a work item or a person in place of one, for a reader of most of them; the rest are never decoded or reported */
   kinds: z.array(KindIdSchema).min(1).readonly().optional(),
   owner: OwnerIdentitySchema.optional(),
   filter: ListingFilterSchema.optional(),
   asOf: StateVersionSchema.optional(),
 }).refine((value) => [value.kind ?? [], value.kinds ?? []].flat().every(kind => kind.startsWith(`${value.family}/`)), "Kind must belong to the listed family")
-  .refine((value) => value.kinds === undefined || value.kind === undefined && value.family === "work-item",
-    "Several kinds can be named only for work items, in place of one");
+  .refine((value) => value.kinds === undefined || value.kind === undefined && ["work-item", "personal"].includes(value.family),
+    "Several kinds can be named only for work items or personal records, in place of one");
 /** A logical family enumeration request. */
 export type ListInput = z.infer<typeof ListInputSchema>;
 /** whether a listing asks for this kind of its family, which it does for every kind when it names none */

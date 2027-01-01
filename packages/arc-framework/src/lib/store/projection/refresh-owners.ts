@@ -6,7 +6,7 @@ import { desiredProjectionPaths, isClaimedPrimary, isClaimedProjectionOwner, pro
 import { projectionListingComplete, projectionListingDiagnostics, type ProjectionInventory } from "./inventory.js";
 import { loadProjectionGroups, loadProjectionPathGroup } from "./index-memory.js";
 import { retainUncertainProjectionPaths } from "./placement-evidence.js";
-import { listedWorkItemKinds } from "./listed-kinds.js";
+import { projectedKinds } from "./listed-kinds.js";
 import { markStoreRefusal } from "./refusal-mark.js";
 import type { ProjectionRefreshPlanInput, ProjectionRefreshPlan } from "./refresh-plan.js";
 import { planProjectionSelection } from "./selection-plan.js";
@@ -115,7 +115,7 @@ async function readOwners(input: ProjectionRefreshPlanInput, owners: readonly Ow
   const records: StoreRecord[] = [], complete: OwnerIdentity[] = [];
   let unresolved = false;
   for (const owner of owners) {
-    const listing = await input.source.list(owner.type === "cohort" ? { family: "cohort", owner } : { family: "work-item", kinds: listedWorkItemKinds, owner });
+    const listing = await input.source.list(owner.type === "cohort" ? { family: "cohort", owner } : { family: "work-item", ...projectedKinds("work-item"), owner });
     const diagnostics = projectionListingDiagnostics(listing);
     for (const mark of diagnostics) input.root.context.report?.({ path: input.root.checkout, copy: null, mark });
     if (listing.status === "ok" && listing.result.status === "complete") records.push(...listing.result.records);

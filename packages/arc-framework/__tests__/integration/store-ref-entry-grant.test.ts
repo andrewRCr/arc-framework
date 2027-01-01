@@ -220,8 +220,15 @@ async function laidFiles(checkout: string): Promise<string[]> {
     .filter((path) => !path.startsWith(".arc/system/") && !path.endsWith(".npmignore")).sort();
 }
 
+async function refresh({ root: checkout, store }: Client, rebuildProjection = false) {
+  const started = await startProjection({ checkout, store, rebuildProjection });
+  await endProjection({ checkout, store });
+  return { applied: started.kind === "ready" ? started.applied : started.kind, reported: projectionProcessState().diagnostics };
+}
+
 describe("a queue entry's grant in a checkout", () => {
-  const document = recordReferences["personal/document"](OwnerIdentitySchema.parse({ type: "person", name: giver }), "scratch/notes.md");
+  const person = OwnerIdentitySchema.parse({ type: "person", name: giver });
+  const document = recordReferences["personal/document"](person, "scratch/notes.md");
   const laid = [".arc/user/andrew/scratch/notes.md"];
 
   it("is laid as no file and reported as no misplaced path, after a refresh and after a full rebuild, in either clone", async () => {
@@ -229,11 +236,6 @@ describe("a queue entry's grant in a checkout", () => {
     success(await h.a.store.write({ action: "put", reference: document, expected: null, content: "Notes.\n", provenance }));
     for (const { root } of [h.a, h.b]) await configureEngineCheckout(root);
     const share = async (): Promise<void> => { await publish(h.a); await take(h.b); };
-    const refresh = async ({ root: checkout, store }: Client, rebuildProjection = false) => {
-      const started = await startProjection({ checkout, store, rebuildProjection });
-      await endProjection({ checkout, store });
-      return { applied: started.kind === "ready" ? started.applied : started.kind, reported: projectionProcessState().diagnostics };
-    };
     await share();
     for (const client of [h.a, h.b]) expect(await refresh(client)).toEqual({ applied: "rebuilt", reported: [] });
 
@@ -245,6 +247,22 @@ describe("a queue entry's grant in a checkout", () => {
       expect(await refresh(client, true)).toEqual({ applied: "rebuilt", reported: [] });
       expect(await laidFiles(client.root)).toEqual(laid);
       expect(await read(client.store)).toMatchObject({ status: "usable", grant: grantOf(3) });
+    }
+  }, personalTimeout);
+  it("holds up no refresh where only a newer build can read it, whatever else of the person's is added or removed", async () => {
+    const { a } = await personalFixture(), other = recordReferences["personal/document"](person, "scratch/other.md");
+    await configureEngineCheckout(a.root);
+    for (const reference of [document, other]) success(await a.store.write({ action: "put", reference, expected: null, content: "Notes.\n", provenance }));
+    expect(await refresh(a)).toEqual({ applied: "rebuilt", reported: [] });
+
+    const newer = JSON.stringify({ ...JSON.parse(writeEntryGrant(grantOf(3))) as object, formatVersion: 2 });
+    success(await newerBuild(a).write({ action: "put", reference, expected: null, content: newer, provenance }));
+    expect(await refresh(a)).toEqual({ applied: "replayed", reported: [] });
+    success(await a.store.write({ action: "remove", reference: other, expected: success(await a.store.read({ reference: other })).version, provenance }));
+    // a refresh has nothing left to do only where the one before it settled
+    for (const [rebuild, applied] of [[false, "replayed"], [false, "none"], [true, "rebuilt"], [false, "none"]] as const) {
+      expect(await refresh(a, rebuild)).toEqual({ applied, reported: [] });
+      expect(await laidFiles(a.root)).toEqual(laid);
     }
   }, personalTimeout);
 });

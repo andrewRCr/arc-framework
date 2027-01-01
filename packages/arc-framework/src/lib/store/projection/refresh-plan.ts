@@ -11,7 +11,7 @@ import { planProjectionRebuild } from "./refresh-rebuild.js";
 import type { ProjectionIndex } from "./index-schema.js";
 import type { ProjectionRootState } from "./process-state.js";
 import type { ProjectionSource } from "./record-source.js";
-import { listedWorkItemKinds } from "./listed-kinds.js";
+import { projectedKinds } from "./listed-kinds.js";
 import { markStoreRefusal } from "./refusal-mark.js";
 import { pausedOutOfView } from "./view-selection.js";
 import type { StoreResult } from "../refusal.js";
@@ -156,7 +156,7 @@ function removeRelocatedEntries(input: ProjectionRefreshPlanInput, plan: Project
 
 async function planMissingRecord(input: ProjectionRefreshPlanInput, plan: ProjectionRefreshPlan, reference: RecordReference): Promise<boolean> {
   const family = familyOf(reference.kind);
-  const listing = await input.source.list({ family, owner: reference.owner, ...family === "work-item" && { kinds: listedWorkItemKinds } });
+  const listing = await input.source.list({ family, owner: reference.owner, ...projectedKinds(family) });
   for (const mark of projectionListingDiagnostics(listing)) input.root.context.report?.({ path: input.root.checkout, copy: null, mark });
   if (!projectionListingComplete(listing)) return true;
   if (listing.status === "ok" && listing.result.status === "complete"
