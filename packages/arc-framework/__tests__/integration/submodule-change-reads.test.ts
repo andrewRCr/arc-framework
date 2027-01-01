@@ -141,8 +141,8 @@ describe.each(HIDING)("a submodule change hidden by $setting", hiding => {
       status: "rejected", reason: `The index holds staged changes beyond the design copy: ${component}.` });
     expect(publish).not.toHaveBeenCalled();
     expect(await git("rev-parse", "HEAD")).toBe(base);
-    // a stash leaves a submodule staged, so the stop also names the command that clears it
-    expect(stopped).toMatchObject({ remedy: { text: expect.stringContaining("`git restore --staged -- <path>`") } });
+    // the command the stop prints is a stash, which leaves a submodule staged, so its text says what to do with one
+    expect(stopped).toMatchObject({ remedy: { text: expect.stringContaining("so commit or unstage that one") } });
     await git("restore", "--staged", "--", component);
     expect(await publishWithDesignCopy({ cwd, exec, workUnit: "example" }, ready, copy, publish))
       .toMatchObject({ status: "commit-required" });

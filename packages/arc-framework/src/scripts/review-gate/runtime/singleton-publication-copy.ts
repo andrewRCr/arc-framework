@@ -103,7 +103,7 @@ async function stagePublicationCopy(checkout: Checkout & { workUnit: string }, c
   if (staged.length > 0) {
     throw new PublicationCopyRefusal(`The index holds staged changes beyond the design copy: ${staged.join(", ")}.`, {
       text: "Set them aside and retry publication, or commit them and review the new head first. A stash leaves a submodule "
-        + "staged: unstage one with `git restore --staged -- <path>`",
+        + "staged, so commit or unstage that one",
       argv: ["git", "stash", "push", "--staged", "--message", `set aside before publishing ${checkout.workUnit}`] });
   }
   await writeDesignCopy({ cwd, exec, stageMatching: true }, copy.path, copy.content);
