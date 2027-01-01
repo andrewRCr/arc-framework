@@ -21,7 +21,7 @@ what was tried and failed, the risks accepted, and what the sibling units still 
   Coordination). The sign for a lost wait cannot be counted today, since nothing records a `prepare` that answers for a
   look already pending.
 
-## The amendments, A1 to A26
+## The amendments, A1 to A27
 
 They fit the spec to `review-orchestration-right-sizing`'s code. Every decision was read against that code, which was
 not run. Every code name the spec cites still exists there, and the decisions no amendment names hold as written. What
@@ -353,6 +353,18 @@ ask that the spec or the list had not named.
   before this unit lands, so the rule and the trials could not both hold. A build that does not know an entry releases
   nothing on that log, which is what the rule was for.
 
+### A27. Two rules of A26 stated for every case
+
+A26 repaired the case each finding named. Two of its repairs held for other cases too.
+
+- **An approval counts only where the settings allow a run.** The offer of the next entry reads the queue and the
+  entries, and neither the ceiling nor the protection. With either one against a run, an entry would have been offered
+  a confirmation whose yes is refused, and an automatic start would have changed nothing and read the same offer again.
+  The open had the first fault too, so the offer and the open now make the same checks.
+- **One rule for every ask that no boundary makes.** A26 had named the findings asks alone. A push that a setting
+  holds, the author check's ask, the ones for a pass the policy does not owe and for a review source that is
+  unavailable, and a recovery stop are logged the same way. None of them had been told to show the level and the range.
+
 ## What was cut from the first aim
 
 The aim is one durable autonomy level for each work item. These 35 things were in it, or followed from it, and are not
@@ -601,10 +613,19 @@ The spec's limits (D2.11) say what would close each. These units narrow one with
   which needs the same commit merged from the fork alone; F11, a file name that starts or ends with a space, which the
   first boundary still catches. F5 is the third full pass to raise forks. The case that matters is publication's, and
   Task 3.3 has it.
-- **What follows.** One fix check of these edits is approved. If it finds nothing major, the review ends there without
-  a fourth full pass, and the list comes back for its approval. Until then the unit stays in `generate-tasks` and `arc
-  finalize generate-tasks` waits. What that leaves unread: a fourth pass would probably find a few more gaps of this
-  kind, where the plan meets existing code. The build works in that code, with its own tests and code review.
+- **Fix check, round 1 since pass 3:** 2 major and 5 minor. 4 are fixed (A27): F4, F5, F6 and F7. Both major ones were
+  repairs of pass 3 that fixed the named case and missed its neighbors. F7 was the third look to find a stale
+  generation, after pass 1's F19 and pass 3's F10. D2.4's rule already covered it, so the task now follows that rule
+  and the rule is unchanged.
+- **Left from that check:** F1, `errand-merge-release`'s rule that `main` reads an entry type before a build writes it,
+  which is about that unit's own commands; F2, a quoted empty ceiling, which passes validation while runs are refused
+  with the setting named; F3, a new approval that arrives from a second machine between the two commands of a start
+  without a run.
+- **What follows.** One more fix check, of these four edits alone, is approved. If it finds nothing major, the review
+  ends there without a fourth full pass, and the list comes back for its approval. If it does, the next step is a cut
+  to the text and not another repair. Until then the unit stays in `generate-tasks` and `arc finalize generate-tasks`
+  waits. What ending there leaves unread: a fourth pass would probably find a few more gaps of this kind, where the
+  plan meets existing code. The build works in that code, with its own tests and code review.
 - **Kept files,** in this unit's scratch folder under `adversarial-review/`: pass 1's prompt
   `f6d4a6480143fa9c1e98e055959f1c0c37c179e0f906446d7f8427abfc0a3602.md` and report
   `7e7598055228021d2ecf3d82536fb50cf25bb5fbd06bafb10f4ddfea7359fc2f.md`; round 1's prompt
@@ -623,4 +644,6 @@ The spec's limits (D2.11) say what would close each. These units narrow one with
   `0db8ac22dfbac9deff31428b99f9146aafdd6cebc16c4241a805db37e696fce1.md` and report
   `81ea2b9fcdb12176a9d382a92f48d86ef82ea7eac16382cbce665fda330ceaa4.md`; pass 3's prompt
   `b63b3600ff0547def6a02ab87b11b6355ebceec99fbbbd1042704a32bf4f8ea3.md` and report
-  `ec962b63e0109920f61211e499624e123918620646767bbaf6cd7b951bd715c2.md`.
+  `ec962b63e0109920f61211e499624e123918620646767bbaf6cd7b951bd715c2.md`; its round 1's prompt
+  `f28de05aa90f59663c0e9b66d7cf203a3e69ed4814aeb17a1e856171ce9e7943.md` and report
+  `812e4e4800a857b608202858f06ca3d6e3f047d2e29a9b4e6c8faa265cbe72ee.md`.
