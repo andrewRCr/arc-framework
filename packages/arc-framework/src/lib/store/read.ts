@@ -90,6 +90,12 @@ export type ListInput = z.infer<typeof ListInputSchema>;
 export function listsKind({ kind, kinds }: Pick<ListInput, "kind" | "kinds">, candidate: KindId): boolean {
   return kind === undefined ? kinds?.includes(candidate) ?? true : kind === candidate;
 }
+/** whether a listing's locations take a record placed here. a live cohort has no placement, so every live location takes it. */
+export function listsPlacement({ family, filter }: Pick<ListInput, "family" | "filter">, placement: StoreRecord["placement"]): boolean {
+  const location = placement?.kind === "backlog" ? placement.commitment : placement?.kind;
+  if (filter?.locations === undefined) return true;
+  return location === undefined ? family === "cohort" && filter.locations.some(each => each !== "completed") : filter.locations.includes(location);
+}
 /** Backend capability report has exactly one behavioral distinction. */
 export const StoreCapabilitiesSchema = z.strictObject({ stateOffBranch: z.boolean() });
 /** Whether operational state lives off the checkout's code branch. */

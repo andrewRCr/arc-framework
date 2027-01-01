@@ -1,7 +1,7 @@
 /** Overlay one pending content write on the store's read-only view. */
 import { familyOf } from "../catalog.js";
 import { RecordReferenceSchema, RecordVersionSchema, recordReferences, sameOwner, sameReference, type OwnerIdentity, type RecordReference } from "../identity.js";
-import { listsKind, type ListInput, type ReadInput, type StoreRecord } from "../read.js";
+import { listsKind, listsPlacement, type ListInput, type ReadInput, type StoreRecord } from "../read.js";
 import { KIND_REGISTRY } from "../registry.js";
 import type { StoreResult } from "../refusal.js";
 import type { StoreView, WriteCheckInput } from "../write-check.js";
@@ -27,7 +27,7 @@ export function createWriteBackAfterView(input: WriteBackAfterInput): StoreView 
       if (!await matchesOwner(input, query.owner)) return listed;
       const next = await record();
       if (next.status === "refused") return next;
-      if (!matchesLocation(query, next.result)) return listed;
+      if (!listsPlacement(query, next.result.placement)) return listed;
       const prior = listed.result;
       if (prior.status === "absent") return { status: "ok", result: { ...prior, status: "complete",
         records: [next.result], diagnostics: [], missed: false } };
@@ -73,11 +73,6 @@ function ownerReference(owner: Exclude<OwnerIdentity, { type: "person" }>): Reco
   if (owner.type === "work-item") return recordReferences["work-item/meta"](owner);
   if (owner.type === "cohort") return recordReferences["cohort/document"](owner);
   return recordReferences["project-registry/identity"](owner);
-}
-
-function matchesLocation(query: ListInput, record: StoreRecord): boolean {
-  const location = record.placement?.kind === "backlog" ? record.placement.commitment : record.placement?.kind;
-  return query.filter?.locations === undefined || (location !== undefined && query.filter.locations.includes(location));
 }
 
 async function pendingRecord(input: WriteBackAfterInput): Promise<StoreResult<StoreRecord>> {

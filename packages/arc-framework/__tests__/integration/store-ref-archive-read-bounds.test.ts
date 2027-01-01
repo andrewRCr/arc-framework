@@ -27,6 +27,12 @@ async function open(client: Client, name: string): Promise<RecordReference> {
   return made.reference;
 }
 
+async function openCohort(client: Client, name: string): Promise<RecordReference> {
+  const reference = RecordReferenceSchema.parse({ kind: "cohort/document", owner: { type: "cohort", name } });
+  return success(await client.store.write({ action: "put", reference, expected: null, content: `# Cohort: \`${name}\`\n\n**Purpose:** Group its units.\n`,
+    provenance })).reference;
+}
+
 /** put an item in a finished quarter, whether it is open or finished in another one */
 async function close(client: Client, reference: RecordReference, into = quarter): Promise<void> {
   const { version, content } = success(await client.store.read({ reference }));
@@ -39,10 +45,13 @@ async function editNotes(client: Client, item: RecordReference, content: string)
   success(await client.store.write({ action: "put", reference, expected: version, content, provenance }));
 }
 
-/** two clones that share one finished item, two open ones, and the given number of unrelated finished items */
+/** two clones that share one finished item, two open ones, and the given number of unrelated finished units and cohorts */
 function prepared(unrelated: number) {
   return preparedRefSync(`archive-read-bounds-${String(unrelated)}`, "default", async (h) => {
-    for (let at = 0; at < unrelated; at += 1) await close(h.a, await open(h.a, `unrelated-${String(at)}`));
+    for (let at = 0; at < unrelated; at += 1) {
+      await close(h.a, await open(h.a, `unrelated-${String(at)}`));
+      await close(h.a, await openCohort(h.a, `unrelated-group-${String(at)}`));
+    }
     const finished = await open(h.a, "finished");
     await close(h.a, finished);
     const first = await open(h.a, "first"), second = await open(h.a, "second");
@@ -64,7 +73,7 @@ async function loadedBy(client: Client, step: (store: Store) => Promise<unknown>
   } }));
   // every file the quarter ever held, named without its folder's number, which depends on how many items ended first
   const files = (await client.git(["rev-list", "--objects", archive])).stdout.split("\n").flatMap((line) => {
-    const [, oid, path] = /^([0-9a-f]+) \d+_(.+)$/u.exec(line) ?? [];
+    const [, oid, path] = /^([0-9a-f]+) \d+[a-z]*_(.+)$/u.exec(line) ?? [];
     return oid && path && loaded.has(oid) ? [path] : [];
   }).sort();
   const isMetadata = (path: string) => /\/metadata-[0-9a-f-]{36}\.json$/u.test(path);
@@ -82,8 +91,8 @@ function* batchBlobs(bytes: Uint8Array): Generator<string> {
   }
 }
 
-/** the archived files a checkout's refresh loads once one of its open items has finished */
-async function refreshAfterClose(h: Prepared): ReturnType<typeof loadedBy> {
+/** the archived files a checkout's refresh loads once the given change is made */
+async function refreshAfter(h: Prepared, change: () => Promise<unknown>): ReturnType<typeof loadedBy> {
   const checkout = h.cloneA;
   const refresh = async (store: Store) => {
     expect(await startProjection({ checkout, store })).toMatchObject({ kind: "ready" });
@@ -91,7 +100,7 @@ async function refreshAfterClose(h: Prepared): ReturnType<typeof loadedBy> {
   };
   await configureEngineCheckout(checkout);
   await refresh(h.a.store);
-  await close(h.a, h.first);
+  await change();
   return loadedBy(h.a, refresh);
 }
 
@@ -125,11 +134,13 @@ const steps: Record<string, (h: Prepared) => ReturnType<typeof loadedBy>> = {
     const to = success(await h.a.store.version());
     return loadedBy(h.a, async (store) => success(await store.changes({ from, to })));
   },
-  "refreshing a checkout after a close": (h) => refreshAfterClose(h),
+  "refreshing a checkout after a close": (h) => refreshAfter(h, () => close(h.a, h.first)),
   "refreshing a checkout that shows its cohort's units after a close": async (h) => {
     await h.a.git(["config", "arc.inflightView", "cohort"]);
-    return refreshAfterClose(h);
+    return refreshAfter(h, () => close(h.a, h.first));
   },
+  "refreshing a checkout that starts to show its cohort's units": (h) =>
+    refreshAfter(h, () => h.a.git(["config", "arc.inflightView", "cohort"])),
   "pushing a close": async (h) => {
     await close(h.a, h.first);
     return loadedBy(h.a, async (store) => success(await store.push()));
@@ -142,6 +153,6 @@ describe("reading an archive that keeps growing", () => {
 
     expect(many.other).toEqual(few.other);
     expect(few.metadata.length).toBeGreaterThan(0);
-    expect(many.metadata.length - few.metadata.length).toBeLessThanOrEqual(furtherItems);
+    expect(many.metadata.length - few.metadata.length).toBeLessThanOrEqual(2 * furtherItems);
   }, 60_000);
 });

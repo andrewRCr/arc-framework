@@ -246,4 +246,43 @@ describe("laying every file from a saved state", () => {
     expect(success(await laid.source.list({ family: "work-item" }))).toMatchObject({ status: "complete",
       records: expect.arrayContaining([expect.objectContaining({ reference: log.reference })]) });
   });
+
+  it("loads no finished cohort where only live ones are laid, and still reads one on request", async () => {
+    const f = await createRefFixture({}, "default");
+    const live = await seed(f, f.reference("cohort/document", "live")), finished = await finish(f, "cohort/document", "finished");
+    const version = await savedAt(f);
+    const inventory = (store: Store) => readProjectionInventory(store, SlugSchema.parse("andrew"), version, { includeCompleted: false });
+
+    expect(await loadedBy(f, inventory)).toEqual([expect.stringMatching(/^metadata-/u)]);
+    const laid = await inventory(f.store);
+    expect(laid.diagnostics).toEqual([]);
+    expect(laid.records.map(({ reference }) => reference)).toEqual([live.reference]);
+    expect(success(await laid.source.read({ reference: finished.reference }))).toMatchObject({ reference: finished.reference });
+    const listed = success(await laid.source.list({ family: "cohort" }));
+    expect(listed.status === "complete" && listed.records.map(({ reference }) => reference.owner.name).sort())
+      .toEqual([finished, live].map(({ reference }) => reference.owner.name));
+  });
+
+  it("answers a request for a finished item it left out from its own saved state", async () => {
+    const f = await createRefFixture({}, "default");
+    const { owner } = (await finish(f, "work-item/meta", "finished")).reference, reference = recordReferences["work-item/notes"](owner);
+    const before = success(await f.store.read({ reference }));
+    const laid = await readProjectionInventory(f.store, SlugSchema.parse("andrew"), await savedAt(f), { includeCompleted: false });
+    success(await f.store.write({ ...update(f, before), content: "Edited since.\n" }));
+
+    expect(success(await laid.source.read({ reference }))).toMatchObject({ content: before.content });
+    expect(success(await laid.source.list({ family: "work-item", kind: "work-item/notes" }))).toMatchObject({ records: [{ content: before.content }] });
+  });
+});
+
+describe("listing several kinds at a saved state", () => {
+  it("says that none exist as a listing of one kind does", async () => {
+    const f = await createRefFixture({}, "default");
+    await seed(f, f.reference("work-item/meta", "design"));
+    const asOf = await savedAt(f);
+
+    for (const asked of [{ kind: "work-item/spec" }, { kinds: ["work-item/spec", "work-item/notes"] }] as const) {
+      expect(success(await f.store.list({ family: "work-item", ...asked, asOf }))).toMatchObject({ status: "absent" });
+    }
+  });
 });
