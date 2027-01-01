@@ -739,9 +739,10 @@ edited after its approval starts with no grant and one question.
         - an approved next entry after a close and after a merge
         - the same automatic start run again resumes the Errand it started, also where the next entry in the queue is
           approved too
-        - a queue reordered, or the entry edited and not approved again, between the offer and the start changes
-          nothing, and the start from the offer read next asks, with what changed, while an entry the person names then
-          starts as today
+        - a queue reordered between the offer and the start changes nothing, and the entry that is then first starts on
+          its own approval, with no ask
+        - an entry edited in that moment and not approved again changes nothing, and the start from the offer read next
+          asks, with what changed, while an entry the person names then starts as today
         - an entry edited and approved again between the offer and the start is offered again and starts on the newer
           approval, with no ask
         - a slug that is already taken is refused, and the start goes ahead under another with no ask
@@ -1058,6 +1059,9 @@ limit, and the new ADR, its cross-references and the `PROJECT-PRD` text are in p
   wait halts with its command kept, and a hosted launch review will not resume is not launched again (criterion 34)
 
 - `[ ]` Every ask of a run is a stop with its own answer, one that review composes included (criterion 35)
+
+- `[ ]` A recovery stop that cannot be logged says so when it asks, and the answer counts as it does today (criterion
+  41)
 
 - `[ ]` A merge given ahead goes through only on a log with no stop, no reversal and nothing taken back, and a review
   record with no findings (criterion 35)
