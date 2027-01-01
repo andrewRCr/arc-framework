@@ -14,8 +14,6 @@ import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
 import { boundWorkUnitSubject } from "../helpers/store/bound-checkout.js";
 import { entry } from "../helpers/inbox-harness.js";
-import { overrideEngineStore } from "../helpers/store/projection/engine-fixture.js";
-import { plantRefPrimary } from "../helpers/store/ref-primary-plant.js";
 
 afterEach(() => { beginProjectionCommand(); });
 
@@ -161,62 +159,19 @@ it("adopts a new inbound list into an Errand through its exact ready checkout cl
   expect(disk.index.entries[path]).toMatchObject({ kind: "record", reference, pending: false, refused: null });
 });
 
-it("adopts an owner's new inbound list into an Errand another checkout holds", async () => {
+it("refuses a new inbound list beside another checkout's Errand and names the command that adds the entry", async () => {
   const { f, primary, folder, projected } = await createErrandAdoptionFixture({ own: false });
   expect(folder).toBe(".arc/active/in-flight/errands/alpha");
-  const path = `${folder}/inbound-alpha.md`, content = `## Inbound\n\n${entry("12345678", "Concern", "Additional Errand input")}\n`;
-  await writeFile(join(f.root, path), content);
-  await startProjection({ store: f.store, checkout: f.root });
-  const reference = recordReferences["work-item/inbound"](primary.reference.owner);
-  expect(await f.store.read({ reference })).toMatchObject({ status: "ok", result: { reference, content } });
-  const disk = await readProjectionIndex(projected.location, true, { groups: "all" });
-  if (disk.kind !== "index") throw new Error("Missing Errand adoption index");
-  expect(disk.index.entries[path]).toMatchObject({ kind: "record", reference, pending: false, refused: null });
-});
-
-it("keeps another person's new inbound list out of an Errand they do not own", async () => {
-  const { f, primary, folder, projected } = await createErrandAdoptionFixture({ own: false, owner: "bob" });
   const path = `${folder}/inbound-alpha.md`, content = `## Inbound\n\n${entry("12345678", "Concern", "Additional Errand input")}\n`;
   await writeFile(join(f.root, path), content);
   const before = success(await f.store.version());
   await startProjection({ store: f.store, checkout: f.root });
   const held = await readProjectionIndex(projected.location, true, { groups: "all" });
   if (held.kind !== "index") throw new Error("Missing refused index");
-  expect(held.index.entries[path]).toMatchObject({ kind: "ownerless", refused: { reason: expect.stringContaining("bob") } });
+  expect(held.index.entries[path]).toMatchObject({ kind: "ownerless", refused: {
+    reason: expect.stringContaining("keeps its entries in its description"), remedy: { text: expect.stringContaining("arc route --to alpha") } } });
   expect(success(await f.store.version())).toBe(before);
   expect(await readFile(join(f.root, path), "utf8")).toBe(content);
   expect(await f.store.read({ reference: recordReferences["work-item/inbound"](primary.reference.owner) }))
     .toMatchObject({ status: "refused", refusal: { code: "not-found" } });
-});
-
-it.each(["before", "during"] as const)("holds a new inbound list whose Errand was replaced by a namesake %s the save", async when => {
-  const { f, primary, folder, projected } = await createErrandAdoptionFixture({ own: false });
-  const path = `${folder}/inbound-alpha.md`, content = `## Inbound\n\n${entry("12345678", "Concern", "Input for the first Errand")}\n`;
-  await writeFile(join(f.root, path), content);
-  const second = OwnerIdentitySchema.parse({ type: "work-item", name: "alpha", uid: "ffffffff-ffff-4fff-8fff-ffffffffff99" });
-  let looked = false, replaced = false;
-  const replace = async () => {
-    replaced = true;
-    success(await f.store.write({ ...update(f, primary, primary.content), placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") } }));
-    await plantRefPrimary(f, { kind: "work-item/record", name: "alpha", uid: "ffffffff-ffff-4fff-8fff-ffffffffff99",
-      content: primary.content.replaceAll("a".repeat(32), "b".repeat(32)) });
-    await seed(f, recordReferences["work-item/description"](second), "## Description\n\n");
-  };
-  if (when === "before") await replace();
-  // the second case replaces the Errand once the save has chosen it, and before the write rechecks that choice
-  await startProjection({ checkout: f.root, store: overrideEngineStore(f.store, {
-    lookup: input => { looked = true; return f.store.lookup(input); },
-    read: async input => {
-      const found = await f.store.read(input);
-      if (looked && !replaced && input.reference.kind === "work-item/record") await replace();
-      return found;
-    } }) });
-  const disk = await readProjectionIndex(projected.location, true, { groups: "all" });
-  if (disk.kind !== "index") throw new Error("Missing refused index");
-  expect(disk.index.entries[path]).toMatchObject({ kind: "ownerless", refused: {
-    reason: expect.stringContaining("is no longer the one named alpha"), remedy: { text: expect.stringContaining("Put the file back only if") } } });
-  expect(await readFile(join(f.root, path), "utf8")).toBe(content);
-  for (const owner of [primary.reference.owner, second]) {
-    expect(await f.store.read({ reference: recordReferences["work-item/inbound"](owner) })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
-  }
 });
