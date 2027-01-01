@@ -296,11 +296,17 @@ describe("trusted review-gate workflows", () => {
 
   it("uses full store selection and enables Linux portability bursts for plain dispatches", async () => {
     const workflow = await read("ci.yml");
-    const storeSteps = jobValue(workflow, "store").steps as { id?: string; env?: Record<string, string> }[];
+    const { env: workflowEnv } = load(workflow) as { env?: Record<string, string> };
+    const store = jobValue(workflow, "store");
+    const storeSteps = store.steps as { id?: string; env?: Record<string, string> }[];
     const portabilitySteps = jobValue(workflow, "portability").steps as typeof storeSteps;
-    expect(storeSteps.find((step) => step.id === "test")?.env?.ARC_STORE_CHECK).toBe(
-      "${{ github.event_name != 'pull_request' && (inputs.store_per_change && 'every' || 'full') || '' }}",
-    );
+    const storeEnv = storeSteps.find((step) => step.id === "test")?.env;
+    expect(storeEnv).toMatchObject({
+      ARC_STORE_CHECK: "${{ github.event_name != 'pull_request' && (inputs.store_per_change && 'every' || 'full') || '' }}",
+    });
+    for (const env of [workflowEnv, store.env, storeEnv]) {
+      expect(env ?? {}).not.toHaveProperty("ARC_STORE_BURSTS");
+    }
     expect(portabilitySteps.find((step) => step.id === "test")?.env).toMatchObject({
       ARC_PORTABILITY_FORM: "${{ github.event_name == 'pull_request' && 'pull-request' || '' }}",
       ARC_STORE_BURSTS: "${{ github.event_name == 'workflow_dispatch' && '1' || '' }}",

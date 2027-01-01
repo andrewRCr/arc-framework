@@ -153,17 +153,16 @@ the suite passes: the check job's summary opens with what the list excused (ADR-
 explicit `run_portability_pair=true` dispatch run the targeted pair and the timing job. For a platform-sensitive change
 outside a work unit's phase-close process, run `gh workflow run ci.yml --ref <branch> -f run_portability_pair=true` after
 pushing the branch. Check both platforms' results on the pushed head before the integration interlock. Use the pull
-request's Linux results alongside the pair dispatch. The pull request's store job selects suites by reach and leaves
-out the full-only conformance suites. A plain dispatch includes them in its store job and can also exercise reached
-burst suites in its Linux portability job. The pair's Linux timing job covers the two store timing files.
+request's Linux results alongside the pair dispatch. The pair's Linux timing job covers the two store timing files.
 
-CI's `test:store` check runs the store suites, every `store-ref-*` integration file. A pull request runs those the
-change reaches. A push to `main` or a plain dispatch runs all but the timing and burst suites. This departs from the
-quality-gates strategy's complete suite at the merge gate, so a suite the reach misses can fail first on `main`, after
-merge. `arc check run test:store --range` gives earlier feedback on a change to the store itself. The integration tier
-and the Linux pull-request portability job leave the store suites out. The Windows/macOS targeted pair selects store
-suites by reach. `ARC_STORE_CHECK=full` asks for a full run, and `ARC_STORE_CHECK=every` for every suite in its per-change
-form.
+CI's `test:store` check selects from the `store-ref-*` integration files. The pull request uses per-change selection.
+That selection excludes full-only conformance, timing, and burst suites even when the change touches them. A push
+to `main` or a plain dispatch includes the full-only conformance suites in its store job. A plain dispatch can also
+exercise reached burst suites in its Linux portability job. This departs from the quality-gates strategy's complete
+suite at the merge gate, so a suite excluded from the pull request can fail first on `main` after merge. Use
+`arc check run test:store --range` for earlier feedback on a change to the store itself. The integration tier and the
+Linux pull-request portability job leave the store suites out. The Windows/macOS targeted pair selects store suites by
+reach. `ARC_STORE_CHECK=full` asks for a full run, and `ARC_STORE_CHECK=every` for every suite in its per-change form.
 
 CI's `test:e2e:landing` check runs the landing review tests, every `landing-review-*` E2E file, on the same terms: a pull
 request runs them all when it changes review or landing code, their own helpers, or build and test settings, and none
