@@ -70,22 +70,24 @@ function observe(reference: RecordReference, read: RecordState | null): RecordOb
   return { reference, expected: read === null ? null : { version: read.version, conflicts: [...read.conflicts] } };
 }
 
+/** one version of a grant as this build reads it, with its text for what it can't read */
+export type KeptAutonomyGrant = AutonomyGrantReading & { readonly text: string };
+
 /**
- * read each grant that a sync kept beside the stored one. a version that is gone, or that this build can't read whole,
- * is left out
+ * read each version of a grant that a sync kept, both sides of every conflict, since the stored grant can be another again
+ * by now. each text comes once, the stored one among them. one that this build can't read whole says so, and so does a
+ * conflict it can't read. a conflict settled since is left out
  */
-export async function readClashingGrants(store: Pick<Store, "read">, stored: StoredAutonomyGrant): Promise<AutonomyGrant[]> {
+export async function readClashingGrants(store: Pick<Store, "read">, stored: StoredAutonomyGrant): Promise<KeptAutonomyGrant[]> {
   const kept = stored.status === "none" ? [] : await Promise.all(stored.conflicts.map(reference => store.read({ reference })));
-  return kept.flatMap(read => read.status === "ok" ? grantsIn(read.result.content) : []);
+  const texts = new Set(kept.flatMap(read => read.status === "ok" ? sidesOf(read.result.content) : []));
+  return [...texts].map(text => ({ ...readAutonomyGrant(text), text }));
 }
 
-/** both sides of a conflict, since the stored grant can be another again by now */
-function grantsIn(conflict: string): AutonomyGrant[] {
+/** the text of each side of a conflict, or of the whole conflict where it has none to tell apart */
+function sidesOf(conflict: string): string[] {
   let value: unknown;
-  try { value = JSON.parse(conflict); } catch { return []; }
+  try { value = JSON.parse(conflict); } catch { return [conflict]; }
   const parsed = WholeRecordConflictSchema.safeParse(value);
-  return !parsed.success ? [] : [parsed.data.current, parsed.data.incoming].flatMap(({ value: side }) => {
-    const reading = side === null ? null : readAutonomyGrant(side.content);
-    return reading?.status === "whole" ? [reading.grant] : [];
-  });
+  return !parsed.success ? [conflict] : [parsed.data.current, parsed.data.incoming].flatMap(({ value: side }) => side === null ? [] : [side.content]);
 }

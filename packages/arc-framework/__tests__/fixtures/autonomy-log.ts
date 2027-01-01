@@ -31,7 +31,7 @@ export const ENTRIES = {
   gate: { type: "stop", kind: "gate", ...stop, boundary: null },
   suspension: { type: "stop", kind: "suspension", ...stop },
   breakOut: { type: "stop", kind: "break-out", ...stop, level: "task", imposedBy: "person" },
-  overlap: { type: "stop", kind: "break-out", ...stop, overlap: { workItem: SlugSchema.parse("sort-exports"), path: "src/order.ts" } },
+  overlap: { type: "stop", kind: "break-out", ...stop, recommendation: "Wait for the other change to land.", overlap: { workItem: SlugSchema.parse("sort-exports"), path: "src/order.ts" } },
   mergeAsk: { type: "stop", kind: "merge", ...stop, boundary: "merge", request },
   goOn: { type: "answer", to: "4d5e6f7a", choice: "go-on", ...answer },
   approve: { type: "answer", to: "4d5e6f7a", choice: "approve", ...answer, completePass: "one more pass by the delegated reader" },

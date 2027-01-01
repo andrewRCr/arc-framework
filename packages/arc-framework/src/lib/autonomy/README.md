@@ -67,6 +67,25 @@ again on each attempt. A grant it can't take along stays as it is, a note says w
 `grant-change.ts` and `run-refusal.ts` hold what these share: the log's entries, and the words for what can't be done.
 `act-decision.ts` takes its words for a run in another clone from there too.
 
+`offered-answers.ts` says which answers a stop or a provisional decision takes, with the command for each. What is
+printed beside a question and what `arc autonomy answer` admits both come from it.
+
+`run-log.ts` is the one way a note or an answer gets into a run's log. It checks who may write, hands over both records
+as they were read, and writes only over those. Where either changed first, everything is read and decided again, once.
+`note.ts` and `answer.ts` are its two callers. What gives, moves or ends a grant writes its own entry.
+
+An answer can end a run or let it go on. `answer.ts` logs an end with `logRunEnd` in `grant-change.ts`, as `end.ts`
+does, and resumes through `resume.ts`. A suspension's stop can outlive its grant, since a new run settles no stop. Where
+the grant in force is not suspended, `resume` answers such a stop alone and writes no grant. A resume that lost a race
+is refused and not decided again, since it can hand over authority.
+
+`note-request.ts` holds the two requests of `arc autonomy note` and the entry each becomes. `break-out.ts` composes the
+whole ask of a break-out from its entry in the log, so any session can put it again as it was asked.
+
+`show.ts` reads the record of any work item's run, open or finished, and is the only read of another work item's grant.
+`log-entries.ts` lists the log with what this build can't read in its place, and `show-text.ts` puts it all into words.
+A new term in `terms.ts` does not compile until it has words there too.
+
 `act-check.ts` is the one step an acting command takes. `checkAutonomyAct` reads the grant, the log and the settings,
 writes nothing, and gives an admission or a refusal with the boundary to ask. `enterAutonomyAct` takes only that
 admission and logs the act, where the command makes it or finds it already made. It writes over the two records as they

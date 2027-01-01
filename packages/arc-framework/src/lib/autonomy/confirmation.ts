@@ -128,6 +128,9 @@ const TERM_WORDS: Readonly<Record<GrantTermName, TermWords>> = {
   "pass-ceiling": { label: "Complete passes", words: passCeilingWords },
 };
 
+/** what a person is shown a term as, so that every surface calls it the same */
+export function termLabel(name: GrantTermName): string { return TERM_WORDS[name].label; }
+
 const ACT_WORDS: Readonly<Record<AutonomyGrant["acts"][number], string>> = {
   publish: "Publication: it opens the change request, or puts the change before reviewers again.",
   review: "Review spend: it launches each review that the project's policy owes.",

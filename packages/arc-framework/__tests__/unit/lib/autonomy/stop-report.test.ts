@@ -94,6 +94,32 @@ ${RANGE.replace("where the run started", "where the last answered stop was shown
   });
 });
 
+describe("something found that stopped the run", () => {
+  const finding = { found: "The fix needs a new column.\n\nThe concern names no schema change.", recommendation: "Leave the column out, and sort in memory." };
+  it("comes after each decision still owed, with what is recommended, and before the rest", () => {
+    const text = report({ finding, question: "Do that?", log: logOf([STOP, ENTRIES.provisional], ["33333333", ENTRIES.concern]), waiting: [{ reason: "Publication waits." }] });
+    expect(text.startsWith(`${LEVEL_LINE}\n\n**To confirm or reverse**\n\n1. **The order of groups was open.**\n`)).toBe(true);
+    expect(text).toContain("`\n\n**What stopped the run:** The fix needs a new column. The concern names no schema change.\n\n"
+      + "**Recommended:** Leave the column out, and sort in memory.\n\n**Also waiting for your answer**\n\n- **Stopped:** Publication waits.\n\n**Found along the way so far.**");
+    expect(text.endsWith("\n\n**Question:** Do that?")).toBe(true);
+  });
+  it("comes right after the level where no decision is owed", () => {
+    expect(report({ finding }).startsWith(`${LEVEL_LINE}\n\n**What stopped the run:** `)).toBe(true);
+  });
+  it("names the other work item and the path, where the two overlap", () => {
+    expect(report({ finding: { ...finding, overlap: { workItem: "sort-exports", path: "src/it's `here`.ts" } } }))
+      .toContain("schema change.\n\n**Overlap:** the work item `sort-exports` touches ``src/it's `here`.ts`` too.\n\n**Recommended:**");
+  });
+});
+
+describe("a stop beside this one", () => {
+  it("is listed in either shape while it still waits for an answer, with what it recommends", () => {
+    const waiting = [{ reason: "Publication waits for a person" }, { reason: "# Another\n\nask", recommendation: "Leave it\nout" }];
+    for (const compose of [composeStopReport, composeAboveAsk]) expect(compose({ level: LEVEL, log: null, span: first, waiting }))
+      .toContain(`${LEVEL_LINE}\n\n**Also waiting for your answer**\n\n- **Stopped:** Publication waits for a person\n- **Stopped:** # Another ask. Recommended: Leave it out\n\n**Range:**`);
+  });
+});
+
 describe("what needs a decision", () => {
   it("names a decision's commit once it has one", () => {
     expect(report({ log: logOf([STOP, ENTRIES.provisional]) })).toContain(`   - Set aside: By length.\n   - Commit: \`git show ${short(commit("c"))}\`\n\n**Range:**`);
@@ -232,8 +258,8 @@ describe("text from commits, files and the log", () => {
     const held = { ...ENTRIES.provisionalHeld, text, undecided: text, chosen: text, setAside: text, files: [text] };
     const log = logOf(["33333333", held], ["44444444", { ...ENTRIES.concern, text, route: text }], ["55555555", { ...ENTRIES.reading, text }], ["66666666", ENTRIES.provisional],
       ["77777777", answerTo("66666666", "reverse", text)], ["88888888", { ...ENTRIES.reversalMade, text, reverses: "66666666" }]);
-    const facts = { level: LEVEL, log, span: span({ start: { by: "review", baseBranch: "main", fetched: false }, commits: [{ commit: to, subject: text }] }, { added: [text] }) };
-    return [composeStopReport({ ...facts, checks: [{ name: text, result: "failed", detail: text }] }), composeAboveAsk(facts)];
+    const facts = { level: LEVEL, log, span: span({ start: { by: "review", baseBranch: "main", fetched: false }, commits: [{ commit: to, subject: text }] }, { added: [text] }), waiting: [{ reason: text, recommendation: text }] };
+    return [composeStopReport({ ...facts, finding: { found: text, recommendation: text, overlap: { workItem: "sort-exports", path: text } }, checks: [{ name: text, result: "failed", detail: text }] }), composeAboveAsk(facts)];
   };
   it.each(HOSTILE)("is no structure and no words of the report's own: %j", hostile => {
     const [plainReport, plainAbove] = filled("plain"), [hostileReport, hostileAbove] = filled(hostile);

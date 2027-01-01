@@ -34,6 +34,7 @@ import type { InitOptions } from "./handlers/init.js";
 import type { JoinOptions } from "./handlers/join.js";
 import type { StartOptions } from "./handlers/start.js";
 import type { AutonomySetOptions } from "./handlers/autonomy.js";
+import type { AutonomyAnswerOptions, AutonomyNoteOptions, AutonomyShowOptions } from "./handlers/autonomy-log.js";
 import type {
   ErrandCheckOptions,
   ErrandNextOptions,
@@ -1019,6 +1020,45 @@ autonomy
     { machineReadable: (opts) => opts.json === true },
     async (context, level: string, opts: AutonomySetOptions) => {
       await (await import("./handlers/autonomy.js")).handleAutonomySet(level, opts, context);
+    },
+  ));
+
+autonomy
+  .command("note [input]")
+  .description("Log what a run did or has to ask about (input: one JSON request file, or - for stdin)")
+  .option("--break-out", "Raise what stops the run at every level, with what you recommend")
+  .option("--schema", "Print the request schema; use without request input")
+  .option("--json", "Emit one JSON result")
+  .action(withInteractionContext(
+    { machineReadable: (opts) => opts.json === true },
+    async (context, input: string | undefined, opts: AutonomyNoteOptions) => {
+      await (await import("./handlers/autonomy-log.js")).handleAutonomyNote(input, opts, context);
+    },
+  ));
+
+autonomy
+  .command("answer <entry> <choice>")
+  .description("Record what the person said to a stop or a provisional decision of a run")
+  .requiredOption("--words <text>", "The person's own words, or - for stdin")
+  .option("--changed-direction", "Their answer changed where the work was going")
+  .option("--surprise <text>", "What they said they had not expected")
+  .option("--complete-pass <text>", "Another complete pass of review that they chose")
+  .option("--json", "Emit one JSON result")
+  .action(withInteractionContext(
+    { machineReadable: (opts) => opts.json === true },
+    async (context, entry: string, choice: string, opts: AutonomyAnswerOptions) => {
+      await (await import("./handlers/autonomy-log.js")).handleAutonomyAnswer(entry, choice, opts, context);
+    },
+  ));
+
+autonomy
+  .command("show [work-item]")
+  .description("Show the level, the grant, the approved plan and the log of this checkout's Errand, or of a work item by slug or UID")
+  .option("--json", "Emit one JSON result")
+  .action(withInteractionContext(
+    { machineReadable: (opts) => opts.json === true },
+    async (context, workItem: string | undefined, opts: AutonomyShowOptions) => {
+      await (await import("./handlers/autonomy-log.js")).handleAutonomyShow(workItem, opts, context);
     },
   ));
 

@@ -344,7 +344,7 @@ export const COMMAND_HELP: Readonly<Record<string, HelpPage>> = {
     notes: [["Example context:", "Get an entry ID from arc inbox personal or arc inbox project. "
       + "Review and merge require their own approvals."]],
   },
-  "autonomy": { summary: COMMAND_SUMMARIES["autonomy"], notes: [["Related:", "arc autonomy set --help"]] },
+  "autonomy": { summary: COMMAND_SUMMARIES["autonomy"], notes: [["Related:", "arc autonomy set --help, arc autonomy show --help"]] },
   "autonomy set": {
     summary: COMMAND_SUMMARIES["autonomy set"],
     purpose: "Hand over the run of the Errand this checkout holds, once a person has approved the exact text this prints, and end it at any time.",
@@ -358,6 +358,34 @@ export const COMMAND_HELP: Readonly<Record<string, HelpPage>> = {
     notes: [["Example context:", "Run it in the checkout of an open Errand. plan.md holds the plan, and --plan - reads it from stdin. "
       + "Where anything the text shows has changed, the ID no longer matches and the new text is printed instead. "
       + "A suspended run goes on with a bare arc autonomy set merge-ready, once everything it was given for is as it was."]],
+  },
+  "autonomy note": {
+    summary: COMMAND_SUMMARIES["autonomy note"],
+    purpose: "Log a deviation, a concern, a provisional decision or an ask of the run this checkout holds. An ask waits for the person's answer.",
+    examples: [
+      ["arc autonomy note --schema", "Print the forms a note takes"],
+      ["arc autonomy note note.json", "Log one note, and print what goes above your ask where it is one"],
+      ["arc autonomy note --break-out - < found.json", "Stop the run on something found, and print the whole ask"],
+    ],
+    notes: [["Input and output:", "Give exactly one JSON request file, - for stdin, or --schema. --break-out takes a form of its own, which --break-out --schema prints. "
+      + "--json keeps what the person is shown apart from what you do next. An Errand that never had a grant keeps no log, and nothing is written for it."]],
+  },
+  "autonomy answer": {
+    summary: COMMAND_SUMMARIES["autonomy answer"],
+    purpose: "Record the person's answer before you act on it. What asked prints the command for each answer it takes.",
+    examples: [
+      ["arc autonomy answer 1a2b3c4d go-on --words - < reply.txt", "Record their words from stdin"],
+      ["arc autonomy answer 1a2b3c4d reverse --words \"By length.\" --changed-direction", "Record a decision they reversed"],
+    ],
+    notes: [["Example context:", "1a2b3c4d is the ID of a stop or a provisional decision, which arc autonomy show lists with the answers each takes. "
+      + "No answer gives a merge ahead, and one that is recorded is never changed."]],
+  },
+  "autonomy show": {
+    summary: COMMAND_SUMMARIES["autonomy show"],
+    examples: [
+      ["arc autonomy show", "Show the record of this checkout's Errand"],
+      ["arc autonomy show tidy-imports", "Show that of a work item by its slug or UID, a finished one too"],
+    ],
   },
   "errand next": {
     summary: COMMAND_SUMMARIES["errand next"],

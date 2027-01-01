@@ -7,9 +7,13 @@ import { parseAutonomyLog, type AutonomyEntry, type LoggedEntry, type Provisiona
 import { describeAutonomyLevel, type LevelRuleFacts } from "./level-rule.js";
 import { readAutonomyLog, type AutonomyReversal } from "./log-reading.js";
 import type { AutonomySpan, SpanRange, SpanStart } from "./span.js";
+import { knownFacts } from "./standing.js";
 
 /** how one check ended. its name and detail are shown as text on one line */
 export interface StopCheck { readonly name: string; readonly result: "passed" | "failed" | "not-run"; readonly detail?: string }
+
+/** another stop that waits for an answer: why it stopped, and for a break-out what was recommended */
+export interface WaitingStop { readonly reason: string; readonly recommendation?: string | undefined }
 
 /** what every ask of a run shows, whoever composes the ask itself */
 export interface StopFacts {
@@ -18,10 +22,21 @@ export interface StopFacts {
   /** the text of the work item's log, or null where it has none */
   readonly log: string | null;
   readonly span: AutonomySpan;
+  /** the stops beside this one that still have no answer */
+  readonly waiting?: readonly WaitingStop[];
+}
+
+/** what stopped the run where that is something found, and what the session would do about it */
+export interface StopFinding {
+  readonly found: string;
+  readonly recommendation?: string;
+  /** the other work item that touches the same path */
+  readonly overlap?: { readonly workItem: string; readonly path: string };
 }
 
 /** what only the caller knows beside that. a member with nothing in it is left out of the report */
 export interface StopReportInput extends StopFacts {
+  readonly finding?: StopFinding;
   /** the ask's one question, in Markdown */
   readonly question?: string;
   /** the changed behavior as its own output, in Markdown that the caller has checked: a code fence left open here hides what follows */
@@ -33,8 +48,8 @@ export interface StopReportInput extends StopFacts {
  * compose the whole report for a stop
  * @returns Markdown to relay as it is
  */
-export function composeStopReport({ question, changed, checks = [], ...facts }: StopReportInput): string {
-  const { decisions, record } = composeParts(facts);
+export function composeStopReport({ finding, question, changed, checks = [], ...facts }: StopReportInput): string {
+  const { decisions, record } = composeParts(facts, finding);
   return joinParts([...decisions, hasText(changed) ? `**What changed**\n\n${changed.trim()}` : null, renderChecks(checks), ...record,
     hasText(question) ? `**Question:** ${question.trim()}` : null]);
 }
@@ -54,8 +69,8 @@ function joinParts(parts: readonly Part[]): string { return parts.filter(part =>
 function hasText(value: string | undefined): value is string { return value !== undefined && value.trim() !== ""; }
 
 /** compose the parts both shapes share: the level with what needs a decision, and the record of what happened with the range */
-function composeParts({ level, log, span }: StopFacts): { readonly decisions: readonly Part[]; readonly record: readonly Part[] } {
-  const reading = readAutonomyLog(log), { owedDecisions, reversals } = reading.status === "whole" ? reading : reading.known;
+function composeParts({ level, log, span, waiting = [] }: StopFacts, finding?: StopFinding): { readonly decisions: readonly Part[]; readonly record: readonly Part[] } {
+  const reading = readAutonomyLog(log), { owedDecisions, reversals } = knownFacts(reading);
   const unread = reading.status === "whole" ? 0 : reading.unknown.length, { entries, when } = readLogged(log, span.range.start, unread);
   return {
     decisions: [
@@ -63,6 +78,10 @@ function composeParts({ level, log, span }: StopFacts): { readonly decisions: re
       unread === 0 ? null : `**This report can leave something out.** The log holds ${unread} ${unread === 1 ? "entry" : "entries"} this version of ARC can't read. `
         + "Update ARC, then ask again.",
       renderOwed(owedDecisions, span.uncommitted),
+      ...finding === undefined ? [] : renderFinding(finding),
+      // a lead of our own keeps someone's words off the start of a line
+      renderList("**Also waiting for your answer**", waiting.map(({ reason, recommendation }) =>
+        `**Stopped:** ${recommendation === undefined ? asText(reason) : `${asSentence(reason)} Recommended: ${asText(recommendation)}`}`)),
       renderReversals(reversals, new Set(entries.map(({ id }) => id))),
       renderList(`**Found along the way ${when}.** A route is taken only once a person agrees to it.`,
         entries.flatMap(entry => entry.type === "deviation" && entry.kind === "concern" ? [`**${asSentence(entry.text)}** Proposed route: ${asText(entry.route)}`] : [])),
@@ -85,6 +104,12 @@ function readLogged(log: string | null, start: SpanStart | null, unread: number)
   const answered = new Set(entries.flatMap(entry => entry.type === "answer" ? [entry.to] : []));
   const reported = entries.some(({ type, id }) => type === "stop" && answered.has(id));
   return { entries, when: reported ? "so far, some perhaps in an earlier report" : "so far" };
+}
+
+function renderFinding({ found, recommendation, overlap }: StopFinding): Part[] {
+  return [`**What stopped the run:** ${asText(found)}`,
+    overlap === undefined ? null : `**Overlap:** the work item ${asCode(overlap.workItem)} touches ${asCode(overlap.path)} too.`,
+    recommendation === undefined ? null : `**Recommended:** ${asText(recommendation)}`];
 }
 
 /** whether the log shows one clone alone at work: only the clone a grant names can add to the log, until the grant moves or ends */
@@ -209,7 +234,7 @@ function showHidden(value: string): string {
 }
 
 /** put someone's words on one line, with nothing in them that Markdown would act on. they never open a line, where a `#` or a `-` still would */
-function asText(value: string): string { return escapeReviewFindingDisplayText(showHidden(value.replace(/\s+/gu, " ").trim())); }
+export function asText(value: string): string { return escapeReviewFindingDisplayText(showHidden(value.replace(/\s+/gu, " ").trim())); }
 
 /** the same, ended so that another sentence can follow */
 function asSentence(value: string): string {

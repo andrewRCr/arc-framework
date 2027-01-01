@@ -35,7 +35,8 @@ const stop = {
 };
 const StopSchema = z.union([
   z.strictObject({ type: z.literal("stop"), kind: z.enum(["progress", "design", "gate", "suspension"]), ...stop }),
-  z.strictObject({ type: z.literal("stop"), kind: z.literal("break-out"), ...stop,
+  // apart from what was found, so that the same ask can be put again whatever either text says
+  z.strictObject({ type: z.literal("stop"), kind: z.literal("break-out"), ...stop, recommendation: text.optional(),
     overlap: z.strictObject({ workItem: SlugSchema, path: text }).optional() }),
   z.strictObject({ type: z.literal("stop"), kind: z.literal("merge"), ...stop, request: MergeRequestSchema }),
 ]);

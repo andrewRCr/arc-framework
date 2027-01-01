@@ -27,8 +27,29 @@ export function logEnds(log: string | null, grants: readonly string[], cause: Ch
 
 /** the ID of each grant that a sync kept beside the stored one and that the log has not ended */
 export async function readGrantsBeside(store: Pick<Store, "read">, stored: StoredAutonomyGrant & { readonly status: "whole" }, { endedGrants }: Pick<AutonomyLogFacts, "endedGrants">): Promise<string[]> {
-  const beside = new Set((await readClashingGrants(store, stored)).map(({ id }) => id));
+  const beside = new Set((await readClashingGrants(store, stored)).flatMap(version => version.status === "whole" ? [version.grant.id] : []));
   return [...beside].filter(id => id !== stored.grant.id && !endedGrants.includes(id));
+}
+
+/** a log with the end of a run added */
+export interface LoggedRunEnd {
+  readonly log: string;
+  /** the ID of the stored grant's own end, which its record takes as its generation where the grant is written too */
+  readonly generation: string;
+  /** the ID of each grant this ended, the stored one first */
+  readonly grants: readonly [string, ...string[]];
+}
+
+/**
+ * log the end of the stored grant and of each one that a sync kept beside it. the stored grant's own end comes last, and is
+ * logged where the log holds one already too: its entry is the generation
+ * @param held - the log as it stands, with what its grants have come to
+ */
+export async function logRunEnd(store: Pick<Store, "read">, stored: StoredAutonomyGrant & { readonly status: "whole" },
+  held: { readonly log: string | null; readonly facts: Pick<AutonomyLogFacts, "endedGrants"> }, cause: ChangeCause, draw: ChangeDraw): Promise<LoggedRunEnd> {
+  const { id: grant } = stored.grant, beside = await readGrantsBeside(store, stored, held.facts);
+  const { id: generation, log } = logEntry(logEnds(held.log, beside, cause, draw), { type: "change", kind: "ended", grant, ...cause }, draw);
+  return { log, generation, grants: [grant, ...beside] };
 }
 
 /** the ID this clone keeps for an identity, made where it keeps none yet */

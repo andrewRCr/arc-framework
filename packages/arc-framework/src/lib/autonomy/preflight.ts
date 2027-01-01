@@ -43,5 +43,7 @@ function runCommands({ route, reviewSources }: PreflightFacts): string[] {
     ...(actions.has("hosted-request") ? ["arc review hosted request", "arc review hosted await"] : []),
     // the merge command is also the one that brings a clean base in
     "arc review merge-method resolve", "arc errand merge",
+    // at any point of the run: what it did, what it has to ask, and what the person said to that
+    "arc autonomy note", "arc autonomy answer",
   ];
 }

@@ -12,7 +12,7 @@ import { BRING_THE_RUN_HERE, refuse, refuseChanged, refuseForStore, refuseUnread
  * the answer to the stop that showed the suspension: what the person said when they let the run go on, or what a command
  * that brought none of their words did
  */
-export type PersonsWords = Pick<AutonomyAnswer, "text" | "changedDirection" | "surprise">;
+export type PersonsWords = Pick<AutonomyAnswer, "text" | "changedDirection" | "surprise" | "completePass">;
 
 /** the run that is to go on: the checkout's Errand, and the answer about its grant that was just read */
 export interface RunToResume { readonly errand: HeldErrand; readonly standing: ReadAutonomyStanding }
@@ -29,6 +29,8 @@ export interface ResumedRun {
   readonly stops: readonly string[];
   /** what is still owed an answer */
   readonly owed: AutonomyLogFacts;
+  /** the whole log as this left it */
+  readonly log: string;
 }
 
 /** whether a grant can go on as it is: it runs here, it is suspended, and nothing it was given for is still changed */
@@ -64,7 +66,7 @@ export async function resumeErrandGrant({ errand, standing }: RunToResume, said:
   const next = { ...grant, generation };
   const written = await replaceAutonomyGrant(by.store, errand.owner, { grant: next, log, standing: standing.records }, { verb: "autonomy-set", lifecycleAction: "resume" });
   if (written.status === "moved-on") return refuseChanged(errand);
-  return written.status === "refused" ? refuseForStore(written.refusal, errand) : { outcome: "resumed", errand, grant: next, suspensions, stops, owed: owedAfter(log) };
+  return written.status === "refused" ? refuseForStore(written.refusal, errand) : { outcome: "resumed", errand, grant: next, suspensions, stops, owed: owedAfter(log), log };
 }
 
 /** the grant with what a resume has to answer, or why it can't go on as it is */

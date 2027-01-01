@@ -3,7 +3,7 @@ import type { Slug } from "../kernel/schema/slug.js";
 import type { Store } from "../store/contract.js";
 import { replaceAutonomyGrant } from "../store/kinds/autonomy/index.js";
 import { readClaimedErrand, type HeldErrand } from "./errand-in-hand.js";
-import { logEnds, logEntry, readGrantsBeside } from "./grant-change.js";
+import { logRunEnd } from "./grant-change.js";
 import type { AutonomyLogReading } from "./log-reading.js";
 import { readAutonomyRecords, readCloneId } from "./read-standing.js";
 import { refuse, refuseForStore, refuseWithoutErrand, type RunRefusal } from "./run-refusal.js";
@@ -59,14 +59,12 @@ async function endOnce({ store, checkoutRoot, identity, now, random }: EndInput,
   if (stored.status !== "whole" || settled.state === "none" || settled.state === "undecided" && stored.grant.subject.claimId !== errand.record.claimId)
     return { outcome: "none-stands", errand, owed };
   const { grant } = stored, here = grant.clone === await readCloneId({ checkoutRoot, identity });
-  const beside = await readGrantsBeside(store, stored, knownFacts(owed)), draw = { at: now(), random };
-  // the stored grant's own end comes last, and is logged where the log holds one already too: its entry is the generation
-  const { id: generation, log: next } = logEntry(logEnds(log?.content ?? null, beside, CAUSE, draw), { type: "change", kind: "ended", grant: grant.id, ...CAUSE }, draw);
+  const { generation, log: next, grants } = await logRunEnd(store, stored, { log: log?.content ?? null, facts: knownFacts(owed) }, CAUSE, { at: now(), random });
   // another clone may be changing the grant now, and the end in the log holds whichever copy of it a sync keeps. a conflict
   // is settled by a write of the grant alone
   const writesGrant = here || stored.conflicts.length > 0;
   const written = await replaceAutonomyGrant(store, errand.owner, { grant: writesGrant ? { ...grant, generation } : null, log: next, standing: records },
     { verb: "autonomy-set", lifecycleAction: "end" });
   if (written.status === "moved-on") return "records-changed";
-  return written.status === "refused" ? refuseForStore(written.refusal, errand) : { outcome: "ended", errand, grants: [grant.id, ...beside], run: { clone: grant.clone, here }, owed };
+  return written.status === "refused" ? refuseForStore(written.refusal, errand) : { outcome: "ended", errand, grants, run: { clone: grant.clone, here }, owed };
 }

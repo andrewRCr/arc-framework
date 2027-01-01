@@ -18,7 +18,7 @@ function objectsIn(value: Json, path: readonly string[] = []): { path: readonly 
   return [{ path, at: value }, ...Object.entries(value).flatMap(([member, held]) => objectsIn(held, [...path, member]))];
 }
 /** the members an entry may go without, by the path to each */
-const MAY_LACK: Record<string, readonly string[]> = { reversalMade: ["reverses"], overlap: ["overlap"], approve: ["completePass"], mergeByGrant: ["evidence"] };
+const MAY_LACK: Record<string, readonly string[]> = { reversalMade: ["reverses"], overlap: ["overlap", "recommendation"], approve: ["completePass"], mergeByGrant: ["evidence"] };
 const FORMS = Object.entries(ENTRIES) as [keyof typeof ENTRIES, AutonomyEntry][];
 
 describe("an entry of an autonomy log", () => {
@@ -83,6 +83,14 @@ describe("an entry this build does not know", () => {
     mergeByWord: { evidence: { ...ENTRIES.mergeByWord.evidence, paths: -1 } }, moved: { clone: "the laptop" }, closeUnchanged: { proof: "clean" },
   } satisfies Partial<Record<keyof typeof ENTRIES, object>>))("is one with a value its member never takes, in the form of: %s", (name, value) => {
     expect(parseAutonomyLog(storing({ ...ENTRIES[name as keyof typeof ENTRIES], ...value }))).toEqual(notKnown);
+  });
+  it("is one that recommends something, in every form but a break-out", () => {
+    for (const [name, entry] of FORMS) {
+      const recommending = { ...entry, recommendation: "Leave it out." }, read = parseAutonomyLog(storing(recommending));
+      if (entry.type === "stop" && entry.kind === "break-out") expect(read.entries, name).toContainEqual({ ...recommending, id: ID });
+      else expect(read, name).toEqual(notKnown);
+    }
+    expect(parseAutonomyLog(storing({ ...ENTRIES.breakOut, recommendation: "" }))).toEqual(notKnown);
   });
   it("is a suspension that names anything but what can suspend a grant, and one that names any of those is known", () => {
     for (const name of AUTONOMY_COORDINATES) expect(parseAutonomyLog(storing({ ...ENTRIES.suspended, coordinates: [name] })), name)

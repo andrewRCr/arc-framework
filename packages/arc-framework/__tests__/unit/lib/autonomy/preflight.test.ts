@@ -24,9 +24,9 @@ describe("the commands a pre-flight names", () => {
     expect(commands).toEqual(expect.arrayContaining(runs));
     expect(commands.filter(command => not.includes(command))).toEqual([]);
   });
-  it("cover the checks, the change request and the base merge, and each is in the text as well", () => {
+  it("cover the checks, the change request, the base merge and the log, and each is in the text as well", () => {
     const { commands, text } = composePreflight(facts());
-    expect(commands).toEqual(expect.arrayContaining(["arc check", "git add", "arc review resolve", "arc review change-request open", "arc errand merge"]));
+    expect(commands).toEqual(expect.arrayContaining(["arc check", "git add", "arc review resolve", "arc review change-request open", "arc errand merge", "arc autonomy note", "arc autonomy answer"]));
     for (const command of commands) expect(text).toContain(`- \`${command}\`\n`);
   });
   it("come with how a person allows one, and with what ARC can't verify", () => {

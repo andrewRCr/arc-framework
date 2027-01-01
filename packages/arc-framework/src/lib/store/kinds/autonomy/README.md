@@ -20,7 +20,8 @@ codecs and the version-checked access; the registrations install the parsers beh
   grant, it writes the log alone and the stored grant stays as it is. An act is logged that way, over what its check read.
 - `planAutonomyGrantWrite` gives the same writes and observations to a caller with a batch of its own, as the resume of
   an Errand has.
-- `readClashingGrants` reads the grants a sync kept beside the stored one. It leaves out a version this build can't read.
+- `readClashingGrants` reads each version of a grant that a sync kept. One this build can't read comes with its text, and
+  a caller that only needs whole grants leaves it out.
 
 `entry-access.ts` holds the access to an entry's grant:
 

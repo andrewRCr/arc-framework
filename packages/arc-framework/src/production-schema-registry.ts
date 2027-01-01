@@ -1,5 +1,6 @@
 /** Production schema-registry composition shared by public emitters and contract verification. */
 
+import { registerAutonomyNoteSchemas } from "./lib/autonomy/note-request.js";
 import { registerInboxSchemas } from "./lib/inbox/registry.js";
 import { registerEntryRemovalsSchema } from "./lib/inbox/past-removals.js";
 import { registerCheckDeclarationSchemas } from "./lib/checks/declaration.js";
@@ -23,7 +24,7 @@ export function createProductionSchemaRegistry(): KernelRegistry {
   const registry = registerCheckDeclarationSchemas(registerSchemaCommandSchemas(registerCutMapSchemas(registerSessionEnvelopeSchemas(registerDeliveryAuthoringSchemas(
     registerDeliveryDomainSchemas(registerReviewDomainSchemas(createKernelRegistry())),
   )))));
-  return registerInstallClaimsSchemas(
+  return registerAutonomyNoteSchemas(registerInstallClaimsSchemas(
     registerReviewRootRepairSchemas(registerEntryRemovalsSchema(registerInboxSchemas(registerHandoffWriteSchemas(registry)))),
-  );
+  ));
 }
