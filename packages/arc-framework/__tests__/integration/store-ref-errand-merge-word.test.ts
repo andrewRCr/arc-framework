@@ -1,4 +1,4 @@
-/** the log a merge given ahead goes by, read from a real store: brought up to date first, and never gone by where it may not be whole */
+/** the log a merge given ahead goes by, in a real store: brought up to date first, never gone by where it may not be whole, and written before the merge is sent */
 import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -10,10 +10,13 @@ import { CommitShaSchema } from "../../src/lib/store/links.js";
 import { machineIdPath } from "../../src/lib/store/machine-id.js";
 import { OwnerIdentitySchema, RecordReferenceSchema, type PullResult, type Store } from "../../src/lib/store/index.js";
 import type { AutonomyEntry } from "../../src/lib/store/kinds/autonomy-log/index.js";
+import { createGivenAheadMergeDependencies } from "../../src/scripts/integration/errand-merge-word-composition.js";
 import { readErrandWordLog, type CurrentErrandLog, type ErrandWordLog } from "../../src/scripts/integration/errand-merge-word-log.js";
+import { mergeErrandGivenAhead } from "../../src/scripts/integration/errand-merge-word.js";
 import { ReviewCommandReads } from "../../src/scripts/review-gate/runtime/command-reads.js";
 import { drawingFrom, errandLog, OTHER_CLONE, WRITTEN_AT } from "../fixtures/merge-word-log.js";
-import { ENDING, ending, givenAheadErrand, LATER, WORD, word } from "../helpers/given-ahead-errand.js";
+import { act, clear, ENDING, ending, givenAheadErrand, LATER, movingBase, WORD, word, type GivenAheadArranged } from "../helpers/given-ahead-errand.js";
+import { withCompetingBatch } from "../helpers/store/decompose-harness.js";
 import { errandInTwoClones, provenance } from "../helpers/store/errand-log-clones.js";
 import { seedProjectIdentity } from "../helpers/store/seed-store.js";
 import { success } from "../helpers/store/suite-tools.js";
@@ -36,8 +39,20 @@ async function shared() {
     return command.run(() => readErrandWordLog({ cwd: a.root, identity: "andrew", errand: which, writeNotice: line => notices.push(line),
       reads: command.forCheckout(a.root, { readIdentity: async () => SlugSchema.parse("andrew"), ...(store === undefined ? {} : { store }) }) }));
   };
+  /** a merge at the stand-in host, each run of which reads and writes this clone's log as one command does */
+  const merging = (arranged?: GivenAheadArranged, store?: Store) => {
+    const merge = givenAheadErrand(undefined, arranged);
+    return { ...merge, merge: () => {
+      const command = new ReviewCommandReads(createExecaGitExec());
+      return command.run(() => {
+        const reads = command.forCheckout(a.root, { readIdentity: async () => SlugSchema.parse("andrew"), ...(store === undefined ? {} : { store }) });
+        const { readWordLog, recordAdmission } = createGivenAheadMergeDependencies(merge.dependencies, { reads, cwd: a.root, identity: "andrew", errand });
+        return mergeErrandGivenAhead(merge.request, { ...merge.dependencies, readWordLog, recordAdmission });
+      });
+    } };
+  };
   const git = (...args: string[]) => a.exec("git", args);
-  return { ...two, a, b, origin, add, read, git, notices, clone: () => readFile(machineIdPath(join(a.root, ".git"), "andrew"), "utf8"),
+  return { ...two, a, b, origin, add, read, merging, git, notices, clone: () => readFile(machineIdPath(join(a.root, ".git"), "andrew"), "utf8"),
     role: (remote: string, role: string) => git("config", `remote.${remote}.arc-state`, role), nowhere: join(a.root, "nowhere.git") };
 }
 
@@ -72,15 +87,86 @@ describe("a clone whose log a publisher keeps whole", () => {
     const clone = (await f.clone()).trim();
     await f.add(f.a.store, ENDING, { ...ending, clone });
     await f.add(f.a.store, WORD, { ...word, clone });
-    const merging = () => givenAheadErrand(undefined, { overrides: { readWordLog: () => f.read() } });
-    const before = merging();
-    expect(await before.merge()).toMatchObject({ state: "conditions-unread", conditions: [{ condition: "conditions" }] });
     await f.sync();
     await f.add(f.b.store, LATER, { ...ending, clone: OTHER_CLONE });
     success(await f.b.store.push());
-    const after = merging(), result = await after.merge();
-    expect(result).toMatchObject({ state: "approval-needed", conditions: [{ reason: "other-clone" }, { reason: "unlisted-ending" }] });
-    expect(after.host).toMatchObject({ lifts: 0, merges: 0, merged: false });
+    const { host, merge } = f.merging();
+    expect(await merge()).toMatchObject({ state: "approval-needed", conditions: [{ reason: "other-clone" }, { reason: "unlisted-ending" }] });
+    expect(host).toMatchObject({ lifts: 0, merges: 0, merged: false });
+  });
+});
+
+describe("a merge admitted in the log", () => {
+  const unsent = { locked: true, lifts: 0, merges: 0, merged: false };
+  /** a log that holds an approval this clone gave, and each entry it holds that admits a merge */
+  const approved = async () => {
+    const f = await shared();
+    await f.read();
+    const clone = (await f.clone()).trim();
+    await f.add(f.a.store, ENDING, { ...ending, clone });
+    await f.add(f.a.store, WORD, { ...word, clone });
+    const acts = async () => { const { log } = read(await f.read()); return log.status === "read" ? log.entries.filter(({ type }) => type === "act") : []; };
+    return { ...f, clone, acts };
+  };
+
+  it("holds one entry that names the approval, with a member for each condition", async () => {
+    const f = await approved(), { host, merge } = f.merging();
+    expect(await merge()).toMatchObject({ state: "merged", nextAction: "complete" });
+    expect(await f.acts()).toEqual([{ ...act, id: expect.stringMatching(/^[0-9a-f]{8}$/u) }]);
+    expect(host).toMatchObject({ lifts: 1, merges: 1, merged: true });
+  });
+
+  it("is run again where an ending was written after the approval was read, and that run has the merge asked for", async () => {
+    const f = await approved();
+    let asked = false;
+    // another session of this clone asks the person something while the conditions are read
+    const { host, request, merge } = f.merging({ conditions: { readSettings: async base => {
+      if (!asked) await f.add(f.a.store, LATER, { ...ending, clone: f.clone });
+      asked = true;
+      return clear.readSettings(base);
+    } } });
+    const stopped = await merge();
+    expect(stopped).toMatchObject({ state: "conditions-unread", nextAction: "retry", conditions: [{ condition: "word", reason: "log-changed" }],
+      continuation: { kind: "remedy", remedy: { stdin: request } } });
+    expect(await f.acts()).toEqual([]);
+    expect(host).toMatchObject(unsent);
+    expect(await merge()).toMatchObject({ state: "approval-needed", conditions: [{ condition: "word", reason: "unlisted-ending" }] });
+    expect(await f.acts()).toEqual([]);
+    expect(host).toMatchObject(unsent);
+  });
+
+  it("is admitted for one of two runs that read the same log", async () => {
+    const f = await approved();
+    let waiting = 0, release = (): void => {};
+    const both = new Promise<void>(resolve => { release = resolve; });
+    const { host, merge } = f.merging({ conditions: { readSettings: async base => { if (++waiting === 2) release(); await both; return clear.readSettings(base); } } });
+    const results = await Promise.all([merge(), merge()]);
+    expect(results.map(({ state }) => state).sort()).toEqual(["conditions-unread", "merged"]);
+    expect(await f.acts()).toHaveLength(1);
+    expect(host).toMatchObject({ lifts: 1, merges: 1 });
+  });
+
+  it("is not sent where the store refuses the entry, and is sent once what it names is put right", async () => {
+    const f = await approved(), refusal = { code: "lock-held", class: "recoverable", lock: "state", condition: "The store is locked.",
+      remedy: { text: "Wait for the other command." } } as const;
+    const { host, merge } = f.merging(undefined, withCompetingBatch(f.a.store, async () => {}, refusal));
+    expect(await merge()).toMatchObject({ state: "conditions-unread", conditions: [{ condition: "word", reason: "log-unwritten",
+      detail: expect.stringContaining("The store is locked."), repair: "Wait for the other command." }] });
+    expect(await f.acts()).toEqual([]);
+    expect(host).toMatchObject(unsent);
+    expect(await merge()).toMatchObject({ state: "merged", nextAction: "complete" });
+    expect(await f.acts()).toHaveLength(1);
+  });
+
+  it("holds an entry of its own for each run that was let past the conditions, each at the base that run read", async () => {
+    const f = await approved(), merging = f.merging();
+    movingBase(merging);
+    expect(await merging.merge()).toMatchObject({ state: "merge-retry" });
+    expect(merging.host).toMatchObject({ locked: true, merges: 1, merged: false });
+    expect(await merging.merge()).toMatchObject({ state: "merged", nextAction: "complete" });
+    const bases = (await f.acts()).map(entry => entry.type === "act" ? entry.evidence?.settings : undefined);
+    expect(bases.sort()).toEqual(["a".repeat(40), "b".repeat(40)]);
+    expect(merging.host).toMatchObject({ lifts: 2, merges: 2 });
   });
 });
 

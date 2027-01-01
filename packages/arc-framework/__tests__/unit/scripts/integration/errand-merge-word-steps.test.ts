@@ -11,8 +11,8 @@ import { behind, explaining, held, running, stops } from "../../../helpers/host-
 type Errand = ReturnType<typeof givenAheadErrand>;
 type FinalPlan = NonNullable<NonNullable<GivenAheadArranged["overrides"]>["readFinalPlan"]>;
 type State = ErrandMergeResult["state"];
-/** one way to end in a state; `sent` runs the merge past the place where this build stops it */
-interface Ending { name: string; state: State; arranged?: GivenAheadArranged; log?: Parameters<typeof givenAheadErrand>[0]; prepare?: (errand: Errand) => void; sent?: true; mergesBase?: true }
+/** one way to end in a state; `admitted` says that the merge was let past its conditions by then */
+interface Ending { name: string; state: State; arranged?: GivenAheadArranged; log?: Parameters<typeof givenAheadErrand>[0]; prepare?: (errand: Errand) => void; admitted?: true; mergesBase?: true }
 
 const closure: ReviewClosure = { retired: [], blockers: [{ kind: "code-read-owed", headSha: HEAD, remedy: "Run the owed read." }] };
 const planning = (change: (plan: ReturnType<typeof planned>) => object): GivenAheadArranged => ({ overrides: {
@@ -25,7 +25,9 @@ const before: Ending[] = [
   { name: "a read source", state: "approval-needed", log: { status: "read-source", remotes: ["upstream"] } },
   { name: "an unknown entry", state: "conditions-unread", log: readLog(`${standing}\n${foreignEntry(LATER, '{"type":"stop"}')}`) },
   { name: "a log that could not be read", state: "conditions-unread", arranged: { overrides: { readWordLog: unclear } } },
-  { name: "conditions no build checks yet", state: "conditions-unread" },
+  { name: "a condition that failed", state: "approval-needed", arranged: { conditions: { readHostReview: async () => ({ state: "approval-required" }) } } },
+  { name: "a condition that could not be read", state: "conditions-unread", arranged: { conditions: { readHostReview: unclear } } },
+  { name: "an admission that could not be stored", state: "operation-failed", arranged: { overrides: { recordAdmission: unclear } } },
   { name: "a landing found at once", state: "merged", prepare: landed },
   { name: "a landing whose close failed", state: "merged", prepare: landed, arranged: { overrides: { closeGeneration: async () => ({ outcome: "error", detail: "Unreachable." }) } } },
   { name: "a landing beside a later Errand", state: "merged", prepare: errand => { landed(errand);
@@ -55,10 +57,13 @@ const before: Ending[] = [
 ];
 
 const pending = { ...allowed, verdict: "pending" as const, detail: "GitHub is still computing." };
-const afterTheStop: Omit<Ending, "sent">[] = [
+const onceAdmitted: Omit<Ending, "admitted">[] = [
   { name: "a merge", state: "merged" },
   { name: "a refused merge", state: "host-refused", arranged: { refusal: "Merge refused." } },
-  { name: "a send whose outcome is unknown", state: "merge-outcome-unknown", arranged: { overrides: { mergePinned: unclear, readMerged: unclear } } },
+  { name: "a send whose outcome is unknown", state: "merge-outcome-unknown", arranged: { overrides: { mergePinned: unclear } }, prepare: ({ host, dependencies }) => {
+    const { readMerged } = dependencies;
+    dependencies.readMerged = async asked => host.lifts > 0 ? unclear() : readMerged(asked);
+  } },
   { name: "a send that failed", state: "operation-failed", arranged: { overrides: { mergePinned: unclear } } },
   { name: "a lock that could not be lifted", state: "operation-failed", arranged: { overrides: { releaseLock: unclear } } },
   { name: "a base that moved under the refusal", state: "merge-retry", arranged: { refusal: "Base branch was modified." }, prepare: ({ dependencies }) => {
@@ -71,7 +76,7 @@ const afterTheStop: Omit<Ending, "sent">[] = [
   { name: "a lock that could not be put back", state: "operation-failed", arranged: { verdict: ({ locked }) => locked ? allowed : pending },
     prepare: ({ unit }) => { realLock(unit); unit.dependencies.holdLock = unclear; } },
 ];
-const after = afterTheStop.map((each): Ending => ({ ...each, sent: true }));
+const after = onceAdmitted.map((each): Ending => ({ ...each, admitted: true }));
 
 /** what a result tells its reader to run: its own step, and the one its close has left */
 const steps = (result: ErrandMergeResult): string => JSON.stringify(["continuation" in result ? result.continuation : null, "close" in result ? result.close : null]);
@@ -83,16 +88,17 @@ function commandsIn(value: unknown): { argv: readonly string[]; stdin?: unknown 
   return [...own, ...Object.values(value).flatMap(commandsIn)];
 }
 
-async function reach({ log, arranged, prepare, sent }: Ending) {
+async function reach({ log, arranged, prepare }: Ending) {
   const errand = givenAheadErrand(log, arranged);
   prepare?.(errand);
-  return { errand, result: ErrandMergeResultSchema.parse(await (sent ? errand.send() : errand.merge())) };
+  return { errand, result: ErrandMergeResultSchema.parse(await errand.merge()) };
 }
 
 describe("what a merge given ahead tells its reader to run", () => {
   it.each([...before, ...after])("is the request as it was submitted after $name ($state)", async each => {
-    const { errand: { request, completed, host }, result } = await reach(each);
+    const { errand: { request, completed, host, admitted }, result } = await reach(each);
     expect(result.state).toBe(each.state);
+    expect(admitted).toHaveLength(each.admitted ? 1 : 0);
     const merges = commandsIn(JSON.parse(steps(result))).filter(({ argv }) => argv.slice(0, 3).join(" ") === "arc errand merge");
     if (each.mergesBase) {
       expect(merges).toEqual([expect.objectContaining({ argv: again, stdin: expect.objectContaining({ kind: "reconcile-base", request: completed }) })]);
@@ -101,7 +107,7 @@ describe("what a merge given ahead tells its reader to run", () => {
       for (const merge of merges) expect(merge).toMatchObject({ argv: again, stdin: request });
       if (result.nextAction === "retry" && "kind" in result.continuation && printed(result).argv[1] === "errand") expect(merges).toHaveLength(1);
     }
-    if (!each.sent) expect(host).toMatchObject({ lifts: 0, merges: 0 });
+    if (!each.admitted) expect(host).toMatchObject({ lifts: 0, merges: 0 });
   });
 
   it("is the request as it was submitted in the line after the lock's command too", async () => {

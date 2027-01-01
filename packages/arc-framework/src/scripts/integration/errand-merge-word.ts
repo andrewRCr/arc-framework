@@ -1,18 +1,19 @@
 /** an Errand's merge by an approval a person gave ahead: its request, the approval it finds in the Errand's log, and its answers where none can be gone by */
 import { z } from "zod";
-import { mergeWordAskArgv, mergeWordWithdrawArgv } from "../../lib/merge-word/command-lines.js";
+import { mergeWordWithdrawArgv } from "../../lib/merge-word/command-lines.js";
 import { findStandingWord, type LoggedWord, type UnreadLogCause, type WordFailure } from "../../lib/merge-word/standing-word.js";
 import { formatConflictToken } from "../../lib/status/conflict-token.js";
 import { unreadRecordRemedy } from "../../lib/store/unread-record-remedy.js";
 import { listFew, readForHold } from "../review-gate/host-hold.js";
-import { errandResultFrame, exactRetry, type AskedErrandMerge, type ErrandMergeRun } from "./errand-merge-host.js";
+import type { AskedErrandMerge } from "./errand-merge-host.js";
 import type { CurrentErrandLog, ErrandWordLog } from "./errand-merge-word-log.js";
 import {
-  answerErrandMerge, closeLandedMerge, ErrandMergeRequestSchema, ErrandMergeResultSchema, observationFailureResult, readApprovedMerge,
-  requireOwnBranch, type ApprovedErrandMerge, type ErrandMergeDependencies, type ErrandMergeRequest, type ErrandMergeResult,
+  answerErrandMerge, closeLandedMerge, ErrandMergeRequestSchema, observationFailureResult, readApprovedMerge, requireOwnBranch,
+  sendErrandMerge, type ErrandMergeDependencies, type ErrandMergeRequest, type ErrandMergeResult,
 } from "./errand-merge.js";
-import type { FailedCondition, UnreadCondition } from "./given-ahead-answers.js";
-import { commandLine, spineRemedy } from "./spine-refusal.js";
+import { admitGivenAheadMerge, type AdmissionPorts } from "./given-ahead-admission.js";
+import { approvalNeeded, conditionsUnread } from "./given-ahead-results.js";
+import { commandLine } from "./spine-refusal.js";
 
 const { identity, approvedTarget, lane } = ErrandMergeRequestSchema.shape;
 
@@ -23,14 +24,12 @@ export const GivenAheadMergeRequestSchema = z.strictObject({
 export type GivenAheadMergeRequest = z.infer<typeof GivenAheadMergeRequestSchema>;
 
 /** what a merge given ahead needs beside what every merge does */
-export interface GivenAheadMergeDependencies extends ErrandMergeDependencies {
+export interface GivenAheadMergeDependencies extends ErrandMergeDependencies, AdmissionPorts {
   readWordLog(): Promise<ErrandWordLog>;
 }
 
 /** the approval that stands, with the log it was found in, or the answer where there is none to go by */
 type FoundWord = { readonly answer: ErrandMergeResult } | { readonly answer?: undefined; readonly word: LoggedWord; readonly log: CurrentErrandLog };
-
-const NOTHING_READ = { observedTarget: null, observedBaseOid: null };
 
 /** merge an Errand by the approval its log holds, and never without one */
 export async function mergeErrandGivenAhead(requestInput: GivenAheadMergeRequest, dependencies: GivenAheadMergeDependencies): Promise<ErrandMergeResult> {
@@ -47,7 +46,11 @@ export async function mergeErrandGivenAhead(requestInput: GivenAheadMergeRequest
   const run = { submitted, completed: completeRequest(submitted, found.word) };
   return answerErrandMerge(run, dependencies, async observing => {
     const read = await readApprovedMerge(run, observing);
-    return read.stopped ?? stopBeforeConditions(run, read);
+    if (read.stopped !== undefined) return read.stopped;
+    const admission = await admitGivenAheadMerge(run, { word: found.word, observed: found.log.observed }, read, dependencies);
+    if (admission.status !== "admitted") return admission.answer;
+    // an accepted stop fails the review condition, so a merge sent here has no accepted risk to report
+    return sendErrandMerge(read.merge, read.identity, { note: read.note }, observing);
   });
 }
 
@@ -55,12 +58,6 @@ export async function mergeErrandGivenAhead(requestInput: GivenAheadMergeRequest
 function completeRequest({ identity: errand, approvedTarget: target, lane: reviewed }: GivenAheadMergeRequest, { method, policy }: LoggedWord): ErrandMergeRequest {
   return ErrandMergeRequestSchema.parse({ schemaVersion: 1, identity: errand, approvedTarget: target, lane: reviewed,
     mergeMethod: { method, policyFingerprint: policy } });
-}
-
-/** stop where the conditions belong: their check, the entry that admits the merge, and the merge itself take this stop's place */
-function stopBeforeConditions(run: ErrandMergeRun, { merge: { target, final } }: ApprovedErrandMerge): ErrandMergeResult {
-  return conditionsUnread(run, [{ condition: "conditions", reason: "not-built", detail: "This build of ARC can't check what a merge given ahead has to meet.",
-    repair: "Update this checkout's ARC CLI to a build that checks it." }], { observedTarget: target, observedBaseOid: final.baseOid });
 }
 
 /** find the approval that stands for this merge. a log that may not be whole is answered first, since what it lacks could be what stops the approval. */
@@ -108,23 +105,4 @@ function describeWordFailure(reason: WordFailure, { submitted: { approvedTarget:
     case "other-branch": return `The approval covers another branch than ${headRef}.`;
     case "other-base": return `The approval covers a merge into another branch than ${baseRef}.`;
   }
-}
-
-/** the answer that the merge has to be asked for, whose step first ends every approval given before */
-function approvalNeeded(run: AskedErrandMerge, conditions: readonly FailedCondition[]): ErrandMergeResult {
-  return ErrandMergeResultSchema.parse({
-    ...errandResultFrame(run), state: "approval-needed", nextAction: "request-approval", conditions, coordinates: NOTHING_READ,
-    detail: "This merge can't go by an approval given ahead, so the person has to be asked for it.",
-    continuation: { kind: "remedy", remedy: spineRemedy("A merge that can't go by an approval given ahead needs the person's own answer.",
-      "Record that the person is being asked, then ask for the merge as usual", mergeWordAskArgv(run.submitted.identity.slug, "other")) },
-  });
-}
-
-/** the answer that something could not be read, which ends no approval and asks nobody */
-function conditionsUnread(run: AskedErrandMerge, conditions: readonly UnreadCondition[], coordinates: object = NOTHING_READ): ErrandMergeResult {
-  return ErrandMergeResultSchema.parse({
-    ...errandResultFrame(run), state: "conditions-unread", nextAction: "retry", conditions, coordinates,
-    detail: "Something this merge depends on could not be read, so nothing was sent and nobody has to be asked.",
-    continuation: exactRetry(run, "An approval given ahead outlives a read that failed.", "Make each repair that is named, then run the same request again"),
-  });
 }

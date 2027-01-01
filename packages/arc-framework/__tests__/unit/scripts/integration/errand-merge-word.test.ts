@@ -1,6 +1,6 @@
 /** a merge that goes by an approval given ahead: what it finds in the Errand's log, and that it never sends one without it */
 import { describe, expect, it } from "vitest";
-import { ErrandMergeResultSchema, mergeErrand, type ErrandMergeResult } from "../../../../src/scripts/integration/errand-merge.js";
+import { mergeErrand, type ErrandMergeResult } from "../../../../src/scripts/integration/errand-merge.js";
 import type { ErrandWordLog } from "../../../../src/scripts/integration/errand-merge-word-log.js";
 import type { GivenAheadMergeDependencies } from "../../../../src/scripts/integration/errand-merge-word.js";
 import { commitOf, errandLog, foreignEntry, OTHER_CLONE } from "../../../fixtures/merge-word-log.js";
@@ -41,14 +41,14 @@ describe("a log in which no approval stands", () => {
 });
 
 describe("a log in which an approval stands", () => {
-  it("stops before the lock is lifted and sends nothing, since no build checks the conditions yet", async () => {
-    const { host, request, merge } = givenAheadErrand(), result = await merge();
-    expect(ErrandMergeResultSchema.parse(result)).toMatchObject({ state: "conditions-unread", nextAction: "retry",
-      conditions: [{ condition: "conditions", reason: "not-built", detail: expect.any(String), repair: expect.any(String) }],
-      coordinates: { observedTarget: request.approvedTarget, observedBaseOid: expect.any(String) },
-      approvalAskedAgain: { status: "observed", value: 0, changed: [] } });
-    expect(printed(result)).toMatchObject({ argv: again, stdin: request });
-    expect(host).toMatchObject({ ...untouched, verdicts: 1 });
+  it("has the merge sent, by the method the approval gave it", async () => {
+    const squashing = errandLog([ENDING, ending], [WORD, { ...word, method: "squash" }]), sent: string[] = [];
+    const errand = givenAheadErrand(readLog(squashing), { method: "squash" }), { mergePinned } = errand.dependencies;
+    errand.dependencies.mergePinned = (asked, method) => { sent.push(method); return mergePinned(asked, method); };
+    expect(await errand.merge()).toMatchObject({ state: "merged", nextAction: "complete" });
+    expect(sent).toEqual(["squash"]);
+    expect(errand.reads.log).toBe(1);
+    expect(errand.host).toMatchObject({ merged: true, lifts: 1, merges: 1 });
   });
 });
 

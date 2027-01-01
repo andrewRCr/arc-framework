@@ -30,7 +30,7 @@ import {
 } from "../scripts/integration/errand-merge.js";
 import { createErrandMergeDependencies } from "../scripts/integration/errand-merge-composition.js";
 import { GivenAheadMergeRequestSchema, mergeErrandGivenAhead, type GivenAheadMergeRequest } from "../scripts/integration/errand-merge-word.js";
-import { readErrandWordLog } from "../scripts/integration/errand-merge-word-log.js";
+import { createGivenAheadMergeDependencies } from "../scripts/integration/errand-merge-word-composition.js";
 import { describeConditions } from "../scripts/integration/given-ahead-answers.js";
 import { closeMergedErrandGeneration, keepErrandLanding, readErrandGenerationClosed } from "./errand-merge-close.js";
 import { readCommandResult, type ReadingFacts } from "./command-result-reading.js";
@@ -185,8 +185,9 @@ function defaultDependencies(
         readGenerationClosed: (generation: ErrandMergeRequest["identity"]) => readErrandGenerationClosed(reads, identity, generation, interaction),
         closeGeneration: (generation: ErrandMergeRequest["identity"], landed: ConfirmedErrandLanding) =>
           closeMergedErrandGeneration(reads, root, identity, generation, landed, interaction) };
-      return "kind" in request ? mergeErrandGivenAhead(request, { ...merging,
-        readWordLog: () => readErrandWordLog({ reads, cwd: root, identity, errand: request.identity }) }) : mergeErrand(request, merging);
+      return "kind" in request
+        ? mergeErrandGivenAhead(request, createGivenAheadMergeDependencies(merging, { reads, cwd: root, identity, errand: request.identity }))
+        : mergeErrand(request, merging);
     }),
     reconcile: (root, identity, input) => command.run(() => {
       const reads = command.forCheckout(root, { readIdentity: () => Promise.resolve(SlugSchema.parse(identity)) });

@@ -783,11 +783,10 @@ export async function closeLandedMerge(run: AskedErrandMerge, dependencies: Erra
   return existing.merged ? mergedResult(run, existing.providerMergeId, dependencies, existing) : undefined;
 }
 
-async function runErrandMerge(run: ErrandMergeRun, dependencies: ErrandMergeDependencies,
-  observeAfterBaseMove = false): Promise<ErrandMergeResult> {
+async function runErrandMerge(run: ErrandMergeRun, dependencies: ErrandMergeDependencies): Promise<ErrandMergeResult> {
   const landed = await closeLandedMerge(run, dependencies);
   if (landed !== undefined) return landed;
-  const { stopped, merge, identity, closure, note } = await readApprovedMerge(run, dependencies, observeAfterBaseMove);
+  const { stopped, merge, identity, closure, note } = await readApprovedMerge(run, dependencies);
   return stopped ?? sendErrandMerge(merge, identity, { acceptedRisk: standingAcceptedRisk(closure), note }, dependencies);
 }
 
@@ -945,10 +944,15 @@ function currentBaseResult(run: ErrandMergeRun, replan: Extract<ErrandMergeFinal
   );
 }
 
+/**
+ * look once more after the base moved, with the lock back on. it never sends, whatever it finds, since what let this
+ * attempt send was read at the base as it was.
+ */
 async function reobserveErrandAfterBaseMove(run: ErrandMergeRun, dependencies: ErrandMergeDependencies,
   final: Extract<ErrandMergeFinalPlan, { status: "available" }>): Promise<ErrandMergeResult> {
   const reheld = await withReheldTarget(run, dependencies, final.target, final.baseOid, errandBaseObservationRetry(run, final));
-  return reheld.state === "merge-retry" ? runErrandMerge(run, dependencies, true) : reheld;
+  if (reheld.state !== "merge-retry") return reheld;
+  return await closeLandedMerge(run, dependencies) ?? (await readApprovedMerge(run, dependencies, true)).stopped ?? reheld;
 }
 
 function errandBaseObservationRetry(run: ErrandMergeRun,

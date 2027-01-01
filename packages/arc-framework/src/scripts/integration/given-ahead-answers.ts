@@ -6,7 +6,7 @@ import type { ConditionAnswer, GivenAheadConditions } from "./given-ahead-condit
 /** the eight conditions on the change and its host, and the one on the approval itself */
 interface MergeConditions extends GivenAheadConditions {
   readonly word: ConditionAnswer<LoggedWord["id"], WordFailure | "read-source",
-    UnreadLogCause["cause"] | "pull-refused" | "pull-failed" | "state-reported" | "pull-mismatch" | "pull-notice" | "log-unread">;
+    UnreadLogCause["cause"] | "pull-refused" | "pull-failed" | "state-reported" | "pull-mismatch" | "pull-notice" | "log-unread" | "log-changed" | "log-unwritten">;
 }
 type ConditionName = keyof MergeConditions;
 type ReasonOf<Answer, State> = Answer extends { readonly state: State; readonly reason: infer Reason extends string } ? Reason : never;
@@ -45,7 +45,8 @@ const failedConditions = {
 
 const unreadConditions = {
   word: unread("word", { unreadable: true, "open-conflict": true, "unknown-entry": true, "malformed-entry": true, "missing-ending": true,
-    "pull-refused": true, "pull-failed": true, "state-reported": true, "pull-mismatch": true, "pull-notice": true, "log-unread": true }),
+    "pull-refused": true, "pull-failed": true, "state-reported": true, "pull-mismatch": true, "pull-notice": true, "log-unread": true,
+    "log-changed": true, "log-unwritten": true }),
   settings: unread("settings", { "settings-unread": true }),
   method: unread("method", { "policy-unread": true }),
   paths: unread("paths", withoutTerms),
@@ -57,15 +58,19 @@ const unreadConditions = {
   overlap: unread("overlap", { "fetch-failed": true, "change-unread": true }),
 } satisfies Record<ConditionName, z.ZodObject>;
 
-/** stands for every condition but the word's, until this build checks them */
-const uncheckedConditions = z.strictObject({ condition: z.literal("conditions"), reason: z.literal("not-built"), detail: sentence, repair: sentence });
-
 const FailedConditionSchema = z.union(Object.values(failedConditions));
-const UnreadConditionSchema = z.union([...Object.values(unreadConditions), uncheckedConditions]);
+const UnreadConditionSchema = z.union(Object.values(unreadConditions));
 /** one condition that failed, with why */
 export type FailedCondition = z.infer<typeof FailedConditionSchema>;
 /** one condition that could not be read, with why and what to repair */
 export type UnreadCondition = z.infer<typeof UnreadConditionSchema>;
+
+/** part what the conditions answered into those that failed and those that could not be read, in their own order */
+export function sortConditions(conditions: GivenAheadConditions): { failed: FailedCondition[]; unread: UnreadCondition[] } {
+  const answers = Object.entries(conditions).map(([condition, { state, ...said }]: [string, ConditionAnswer<unknown, string, string>]) => ({ state, said: { condition, ...said } }));
+  const inState = (wanted: string): object[] => answers.filter(({ state }) => state === wanted).map(({ said }) => said);
+  return { failed: z.array(FailedConditionSchema).parse(inState("failed")), unread: z.array(UnreadConditionSchema).parse(inState("unread")) };
+}
 
 /** what the answer that the merge has to be asked for adds to any other stop */
 export const approvalNeededShape = {
