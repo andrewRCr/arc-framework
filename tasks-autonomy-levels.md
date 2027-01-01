@@ -297,27 +297,16 @@ rests on a session's word.
 - _Goal:_ An acting command cannot run under a grant that is missing, ended, suspended, replaced or another clone's,
   whether or not the session said that a grant exists.
 
-- _Shape:_ The step has a check and an entry. The check takes the act, its exact target and the generation it was given,
-  if any, and returns an admission or a refusal that names the condition and the boundary to ask. The entry is written
-  where the command admits the act or finds it admitted. Its batch observes the grant and the log at the versions the
-  check read (`checkRecordObservations`), since a write to the log alone merges with whatever arrived since. Tasks 3.2
-  to 3.4 and 4.2 call it, and the commit command does once it is always on.
-
-    - Build `test-first` (one behavior at a time):
-        - an act the grant does not list is refused, whatever its level releases, since Task 2.1's rule reads no `acts`
-        - no grant and no generation goes ahead on the person's own approval, and writes no entry unless a merge goes
-          by a merge word
-        - a standing grant and no generation refuses, and so does any generation but the one in force
-        - an unanswered stop refuses every act, apart from a commit call that carries that stop's own answer, and an
-          owed provisional decision refuses the merge
-        - where the commit command is always on, a call with no answer, with another stop's, with the right one, and
-          with the right one again
-        - with a held commit's stop and another one open, each takes its answer through `arc autonomy answer`, and the
-          commit then goes ahead on the logged one
-        - a log entry this build does not know refuses every act, with a grant or without, and logs no stop
-        - the same command goes through after each condition is repaired
-        - an act found already admitted writes a second entry with the same target
-        - a lost race on the log re-reads and refuses, and never admits twice
+- _Outcome:_ `checkAutonomyAct` and `enterAutonomyAct` (`lib/autonomy/act-check.ts`) are the one step, and
+  `act-decision.ts` holds its rule. The entry takes only what the check admitted, and is written only while the grant and
+  the log are as the check read them. No command calls the step yet.
+    - A review is checked with no target, since its launch has no ID until review stores it, and the entry takes the ID.
+      Three functions drop that ID today, and Task 3.2 has them pass it on: the local launch port's `publish`, `findRead`
+      and the `write` of `hostedLaunchWriter`.
+    - A held commit or publication goes ahead on the logged approval of a `progress` stop shown at the act's own boundary
+      and head, so a boundary has to log its stop in that form.
+    - What releases a merge, the logged answer to its merge ask (Task 4.2) and a merge word, goes in `settleMerge`. Until
+      then a merge under a standing grant is refused.
 
 ### `[ ]` **3.2 Launch each owed look under the grant and count its passes — D2.2, D2.4, D3.7**
 
