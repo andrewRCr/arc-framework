@@ -408,6 +408,20 @@ repository and for one that can merge.
   version, so an earlier edit would call for another launch and new marks. Name this in the verification report, since
   `validate-criteria.md` closes the rows when verification succeeds.
 
+- _Quality gates:_ At `44fb5b0598`, the merge gate passed: 11 checks passed and 12 were reused. Seven CI-only checks were
+  not selected and run on the pull request. The 10 end-to-end files this change edits passed (263 tests), and so did its
+  10 integration files (215 tests). Two complete code reviews ran, `independent`, and found 8 and then 5 major problems.
+  All 13 were fixed. Each round of fixes was then read, and the two reads of the later fixes left nothing above minor.
+  Review ended on an accepted stop, without a third complete review.
+
+- _Success criteria:_ 19 criteria, all met, three with a deviation. The author marked them at `44fb5b0598`. The
+  `independent` criteria reads disagreed on the first and the fourth:
+    - **First:** while a check is still running, the wait does not end early for a merge queue or a forbidden method. It
+      ends when the check does, and the next command names the queue or the method.
+    - **Fourth:** a stop's text names the first five of each kind and counts the rest. Its JSON names every one.
+    - **Twelfth:** the integration and end-to-end tests that script GitHub's answers name its merge states too, since
+      they run the GitHub adapter itself.
+
 ---
 
 ## Success Criteria
