@@ -2241,7 +2241,8 @@ Found by the audits of 5.3 and 5.4. Each at depth `medium`, a contained set of d
   criterion 2 already rule out (G3, G4), so 3.2, 3.3 and 3.7 point forward to 5.R3. A binding that reaches another's
   class call takes a class call of its own at the same value: `NESTED_CALL_LIMIT` reaches `CALL_LIMIT`'s through
   `nestedRunLimit`, so a reference to either resolves to the one call, though the two need different first classes. Set
-  aside: stating default polls as a further loss in § 4, which would leave them at an unscaled 1 s on Windows.
+  aside: stating default polls as a further loss in § 4, which would leave them at an unscaled 1 s on Windows. A21
+  narrows the rule's rejection to the poll options lint can see whole.
 - **A11, a first derivation that lowers nothing** (design; work in 5.4.R). It supersedes § 1.8 ¶2's "The first
   derivation is such a change: it sets each declaration's class from its samples, below today's value where they allow
   (§ 8.3)", § 8.3 ¶1's "It may set a class below today's value, as a reviewed lowering (1.8)", and § 8.5 ¶1's "The
