@@ -594,11 +594,11 @@ within its limit with no limit raised, and the decision record reads Accepted.
           the exceptions: a stop that only holds a commit or a push for the person, which D4 leaves out; a stop whose
           own step merges the base in, which D7 leaves out; and a wait that ends `pending / await`, whose step the
           session shows before it stops (D7).
-        - It gains `act-ready / merge-given`, which goes past the interlock to the wait, and `approval-needed`. Its step
-          that sends an invalidated request again once the change is undone is for an approval alone. A `given-ahead`
-          request takes its printed step instead.
-        - That rule covers the findings ask and the author check's ask too. Each of the three shows `offerText`
-          unchanged and takes `yes, and merge` as the answer that leads to `give`.
+        - It gains `act-ready / merge-given`, which goes past the interlock to the wait, and `approval-needed`.
+        - Step 6 says to send an invalidated request again once the change is undone. That is kept for an approval
+          alone. A `given-ahead` request takes its printed step instead.
+        - The rule to run `ask` covers the findings ask and the author check's ask too. Each of the three shows
+          `offerText` unchanged and takes `yes, and merge` as the answer that leads to `give`.
         - It loses what a result already says: how to fill in `mergeMethod`, who owns lock recovery, that the merge
           checks again, and what the base commit is not. Steps 5 and 6 repeat the most.
 
