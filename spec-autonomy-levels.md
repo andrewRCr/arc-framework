@@ -623,7 +623,8 @@ grant.
 - **Every ask of a run is a stop in this log,** whichever command or workflow composes it (A11). One that no boundary
   makes, such as a findings ask, is logged with `arc autonomy note` before the person sees it. The verb returns what
   goes above that ask: the level, what is owed, that a merge given ahead has ended, and the span's range with any work
-  not yet committed (D2.7; A26). The reply is logged with `arc autonomy answer` before the session acts on it.
+  not yet committed (D2.7; A26). The reply is logged with `arc autonomy answer` before the session acts on it. D2.9
+  names the one exception, a recovery stop that cannot be logged (A29).
 - **A provisional decision leads the next ask,** and is owed until the person confirms or reverses it. No merge goes
   ahead before then (D2.4).
 - **A reversal is direction, like any answer, and nothing is owed after it.** The session carries it out and logs what
@@ -1682,6 +1683,9 @@ term.
     close entry names what landed.
 40. (A23) The act entry of a merge given ahead holds one ID or one count for each condition both of its steps share,
     and is written only once every condition has passed. An Errand whose log holds only an ending gets a close entry too.
+41. (A29) Where a recovery stop on a granted Errand cannot be logged, because recovery cannot identify the work item,
+    the session says so when it asks. The person's answer then counts as it does today. Every other ask of the run is
+    logged as criterion 35 says.
 
 This design alone does not make every granted Errand run without a stop. Two later changes do: the release of review
 rounds that have findings, and the commit command that is always on. From the same sample, up to about 4 in 10 granted
@@ -1761,5 +1765,8 @@ None blocks the build. Each is implementation detail this design leaves open.
 - **A28** — 2027-01-01 — design: only the open judges a queued approval, and one rule covers every ask of a run.
   _Supersedes:_ D2.4; D2.9; D3.5; D4.2. _Trigger:_ pass 3 fix check 2 review. _Work:_ generate-tasks. _Revalidated:_
   pending → verify-design-unit.
+- **A29** — 2027-01-01 — spec-depth: a criterion for a recovery stop that cannot be logged. _Supersedes:_ D2.5;
+  criterion 35. _Trigger:_ pass 3 fix check 3 review. _Work:_ generate-tasks. _Revalidated:_ pending →
+  verify-design-unit.
 
 ---
