@@ -26,4 +26,14 @@ protection. `AUTONOMY_COORDINATES` names them all, and a logged suspension takes
 needs a live reading in `coordinates.ts`. A suspension in the log stands until a `resumed` change names it, also once
 everything is back as it was.
 
+`span.ts` reads what a stop asks about: the commits since the last answered stop, the grant's starting commit or the
+place review starts the change, and the uncommitted work apart. Only the last of those fetches the base. The answered
+stop is the one whose head is nearest in the branch's history, since neither an entry's time nor its place says which
+came last.
+
+`stop-report.ts` is pure and gives that span, the log and the caller's own facts as the text for the person: whole for a
+stop, or as the part above an ask composed elsewhere. It shows log entries past the last answered stop only where one
+clone alone has written the log. Elsewhere it shows them all, since a sync can put an unseen entry before a stop. Text
+from commits, files and the log is set so that it can't read as the report's own.
+
 The stored records and their codecs are in `src/lib/store/kinds/autonomy/` and `src/lib/store/kinds/autonomy-log/`.
