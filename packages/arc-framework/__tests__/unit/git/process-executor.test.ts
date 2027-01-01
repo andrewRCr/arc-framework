@@ -261,6 +261,16 @@ describe("local-only object access", () => {
       ["--no-lazy-fetch", "-c", "status.showUntrackedFiles=normal", "worktree", "remove", "/checkout"], ["worktree", "remove", "/checkout"]]);
   });
 
+  it("counts every changed submodule by a flag of the command itself, which outranks each submodule's own setting", async () => {
+    execaMock.mockResolvedValue({ stdout: "", stderr: "" });
+    await createExecaGitExec()("git", ["status", "--porcelain", "--", "vendor"], { untrackedFiles: "shown", submodules: "shown" });
+    await createExecaGitExec()("git", ["-c", "core.quotePath=false", "diff", "main", "--name-only"], { submodules: "shown" });
+    expect(execaMock.mock.calls.map(([, args]) => args)).toEqual([
+      ["-c", "status.showUntrackedFiles=normal", "status", "--ignore-submodules=none", "--porcelain", "--", "vendor"],
+      ["-c", "core.quotePath=false", "diff", "--ignore-submodules=none", "main", "--name-only"],
+    ]);
+  });
+
   it("pairs the Git global option and environment guard for stdin-fed output", async () => {
     execaMock.mockImplementation(async (_command, args, options) => {
       if (

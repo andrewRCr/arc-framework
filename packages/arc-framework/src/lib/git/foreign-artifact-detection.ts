@@ -22,7 +22,7 @@
 
 import type { StoreInFlightEntry } from "./in-flight-store.js";
 import type { GitExec } from "./exec.js";
-import { isGitProcessError } from "./process-error.js";
+import { readWorkPaths, resolveRefSha, type PlacesRead, type UnreadPlace, type WorkPlaces } from "./in-flight-paths.js";
 import { SlugSchema } from "../kernel/index.js";
 import { resolveArcPath } from "../layout/index.js";
 import { canonicalLocalPath } from "../local-path-identity.js";
@@ -62,6 +62,8 @@ export interface OverlapCandidateEntry {
   marks?: readonly InFlightEntryMark[];
   /** Scheduling-axis classification; parked entries are ignored by the advisory detector. */
   scheduling?: InFlightScheduling | "paused";
+  /** other places this clone holds the item's work, read beside its branch and checkout */
+  also?: WorkPlaces;
 }
 
 /** The roster-shaped in-flight input — local roster or oracle projection. */
@@ -152,12 +154,6 @@ export interface ForeignArtifactDetectionResult {
   notes?: string[];
 }
 
-interface PathProbeResult {
-  matchedPaths: string[];
-  indeterminate?: boolean;
-  reason?: ForeignArtifactIndeterminateProbe["reason"];
-}
-
 const SELF_EXCLUSION_FALLBACK_NOTE =
   "Originating design unit name was unavailable; self-exclusion fell back to worktree/meta path matching.";
 
@@ -192,7 +188,7 @@ function isUnshippedWorkUnit(entry: OverlapCandidateEntry): boolean {
 }
 
 /** An unshipped work unit, or an Errand, whose branch is still to merge. */
-function isOverlapCandidate(entry: OverlapCandidateEntry): boolean {
+export function isOverlapCandidate(entry: OverlapCandidateEntry): boolean {
   return isUnshippedWorkUnit(entry) || entry.errand !== undefined;
 }
 
@@ -269,37 +265,30 @@ export async function detectForeignArtifactOverlap(
     }
     candidates.push(entry);
   }
-  const baseSha = candidates.some((entry) => entry.branch !== undefined) ? await tryResolveRefSha(exec, baseBranch) : null;
-
+  const reads = await readCandidatePaths({ exec, candidates, targetPaths, baseBranch, snapshot });
   const overlaps: ForeignArtifactOverlap[] = [];
   const indeterminate: ForeignArtifactIndeterminateProbe[] = [];
-  for (const entry of candidates) {
-    const committed = entry.branch === undefined ? { matchedPaths: [] }
-      : await committedMatches(exec, baseSha ?? baseBranch, entry.branch, targetPaths, snapshot);
-    // A worktree-less entry has no checkout edits to probe, so committed is all.
-    const uncommitted = entry.worktreePath === undefined
-      ? { matchedPaths: [] }
-      : await uncommittedMatches(exec, entry.worktreePath, targetPaths);
-    const matched = targetPaths.filter(
-      (target) => committed.matchedPaths.includes(target) || uncommitted.matchedPaths.includes(target),
-    );
-    if (committed.indeterminate === true || uncommitted.indeterminate === true) {
+  for (const [index, entry] of candidates.entries()) {
+    const read = reads[index] ?? { paths: [], unread: [] };
+    const matchedPaths = [...read.paths];
+    const reason = indeterminateReason(entry, read.unread);
+    if (reason !== undefined) {
       indeterminate.push({
         ...candidateIdentity(entry),
         ...(entry.worktreePath !== undefined ? { worktreePath: entry.worktreePath } : {}),
         ...(entry.remoteOnly !== undefined ? { remoteOnly: entry.remoteOnly } : {}),
-        matchedPaths: matched,
-        reason: committed.reason ?? uncommitted.reason ?? "uncommitted-probe-disagreement",
+        matchedPaths,
+        reason,
       });
       continue;
     }
-    if (matched.length > 0) {
+    if (matchedPaths.length > 0) {
       overlaps.push({
         ...candidateIdentity(entry),
         ...(entry.owner === undefined ? {} : { owner: entry.owner }),
         ...(entry.worktreePath !== undefined ? { worktreePath: entry.worktreePath } : {}),
         ...(entry.remoteOnly !== undefined ? { remoteOnly: entry.remoteOnly } : {}),
-        matchedPaths: matched,
+        matchedPaths,
       });
     }
   }
@@ -312,44 +301,46 @@ export async function detectForeignArtifactOverlap(
   };
 }
 
-/** Target paths an in-flight branch changed (committed) vs. the base, by prefix. */
-async function committedMatches(
-  exec: GitExec,
-  baseSha: string,
-  branch: string,
-  targetPaths: string[],
-  snapshot?: InFlightInputSnapshot,
-): Promise<PathProbeResult> {
-  try {
-    const candidateSha = snapshot?.refs[branch]?.trim() || await resolveRefSha(exec, branch);
-    const { stdout } = await exec("git", [
-      "diff",
-      `${baseSha}...${candidateSha}`,
-      "--name-only",
-      "-z",
-      "--no-renames",
-      "--",
-      ...targetPaths,
-    ], { preserveOutput: true });
-    const changed = stdout.split("\0").filter((file) => file !== "");
+/**
+ * read each candidate's paths at every place it names: its branch, its checkout and whatever `also` adds.
+ *
+ * @param options.baseBranch - the base ref, resolved once for every candidate
+ * @returns one answer for each candidate, in the order given
+ */
+export async function readCandidatePaths(options: {
+  exec: GitExec; candidates: readonly OverlapCandidateEntry[]; targetPaths: readonly string[]; baseBranch: string; snapshot?: InFlightInputSnapshot;
+}): Promise<PlacesRead[]> {
+  const { exec, candidates, snapshot } = options;
+  const hasTip = candidates.some((entry) => entry.branch !== undefined || (entry.also?.tips.length ?? 0) > 0);
+  const baseSha = hasTip ? await tryResolveRefSha(exec, options.baseBranch) : null;
+  const items = candidates.map((entry): WorkPlaces => {
+    const sha = entry.branch === undefined ? undefined : snapshot?.refs[entry.branch]?.trim();
     return {
-      matchedPaths: targetPaths.filter((target) => changed.some((file) => underPath(file, target))),
+      tips: [
+        ...(entry.branch === undefined ? [] : [{ ref: entry.branch, ...(sha === undefined || sha === "" ? {} : { sha }) }]),
+        // a commit that is the base itself changes nothing against it
+        ...(entry.also?.tips ?? []).filter((tip) => tip.sha !== baseSha),
+      ],
+      checkouts: [...(entry.worktreePath === undefined ? [] : [entry.worktreePath]), ...(entry.also?.checkouts ?? [])],
     };
-  } catch {
-    return {
-      matchedPaths: [],
-      indeterminate: true,
-      reason: "committed-probe-unresolved",
-    };
-  }
+  });
+  return readWorkPaths({ exec, base: baseSha ?? options.baseBranch, targetPaths: options.targetPaths, items });
 }
 
-/** Resolve a ref to a commit SHA once so later probes operate on immutable inputs. */
-async function resolveRefSha(exec: GitExec, ref: string, cwd?: string): Promise<string> {
-  const { stdout } = await exec("git", ["rev-parse", "--verify", ref], cwd === undefined ? undefined : { cwd });
-  const sha = stdout.trim().split(/\s+/u)[0] ?? "";
-  if (sha === "") throw new Error(`Unable to resolve ref: ${ref}`);
-  return sha;
+/**
+ * name the doubt left by an entry's own branch or checkout, and raise a checkout that can't be read. this result has no
+ * place for a doubt about the places `also` adds or about hidden edits; a caller that needs those reads the paths itself
+ */
+function indeterminateReason(entry: OverlapCandidateEntry, unread: readonly UnreadPlace[]): ForeignArtifactIndeterminateProbe["reason"] | undefined {
+  const own = unread.filter((place) => "ref" in place ? place.ref === entry.branch : place.checkout === entry.worktreePath);
+  const broken = own.find((place) => place.reason === "checkout-unreadable");
+  if (broken !== undefined && "error" in broken) throw broken.error;
+  for (const { reason } of own) {
+    if (reason === "tip-unreadable") return "committed-probe-unresolved";
+    if (reason === "checkout-changed") return "uncommitted-probe-disagreement";
+    if (reason === "merge-in-progress") return reason;
+  }
+  return undefined;
 }
 
 async function tryResolveRefSha(exec: GitExec, ref: string): Promise<string | null> {
@@ -358,66 +349,6 @@ async function tryResolveRefSha(exec: GitExec, ref: string): Promise<string | nu
   } catch {
     return null;
   }
-}
-
-/** Target paths with uncommitted edits in the in-flight WU's own worktree, by prefix. */
-async function uncommittedMatches(
-  exec: GitExec,
-  worktreePath: string,
-  targetPaths: string[],
-): Promise<PathProbeResult> {
-  const headBefore = await resolveRefSha(exec, "HEAD", worktreePath);
-  const mergingBefore = await hasMergeInProgress(exec, worktreePath);
-  const first = mergingBefore ? [] : await readUncommittedPaths(exec, worktreePath, targetPaths);
-  const mergingBetween = !mergingBefore && await hasMergeInProgress(exec, worktreePath);
-  const second = mergingBefore || mergingBetween ? [] : await readUncommittedPaths(exec, worktreePath, targetPaths);
-  if (mergingBefore || mergingBetween || await hasMergeInProgress(exec, worktreePath)) {
-    // A merge index includes incoming changes that status cannot attribute to this work unit.
-    return { matchedPaths: [], indeterminate: true, reason: "merge-in-progress" };
-  }
-  if (!sameStrings(first, second) || headBefore !== await resolveRefSha(exec, "HEAD", worktreePath)) {
-    return {
-      matchedPaths: [],
-      indeterminate: true,
-      reason: "uncommitted-probe-disagreement",
-    };
-  }
-  return {
-    matchedPaths: targetPaths.filter((target) => first.some((file) => underPath(file, target))),
-  };
-}
-
-async function hasMergeInProgress(exec: GitExec, worktreePath: string): Promise<boolean> {
-  try {
-    await exec("git", ["rev-parse", "--verify", "--quiet", "MERGE_HEAD"], { cwd: worktreePath });
-    return true;
-  } catch (error) {
-    if (isGitProcessError(error) && error.kind === "nonzero-exit" && error.exitCode === 1) return false;
-    throw error;
-  }
-}
-
-async function readUncommittedPaths(
-  exec: GitExec,
-  worktreePath: string,
-  targetPaths: string[],
-): Promise<string[]> {
-  const { stdout } = await exec(
-    "git",
-    ["status", "--porcelain", "-z", "--no-renames", "--", ...targetPaths],
-    { cwd: worktreePath, preserveOutput: true, untrackedFiles: "shown" },
-  );
-  // reporting a rename as a deletion and an addition keeps both paths visible
-  return [...new Set(stdout.split("\0").filter((entry) => entry !== "").map((entry) => entry.slice(3)))].sort();
-}
-
-function sameStrings(left: readonly string[], right: readonly string[]): boolean {
-  return left.length === right.length && left.every((value, index) => value === right[index]);
-}
-
-/** True when `file` is at or beneath `target` (path-prefix match). */
-function underPath(file: string, target: string): boolean {
-  return file === target || file.startsWith(target.endsWith("/") ? target : `${target}/`);
 }
 
 /**

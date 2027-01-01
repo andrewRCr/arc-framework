@@ -13,7 +13,7 @@ import { finished } from "node:stream/promises";
 import type { InteractionContext } from "../command-input/interaction-context.js";
 import type { GitBatchReadScope } from "./batch-reader.js";
 import type { RawGitExec } from "./exec.js";
-import { PUSH_GATE_ID_VARIABLE, type GitExec, type GitExecInput, type GitExecOptions } from "./exec.js";
+import { gitSubcommandIndex, PUSH_GATE_ID_VARIABLE, type GitExec, type GitExecInput, type GitExecOptions } from "./exec.js";
 import { gitExecutable } from "./executable.mjs";
 import { ensureRepositoryLongPaths, withLongPathsHint, worktreeChange } from "./long-paths.js";
 import { runCancelableGitProcess } from "./process-cancellation.js";
@@ -148,6 +148,12 @@ function configCallEnvironment(environment: NodeJS.ProcessEnv): NodeJS.ProcessEn
   }));
 }
 
+/** a submodule's own ignore setting outranks every -c setting, so only the command's flag counts it */
+function withSubmodulesShown(args: readonly string[]): string[] {
+  const afterSubcommand = gitSubcommandIndex(args) + 1;
+  return [...args.slice(0, afterSubcommand), "--ignore-submodules=none", ...args.slice(afterSubcommand)];
+}
+
 // run one Git or other command with captured output, as every captured-output call does
 function createCapturedGitRun(maxBuffer: number, environment: NodeJS.ProcessEnv | undefined): GitExec {
   const boundEnvironment = environment === undefined ? undefined : { ...environment };
@@ -173,7 +179,7 @@ function createCapturedGitRun(maxBuffer: number, environment: NodeJS.ProcessEnv 
     const effectiveArgs = [
       ...(options?.objectAccess === "local-only" ? ["--no-lazy-fetch"] : []),
       ...(options?.untrackedFiles === "shown" ? ["-c", "status.showUntrackedFiles=normal"] : []),
-      ...args,
+      ...(options?.submodules === "shown" ? withSubmodulesShown(args) : args),
     ];
     const executable = command === "git" ? gitExecutable(env) : command;
     try {
