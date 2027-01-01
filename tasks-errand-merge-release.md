@@ -235,18 +235,11 @@ merges give the replay's verdicts, and the reviewed Errands give the same verdic
 - _Goal:_ The built conditions decide the 70 recorded merges as the replay did, so the evidence the step rests on is
   about this code.
 
-    - The committed table has one row for each merge: its merge commit; its asks in order, each with its kind as the
-      notes name it, the head its answer left and whether that answer gave the word; and the verdict expected, with what
-      stops it. It holds nothing anyone said.
-    - The rows are in `notes-errand-merge-release.md` § The replay's 70 merges, which says how to read them. They are
-      copied from there before the test first runs, and never rebuilt from the totals.
-    - The test builds a log from a row's asks and reads the word through Task 1.2's rule, and the paths and size through
-      Task 3.1's reads of the recorded commits. It uses this repository's list from the spec's Rollout.
-    - It sits in the integration tier, whose jobs check out full history. The unit job does not.
-    - It expects 37 to pass, 24 to stop on a path, 2 on size and 7 on the word. #1586 stops on a path as well as its
-      size: its 172 files are read from Git, where the host's list ends at 100.
-    - A verdict that differs is a finding about the code or the table. Trace it before changing either, and never change
-      the expected verdict to match.
+- _Outcome:_ `recorded-merge-verdicts.test.ts` gives all 70 merges the replay's verdict, through Task 3.4's function
+  for paths and size and Task 1.2's rule for the word. The table is `fixtures/recorded-merges.ts`, copied from the
+  notes and compared back row by row. It does not pin two things: any limit from 287 to 440 gives the same verdicts,
+  and five of the nine patterns decide no merge alone (`*hooks*`, `*release/*`, `*migrat*`, `*DEV-RULES*`,
+  `*arc-checks*`).
 
 ### `[ ]` **3.6 Compare the conditions with an independent reading of ten reviewed Errands — D8**
 
