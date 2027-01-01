@@ -125,27 +125,13 @@ answers for each state D2.3 names.
   `arc autonomy show` all call it, and none reads the records another way.
 
     - `[ ]` **1.6.a Compare the coordinates and rank the states**
-        - The coordinates are the terms D2.2 marks as suspending, and the ceiling and `branch.protection`, both read
-          live. Of who reviews, only the configured sources are compared. No record holds the source a person chose,
-          and a request's `invocation` also carries one that a command filled in (`followUp`). The clone is the ID
-          `getOrCreateMachineId` gives. This read never creates one, and a clone that has none is not the one the grant
-          names.
-        - For a grant that came through a start, the concern is compared with the version of the description that the
-          start wrote, and never with the entry's own (Task 5.2). For one given on an open Errand, it is the claim's
-          intent and the description's version as they then stood.
-        - The read writes nothing. The first boundary or acting command that finds a changed coordinate logs the
-          suspension.
-        - Build `test-first` (one behavior at a time):
-            - each coordinate changed gives a suspension that names it, the ceiling, protection that is no longer full
-              and an entry linked to an Errand that had none included
-            - a suspension already in the log stands after the coordinate changes back, until a resume answers it
-            - a change the grant made itself, such as the change request it opened, is no change
-            - a moved head, a moved base, a changed pass ceiling, a changed review strictness and a request that names
-              another configured source suspend nothing
-            - an end in the log ends the grant it names, whichever version of the grant the store kept
-            - a claim ID other than the live record's is no grant
-            - another identity in the same clone reads as another clone
-            - a grant in conflict and one this build cannot read each release nothing and say how to go on
+        - `readAutonomyStanding` (`lib/autonomy/read-standing.ts`) gives the state, the changed coordinates, whether this
+          clone runs the grant, what is owed, and the stored records with their versions. Its `release` holds the
+          generation an act can run under, and is null wherever the grant releases nothing in this clone. Each
+          suspending term of `GRANT_TERMS` has a live reading, and `AUTONOMY_COORDINATES` names everything that can
+          suspend a grant. Finding no grant takes one Git process, and comparing a standing one takes three.
+        - No record in a clone holds the number of the Errand's change request. So the read takes the grant's own as
+          unchanged, and the commands that get the request from the host compare it (Tasks 3.3 and 4.2).
 
     - `[ ]` **1.6.b Carry a grant and its log through a sync, a conflict and the archive**
         - Two test clones write, sync in either order, conflict on a grant (`reconcileSyncRecords`), discard the
@@ -419,6 +405,8 @@ rests on a session's word.
 
     - `arc review change-request open` calls Task 3.1's step in `openFromCheckout`, and records the request it opened as
       the grant's coordinate. That is no change to the grant, so its generation stays.
+    - Where the request it finds is not the one the grant names, the grant is suspended by its `publication`, which no
+      read of the clone alone can see (Task 1.6).
     - `listByHead` asks the host for no head repository. The lookup gains it, as `confirmLocalCandidate` reads
       `isCrossRepository`.
     - The push it asks for follows Task 2.1's rule under a grant, in place of `requiresApproval`.
@@ -510,6 +498,8 @@ stops and goes on again after a review with findings, a suspension and a compact
     - Once the log shows that the Errand has had a grant, the merge goes ahead only on the logged answer to the merge
       ask for that exact merge request. This check is built here whether or not the first step of the merge given ahead
       has landed, and that step's asks read it. Task 5.5 adds the merge given with a queue.
+    - A merge request whose change request is not the one the grant names suspends the grant by its `publication`, as in
+      Task 3.3.
     - Build `test-first` (one behavior at a time):
         - a merge refused while a riding decision is owed, then made after its answer
         - a reversal gives no merge, and the ask that follows the correction leads with it, where the choice was
