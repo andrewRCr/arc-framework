@@ -132,11 +132,11 @@ _Mode:_ `slice` through Phase 4 — closes on one open Errand run under a grant 
   the change that makes one always on sets it. `describeAutonomyLevel` gives the words every surface shows. At `task` the
   next stop reads "the end of this step", since an Errand has no tasks.
 
-### `[ ]` **2.2 Raise a grant only on an answer to its exact text — D1.4, D2.6, D2.8**
+### `[x]` **2.2 Raise a grant only on an answer to its exact text — D1.4, D2.6, D2.8**
 
 - _Goal:_ No grant exists that a person did not answer for, and the text they answered shows every term it holds.
 
-    - `[ ]` **2.2.a Compose the confirmation and its ID**
+    - `[x]` **2.2.a Compose the confirmation and its ID**
         - `composeConfirmation` (`lib/autonomy/confirmation.ts`) is pure, and takes an open Errand or named queue entries.
           Each term of `GRANT_TERMS` has words of its own, and a new one does not compile without them. The ID covers the
           text, the terms and the generation that the answer would replace. Words from a person or a record are quoted so
@@ -144,7 +144,7 @@ _Mode:_ `slice` through Phase 4 — closes on one open Errand run under a grant 
         - The pre-flight is beside the text and outside the ID. A verb that a run calls needs a line in `runCommands`
           (`preflight.ts`).
 
-    - `[ ]` **2.2.b Give the grant with `arc autonomy set`**
+    - `[x]` **2.2.b Give the grant with `arc autonomy set`**
         - `arc autonomy set merge-ready` returns the text, or writes the grant and its entry on the ID of that exact text
           (`lib/autonomy/raise.ts`). `replaceAutonomyGrant` is the one way to write an Errand's grant, and now takes the
           log with it in one batch. Where a record changed before the write, the person is asked again and nothing is
