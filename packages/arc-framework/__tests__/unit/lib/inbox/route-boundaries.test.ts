@@ -27,12 +27,12 @@ describe("routing boundaries", () => {
     const h = createInboxHarness(); const primary = await h.workUnit("other", "someone-else", "active", entry()); await h.inbox("project", "");
     const row = await first(h, primary.reference.owner.name);
     expect(await routeEntry({ entryId: row.id, from: primary.reference.owner.name, expectedVersion: row.version, to: "project" }, h.context)).toMatchObject({ state: "refused", reason: expect.stringContaining("someone-else"), remedy: { text: expect.stringContaining("stdin") } });
-    expect((await routeEntry({ to: "project", content: row.raw.replace(/^- _Id:_.*\n?/mu, "") }, h.context)).state).toBe("routed");
+    expect((await routeEntry({ to: "project", content: row.raw }, h.context)).state).toBe("routed");
   });
-  it("refuses an unrelated held ID and then inserts a newly identified copy", async () => {
+  it("refuses an unrelated held ID and then adds its text under an ID of its own", async () => {
     const h = createInboxHarness(); await h.inbox("personal"); await h.inbox("project", entry("12345678", "Unrelated")); const row = await first(h);
-    expect(await routeEntry({ entryId: row.id, from: "personal", expectedVersion: row.version, to: "project" }, h.context)).toMatchObject({ state: "refused", reason: expect.stringContaining("Unrelated"), remedy: { text: expect.stringContaining("without _Id:_") } });
-    expect((await routeEntry({ to: "project", content: row.raw.replace(/^- _Id:_.*\n?/mu, "") }, h.context)).state).toBe("routed");
+    expect(await routeEntry({ entryId: row.id, from: "personal", expectedVersion: row.version, to: "project" }, h.context)).toMatchObject({ state: "refused", reason: expect.stringContaining("Unrelated"), remedy: { text: expect.stringContaining("as a new entry, which gets an ID of its own") } });
+    expect((await routeEntry({ to: "project", content: row.raw }, h.context)).state).toBe("routed");
   });
   it.each(["Integrating", "completed", "ended-errand"])("refuses %s and then routes to an inbox", async (state) => {
     const h = createInboxHarness(); await h.inbox("personal"); await h.inbox("project", "");

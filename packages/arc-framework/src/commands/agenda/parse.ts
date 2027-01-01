@@ -1,5 +1,6 @@
 /** Pure acquisition and refusal of session agenda signals and recorded decisions. */
 
+import { resolveInboxEntryOperand } from "../../lib/inbox-entry-operand.js";
 import type { AgendaAnswers, AgendaSignals } from "./schema.js";
 import { AgendaCommandInputSchema, type AgendaCommandInput } from "./input.js";
 
@@ -48,6 +49,13 @@ function validateSignals(input: AgendaCommandInput): AgendaRefusal | null {
   if (input.isolate && input.errand === undefined) {
     return refused(["--isolate"], "Add --errand when using --isolate, or remove --isolate.").refusal;
   }
+  if (input.projectInbox && (input.errand !== true || input.next)) {
+    return refused(["--errand", "--project-inbox"], "Use --project-inbox with bare --errand by itself.").refusal;
+  }
+  if (input.expectedVersion !== undefined) {
+    try { resolveInboxEntryOperand({ stateOffBranch: true, literal: typeof input.errand === "string" ? input.errand : undefined }); }
+    catch { return refused(["--errand", "--expected-version"], "Use --expected-version with a qualified inbox entry named by --errand.").refusal; }
+  }
   return null;
 }
 
@@ -56,6 +64,8 @@ function acquireSignals(input: AgendaCommandInput): AgendaSignals {
   if (input.seed !== undefined) signals.seed = input.seed;
   if (input.plan !== undefined) signals.plan = input.plan;
   if (input.errand !== undefined) signals.errand = input.errand;
+  if (input.expectedVersion !== undefined) signals.expectedVersion = input.expectedVersion;
+  if (input.projectInbox !== undefined) signals.projectInbox = input.projectInbox;
   if (input.next !== undefined) signals.next = input.next;
   if (input.isolate !== undefined) signals.isolate = input.isolate;
   if (input.start !== undefined) signals.start = input.start;

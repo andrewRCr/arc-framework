@@ -19,6 +19,9 @@ import { writeRefRecord, batchRefRecords } from "./write.js";
 import { historyRefRecord } from "./history.js";
 import { changesRefRecords } from "./changes.js";
 import { lookupRefRecord, lookupRefSlugs } from "./lookup.js";
+import { readRefOpenWork } from "./open-work.js";
+import { readRefPastRemovals } from "./past-removals.js";
+import { readRefPastVersion } from "./past-version.js";
 import { pushRefStore } from "./push.js";
 import { pullRefStore } from "./pull.js";
 import { readSourceContext } from "./read-source-namespace.js";
@@ -151,6 +154,9 @@ function refReadOperations(context: RefBackendContext,
     history: (input) => read((reader) => historyRefRecord(reader, input)),
     changes: (input) => read((reader) => changesRefRecords(reader, input)),
     lookup: (input) => read((reader) => lookupRefRecord(reader, input)),
+    openWork: () => read(readRefOpenWork),
+    pastRemovals: (input) => read((reader) => readRefPastRemovals(reader, input)),
+    pastVersion: (input) => read((reader) => readRefPastVersion(reader, input)),
   };
 }
 

@@ -42,6 +42,19 @@ describe("base-drift register composition", () => {
     expect(result.text).toContain("typed checkpoint decides whether integration proceeds, reconciles, or stops");
   });
 
+  it("names a shared file a check settled, and says why one was not", () => {
+    const shared = { status: "available" as const, regenerablePaths: [] };
+    const settled = composeBaseDriftRegister("main", 4, complete,
+      { ...shared, substantivePaths: [], settledPaths: [{ path: "sums.txt", check: "sums" }] }, "disjoint");
+    expect(settled.kind).toBe("calm");
+    expect(settled.text).toContain("Both sides changed `sums.txt`: Git combines them, and `sums` passes on the result.");
+    const unsettled = composeBaseDriftRegister("main", 4, complete,
+      { ...shared, substantivePaths: ["sums.txt"], unsettledDetail: "sums did not pass on the combined result." }, "overlapping");
+    expect(unsettled.kind).toBe("attention");
+    expect(unsettled.text).toContain("substantive overlap: `sums.txt`");
+    expect(unsettled.text).toContain("sums did not pass on the combined result.");
+  });
+
   it("degrades when overlap could not be established", () => {
     const result = composeBaseDriftRegister(
       "main",

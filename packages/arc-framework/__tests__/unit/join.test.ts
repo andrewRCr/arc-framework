@@ -242,7 +242,7 @@ describe("runJoin", () => {
 
     const execCalls = (io.exec as ReturnType<typeof vi.fn>).mock.calls as [string, string[]][];
     const toolsCall = execCalls.find(
-      (c) => c[1]?.includes("arc.tools"),
+      (c) => c[1]?.includes("arc.tools") && c[1].includes("--local"),
     );
     expect(toolsCall).toBeDefined();
     expect(toolsCall![1]).toEqual(["config", "--local", "arc.tools", "claude"]);
@@ -423,6 +423,8 @@ describe("buildPostJoinMessage", () => {
       tools: ["claude"],
       identity: "andrew",
       stateOffBranch: false,
+      removedSkills: [],
+      keptSkills: [],
       ...overrides,
     };
   }

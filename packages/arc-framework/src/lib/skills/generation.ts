@@ -6,8 +6,8 @@
  * to disk. also handles codex YAML supplement generation.
  */
 
-import { join, dirname } from "node:path";
-import { lstat, realpath, rmdir, unlink } from "node:fs/promises";
+import { basename, join, dirname } from "node:path";
+import { lstat, realpath, rmdir, stat, unlink } from "node:fs/promises";
 import {
   ensureDir,
   type WriteFileFn, type MkdirFn,
@@ -186,6 +186,8 @@ async function skillWasModified(path: string, source: string, io: SkillGeneratio
  *
  * creates directories as needed and writes each output file. used by both
  * init and update commands after `generateSkills()` produces the output set.
+ * a skill linked to the project's own source is left alone, since it already
+ * loads that source and a write would replace any edits there.
  *
  * @param result - skill generation result from `generateSkills()`
  * @param cwd - repository root
@@ -200,9 +202,17 @@ export async function writeSkillOutputs(
 ): Promise<void> {
   for (const output of result.outputs) {
     const dest = join(cwd, output.path);
+    const source = join(cwd, ".arc", "system", ".internal", "skills", basename(dirname(dest)), basename(dest));
+    if (await isSameFile(dest, source)) continue;
     await ensureDir(dirname(dest), mkdirFn);
     await writeFn(dest, output.content);
   }
+}
+
+/** whether both paths lead to one existing file, through any kind of link */
+async function isSameFile(path: string, other: string): Promise<boolean> {
+  const [left, right] = await Promise.all([path, other].map((file) => stat(file, { bigint: true }).catch(() => undefined)));
+  return left !== undefined && right !== undefined && left.dev === right.dev && left.ino === right.ino;
 }
 
 /**
@@ -235,6 +245,7 @@ export interface SkillRemovalIO {
  * removes the skill's directories when empty and preserves any other files.
  *
  * @param targetDirs - skill directories to clean (relative to cwd)
+ * @param usedCopies - copies to leave alone, from `usedSkillCopies`
  * @returns paths relative to the repository root for skills whose files were removed
  */
 export async function removeArcSkills(
@@ -242,8 +253,10 @@ export async function removeArcSkills(
   cwd: string,
   io: SkillRemovalIO,
   skillNames: readonly string[],
+  usedCopies: ReadonlySet<string> = new Set(),
 ): Promise<string[]> {
   const removed: string[] = [];
+  const root = await resolvedPath(cwd);
 
   for (const dir of targetDirs) {
     for (const skillName of skillNames) {
@@ -255,13 +268,18 @@ export async function removeArcSkills(
       } catch {
         continue;
       }
+      // a linked skill or folder leads to the canonical skills or another tool's copies
+      if (await resolvedPath(skillDir) !== join(root, dir, skillName)) continue;
+      if (usedCopies.has(await resolvedPath(skillMdPath))) continue;
 
       // remove known files (SKILL.md + optional codex supplement)
       await safeRemove(io.unlink, skillMdPath);
-      await safeRemove(io.unlink, join(skillDir, "agents", "openai.yaml"));
-
-      // remove empty subdirectories (agents/, then the skill dir itself)
-      await safeRemove(io.rmdir, join(skillDir, "agents"));
+      const agentsDir = join(skillDir, "agents");
+      // a linked settings folder leads to settings kept elsewhere
+      if (await resolvedPath(agentsDir) === join(root, dir, skillName, "agents")) {
+        await safeRemove(io.unlink, join(agentsDir, "openai.yaml"));
+        await safeRemove(io.rmdir, agentsDir);
+      }
       await safeRemove(io.rmdir, skillDir);
 
       removed.push(join(dir, skillName));
@@ -283,56 +301,110 @@ export async function removeRetiredSkillCopies(options: RetiredSkillCopiesOption
   const { cwd, tools, existingSkillDirs, retiredSkills, readFile } = options;
   if (retiredSkills.size === 0) return [];
 
-  const targets = new Set([
-    ...resolveSkillTargets(tools, existingSkillDirs).map(({ skillDir }) => skillDir),
-    ...resolveSkillTargets(tools, []).map(({ skillDir }) => skillDir),
-  ]);
+  const { kept } = await removeUnchangedSkillCopies({
+    cwd, skillDirs: writtenSkillDirs(tools, existingSkillDirs), readFile,
+    installedHashes: new Map([...retiredSkills].map(([name, hash]) => [name, [hash]])),
+  });
+  return kept.map((dir) =>
+    `Kept modified retired skill files in ${dir}. Move them aside to stop the harness loading the retired skill.`);
+}
+
+/** existing directories that can hold a tool's copies, written before or after its native directory appeared */
+export function writtenSkillDirs(tools: string[], existingSkillDirs: readonly string[]): string[] {
+  const targets = new Set([...resolveSkillTargets(tools, [...existingSkillDirs]), ...resolveSkillTargets(tools, [])]
+    .map(({ skillDir }) => skillDir));
+  return existingSkillDirs.filter((dir) => targets.has(dir));
+}
+
+/** the skill an installed source path holds, or undefined for any other path */
+export function skillSourceName(path: string): string | undefined {
+  return /^system\/\.internal\/skills\/(arc-[a-z0-9-]+)\/SKILL\.md$/u.exec(path)?.[1];
+}
+
+/** where the copies in the given directories really are, so a link from or to one of them is recognized */
+export async function usedSkillCopies(
+  cwd: string,
+  skillDirs: readonly string[],
+  skillNames: readonly string[],
+): Promise<Set<string>> {
+  const paths = skillDirs.flatMap((dir) => skillNames.map((name) => join(cwd, dir, name, "SKILL.md")));
+  return new Set(await Promise.all(paths.map(resolvedPath)));
+}
+
+/** where a path leads, or the path itself when it leads nowhere */
+async function resolvedPath(path: string): Promise<string> {
+  return realpath(path).catch(() => path);
+}
+
+interface UnchangedSkillCopiesOptions extends ReadIO {
+  cwd: string;
+  /** skill directories to clean, relative to the repository root */
+  skillDirs: readonly string[];
+  /** hashes of the content ARC installed, by skill name */
+  installedHashes: ReadonlyMap<string, readonly string[]>;
+  /** copies to leave alone, from `usedSkillCopies` */
+  usedCopies?: ReadonlySet<string>;
+}
+
+/** skill directories cleaned and kept, relative to the repository root with forward slashes */
+export interface SkillCopyCleanup {
+  removed: string[];
+  /** copies holding a skill or settings file whose content ARC did not install */
+  kept: string[];
+}
+
+/** remove the skill copies that still match what ARC installed, keeping edited ones */
+export async function removeUnchangedSkillCopies(options: UnchangedSkillCopiesOptions): Promise<SkillCopyCleanup> {
+  const { cwd, skillDirs, installedHashes, usedCopies, readFile } = options;
+  const cleanup: SkillCopyCleanup = { removed: [], kept: [] };
+  if (skillDirs.length === 0) return cleanup;
+
   const root = await realpath(cwd);
-  const warnings: string[] = [];
-  for (const target of existingSkillDirs) {
-    if (!targets.has(target)) continue;
+  for (const target of skillDirs) {
     const targetPath = join(root, target);
     // a harness directory can link to a shared directory or the canonical skills
     if (await missingAsUndefined(() => realpath(targetPath)) !== targetPath) continue;
-    for (const [name, hash] of retiredSkills) {
-      const skillDir = join(targetPath, name);
-      if (await removeRetiredSkillCopy(skillDir, hash, readFile)) {
-        warnings.push(`Kept modified retired skill files in ${target}/${name}. Move them aside to stop the harness loading the retired skill.`);
-      }
+    for (const [name, hashes] of installedHashes) {
+      if (usedCopies?.has(await resolvedPath(join(targetPath, name, "SKILL.md")))) continue;
+      const outcome = await removeUnchangedSkillCopy(join(targetPath, name), hashes, readFile);
+      if (outcome !== "absent") cleanup[outcome].push(`${target}/${name}`);
     }
   }
-  return warnings;
+  return cleanup;
 }
 
-async function removeRetiredSkillCopy(
+async function removeUnchangedSkillCopy(
   dir: string,
-  installedHash: string,
+  installedHashes: readonly string[],
   readFile: ReadIO["readFile"],
-): Promise<boolean> {
-  if (!(await missingAsUndefined(() => lstat(dir)))?.isDirectory()) return false;
+): Promise<"absent" | "removed" | "kept"> {
+  if (!(await missingAsUndefined(() => lstat(dir)))?.isDirectory()) return "absent";
   const skillPath = join(dir, "SKILL.md");
   const skill = await readRegularFile(skillPath, readFile);
   if (skill === undefined) {
     await safeRemove(rmdir, dir);
-    return false;
+    return "absent";
   }
   const lfSkill = skill.replaceAll("\r\n", "\n");
-  if (hashContent(skill) !== installedHash && hashContent(lfSkill) !== installedHash
-    && hashContent(lfSkill.replaceAll("\n", "\r\n")) !== installedHash) return true;
+  const hashes = [skill, lfSkill, lfSkill.replaceAll("\n", "\r\n")].map(hashContent);
+  if (!hashes.some((hash) => installedHashes.includes(hash))) return "kept";
 
   const frontmatter = parseSkillFrontmatter(lfSkill);
   const agentsDir = join(dir, "agents");
   const yamlPath = join(agentsDir, "openai.yaml");
+  let editedYaml = false;
   if ((await missingAsUndefined(() => lstat(agentsDir)))?.isDirectory()) {
     const yaml = await readRegularFile(yamlPath, readFile);
     if (yaml !== undefined && frontmatter !== null && yaml.replaceAll("\r\n", "\n") === buildCodexYaml(frontmatter)) {
       await safeRemove(unlink, yamlPath);
       await safeRemove(rmdir, agentsDir);
+    } else {
+      editedYaml = yaml !== undefined;
     }
   }
   await safeRemove(unlink, skillPath);
   await safeRemove(rmdir, dir);
-  return false;
+  return editedYaml ? "kept" : "removed";
 }
 
 async function readRegularFile(path: string, readFile: ReadIO["readFile"]): Promise<string | undefined> {
@@ -340,11 +412,12 @@ async function readRegularFile(path: string, readFile: ReadIO["readFile"]): Prom
   return missingAsUndefined(() => readFile(path));
 }
 
+/** read a path, or return undefined when it or a folder on the way to it does not exist */
 async function missingAsUndefined<T>(read: () => Promise<T>): Promise<T | undefined> {
   try {
     return await read();
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+    if (["ENOENT", "ENOTDIR"].includes((error as NodeJS.ErrnoException).code ?? "")) return undefined;
     throw error;
   }
 }

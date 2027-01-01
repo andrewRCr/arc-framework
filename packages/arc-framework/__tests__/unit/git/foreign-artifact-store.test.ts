@@ -6,7 +6,7 @@ it("reports a branchless work item's checkout edits by identity without a commit
   const fake = scriptGitExec([
     { match: ["rev-parse", "--verify", "HEAD"], responses: [{ stdout: "a".repeat(40) }] },
     { match: ["rev-parse", "--verify", "--quiet", "MERGE_HEAD"], responses: [{ failure: { exitCode: 1 } }] },
-    { match: ["status", "--porcelain", "--", "src/app.ts"], responses: [{ stdout: " M src/app.ts\n" }] },
+    { match: ["status", "--porcelain", "-z", "--no-renames", "--", "src/app.ts"], responses: [{ stdout: " M src/app.ts\0" }] },
   ]);
   const roster = projectInFlightToOverlapRoster([
     { kind: "work-unit", uid: "11111111-1111-4111-8111-111111111111", name: "planning", worktreePath: "/holder", state: "Planning", dependsOn: [], remoteOnly: false },
@@ -20,10 +20,10 @@ it("counts paused work through both probes", async () => {
   const fake = scriptGitExec([
     { match: ["rev-parse", "--verify", "main"], responses: [{ stdout: "b".repeat(40) }] },
     { match: ["rev-parse", "--verify", "feat/paused"], responses: [{ stdout: "c".repeat(40) }] },
-    { match: { prefix: ["diff"] }, responses: [{ stdout: "src/committed.ts\n" }] },
+    { match: { prefix: ["diff"] }, responses: [{ stdout: "src/committed.ts\0" }] },
     { match: ["rev-parse", "--verify", "HEAD"], responses: [{ stdout: "a".repeat(40) }] },
     { match: ["rev-parse", "--verify", "--quiet", "MERGE_HEAD"], responses: [{ failure: { exitCode: 1 } }] },
-    { match: ["status", "--porcelain", "--", "src/committed.ts", "src/uncommitted.ts"], responses: [{ stdout: " M src/uncommitted.ts\n" }] },
+    { match: ["status", "--porcelain", "-z", "--no-renames", "--", "src/committed.ts", "src/uncommitted.ts"], responses: [{ stdout: " M src/uncommitted.ts\0" }] },
   ]);
   const roster = projectInFlightToOverlapRoster([
     { kind: "work-unit", uid: "11111111-1111-4111-8111-111111111111", branch: "feat/paused", name: "paused", worktreePath: "/holder", state: "Active", scheduling: "paused", dependsOn: [], remoteOnly: false },

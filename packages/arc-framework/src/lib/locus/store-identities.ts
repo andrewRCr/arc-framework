@@ -60,7 +60,8 @@ async function corroborateMarkerIdentity(store: Store | undefined, selected: Ext
     if (saved.conflicts.length > 0) return incompleteIdentity(`Exact claim has unresolved conflicts: ${saved.conflicts.map(reference => JSON.stringify(reference)).join(", ")}. Resolve the named conflicts, then retry.`);
     const record = sameReference(saved.reference, found.result.reference) ? matchingMarkerRecord(saved, subject) : null;
     if (record === null) return incompleteIdentity("Exact claim does not agree with its record kind, generation or active placement. Repair the marker's exact claim evidence, then retry.");
-    return acquisitionSnapshot({ ...selected, records: [saved], decoded: new Map([[record.slug, record]]), identities: [projectLocusIdentity(record)],
+    return acquisitionSnapshot({ ...selected, records: [saved], decoded: new Map([[record.slug, record]]),
+      decodedByRecord: new Map([[saved, record]]), identities: [projectLocusIdentity(record)],
       diagnostics: storeIdentityRecordDiagnostics(saved, record) });
   } catch (error) { return incompleteIdentity(`${error instanceof Error ? error.message : String(error)} Repair the exact claim evidence, then retry.`); }
 }

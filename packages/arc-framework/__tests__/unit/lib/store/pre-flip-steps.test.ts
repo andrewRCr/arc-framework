@@ -1,8 +1,8 @@
 /** Each in-repo refusal names the concrete step that does its verb's job while state stays in the checkout. */
 import { describe, expect, it } from "vitest";
 import {
-  adversarialRecordStep, cohortCloseStep, cohortRemoveStep, errandQueueStep,
-  handoffWriteStep, handoverStep, inboxListStep, inboxRemoveByIdStep, projectionSaveStep, releaseCloseStep,
+  adversarialRecordStep, cohortCloseStep, cohortRemoveStep, entryEditStep, entryRemovalsStep, entryRemoveStep, errandQueueStep,
+  handoffWriteStep, handoverStep, inboxListStep, projectionSaveStep, releaseCloseStep,
   resumeParkedStep, routeStep, taskMarkStep,
 } from "../../../../src/lib/store/pre-flip-steps.js";
 
@@ -51,9 +51,21 @@ describe("pre-flip steps", () => {
     expect(step).not.toMatch(/route-discovered-work|Binding/u);
   });
 
+  it("entry edit names each file an entry is edited in", () => {
+    expect(entryEditStep()).toMatch(/by hand.*INBOX\.USER\.md in your personal workspace, \.arc\/backlog\/INBOX\.PROJECT\.md, .*Inbound Buffer — Pending Integration/u);
+  });
+
+  it("entry remove names each file an entry is deleted from", () => {
+    expect(entryRemoveStep()).toMatch(/^Delete the entry by hand.*INBOX\.USER\.md in your personal workspace, \.arc\/backlog\/INBOX\.PROJECT\.md, .*Inbound Buffer — Pending Integration/u);
+  });
+
+  it("entry removals names the file whose Git history still holds the text", () => {
+    expect(entryRemovalsStep()).toMatch(/git log -p -- \.arc\/backlog\/INBOX\.PROJECT\.md\..*no reason for a removal/u);
+  });
+
   it("errand queue names its read separately from its write", () => {
-    expect(errandQueueStep("read")).toMatch(/execute-bound entries in the Errand section of INBOX\.USER\.md.*arc errand next/u);
-    expect(errandQueueStep("set")).toBe("Mark and order the queue with arc user inbox-mark-execute-bound.");
+    expect(errandQueueStep("read")).toMatch(/Queued entries are the marked entries in the Errand section of INBOX\.USER\.md.*arc errand next/u);
+    expect(errandQueueStep("set")).toBe("Edit the queue marks and order in the Errand section of INBOX.USER.md.");
   });
 
   it("cohort close and remove name the tracked file's archive sweep and deletion", () => {
@@ -73,10 +85,9 @@ describe("pre-flip steps", () => {
       + " check, and the consumption fact");
   });
 
-  it("names the in-repo steps for resume and handover and refuses inbox removal", () => {
+  it("names the in-repo steps for resume and handover", () => {
     expect(resumeParkedStep("example")).toBe("Resume the parked design unit with arc resume example, which restores its"
       + " preserved branch.");
     expect(handoverStep()).toBe("Edit Owner in the design unit's meta and commit the edit.");
-    expect(inboxRemoveByIdStep()).toBe("Inbox removal is unsupported on the in-repo storage backend.");
   });
 });

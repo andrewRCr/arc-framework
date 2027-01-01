@@ -277,11 +277,6 @@
       "count": 1
     }
   },
-  "src/handlers/join.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "src/handlers/lifecycle-delivery-review.ts": {
     "arc/store-raw-state": {
       "count": 2

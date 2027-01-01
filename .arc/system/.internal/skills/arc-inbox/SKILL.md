@@ -36,9 +36,10 @@ inline / message / errand-now / defer call. `arc-housekeep` drains captures; `ar
    **Hand-off — follow the method's binding.** A `fold` lands only in the session's own design unit. Run an immediate
    `errand` through `arc-errand`. Carry out a now-route outside the session's own design unit — a `hold` or a
    `new-stub` — here, through the binding's verbs, and send a live target's confirmed message beside it or hand it to
-   the Owner to relay. Deferred `errand`, pre-routed capture, and `capture` outcomes continue at step 3, with
-   section, `WU_Target` and `_Shapes:_` from the confirmed result, skipping step 2. Errands use `## Errand` without a
-   design-unit home; a design-unit capture carries its candidate target or `TBD`. `dismiss` writes nothing.
+   the Owner to relay. An `errand` approved for later leaves through the binding's capture vehicles, which move an entry
+   it already has. Pre-routed capture and `capture` outcomes continue at step 3, with section, `WU_Target` and
+   `_Shapes:_` from the confirmed result, skipping step 2; one that has an entry already moves by its ID, as those
+   vehicles say. A design-unit capture carries its candidate target or `TBD`. `dismiss` writes nothing.
 
 2. Classify by fate → section.
 
@@ -66,5 +67,11 @@ inline / message / errand-now / defer call. `arc-housekeep` drains captures; `ar
      evidence, which the drain validates against the target's current design.
    - Set an Errand capture's `_Remind:_` only when the developer asks not to forget it; session-init then nudges after
      `inbox.remind_after_days` (`strategy-session-operations.md § INBOX.USER`).
-   - An Errand capture has no design-unit home: the next drain places it. Never write the project inbox from capture,
-     and leave existing entries in place for the `arc-housekeep` drain between design units.
+   - An Errand capture has no design-unit home: the next drain places it. When the session has already decided with its
+     person that the work is worth doing, write no capture. Follow **Approved for later** in the capture vehicles of
+     `.arc/system/methods/route-discovered-work.md`: an entry the work already has, in any list, moves by its ID and
+     listed version, and only work with no entry is added. Under `pm.mode: external` it goes where the project's
+     convention says.
+   - Leave every other personal entry in place for the `arc-housekeep` drain. To correct one, use `arc entry edit`; to
+     drop one its person no longer wants, `arc entry remove` with the kind and their reason. Cite an entry by its ID,
+     since it keeps that wherever it goes.

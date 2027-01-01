@@ -52,6 +52,34 @@ describe("listInboxEntriesNamingTarget", () => {
     expect(listInboxEntriesNamingTarget(content, "seam-lifecycle")).toEqual({ entries: [], diagnostics: [] });
   });
 
+  it("selects a capture whose target wraps onto the next line, whatever other target stands above it", () => {
+    const content = inbox([], [
+      entry("Wrapped value", "- _WU_Target:_", "  `seam-lifecycle`"),
+      entry("Wrapped hint", "- _WU_Target:_ `seam-lifecycle", "  (planned)`"),
+      entry("Second target", "- WU_Target: seam-locus", "- _WU_Target:_", "  `seam-lifecycle`"),
+      entry("Wide bullet", "-   _WU_Target:_ `seam-lifecycle`"),
+      entry("Other target", "- _WU_Target:_", "  `seam-locus`"),
+    ]);
+
+    const listing = listInboxEntriesNamingTarget(content, "seam-lifecycle");
+
+    expect(listing.entries.map((found) => found.title)).toEqual(["Wrapped value", "Wrapped hint", "Second target", "Wide bullet"]);
+    expect(listing.diagnostics).toEqual([]);
+  });
+
+  it("reports a wrapped target that no capture reads, on one line", () => {
+    const wrapped = ["- _WU_Target:_", "  `seam-lifecycle`", ""].join("\n");
+
+    expect(listInboxEntriesNamingTarget([inbox([], []), "---", "", wrapped].join("\n"), "seam-lifecycle")).toEqual({
+      entries: [],
+      diagnostics: ["A line naming seam-lifecycle sits outside any readable inbox entry: - _WU_Target:_ `seam-lifecycle`"],
+    });
+    expect(listInboxEntriesNamingTarget(inbox([], [entry("Paragraph", wrapped.slice(2))]), "seam-lifecycle")).toEqual({
+      entries: [],
+      diagnostics: ["A target line naming seam-lifecycle is not a list item, so no capture reads it: _WU_Target:_ `seam-lifecycle`"],
+    });
+  });
+
   it("reads a planned or provisional commitment suffix as the same target", () => {
     const content = inbox([], [
       entry("Planned hint", "- `WU_Target: seam-lifecycle (planned)`"),

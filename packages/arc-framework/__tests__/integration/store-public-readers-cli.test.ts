@@ -103,8 +103,9 @@ it("errand check reports committed and checkout code overlap for paused and bran
   expect(result.overlaps).toEqual(expect.arrayContaining([
     expect.objectContaining({ workItem: "paused-unit", branch: "feat/paused-unit", worktreePath: h.holder, matchedPaths: ["src/committed.ts", "src/checkout.ts"] }),
     expect.objectContaining({ workItem: "planning-unit", worktreePath: planningHolder, matchedPaths: ["src/planning.ts"] }),
+    expect.objectContaining({ workItem: "caller", worktreePath: h.cwd, matchedPaths: ["src/caller.ts"] }),
   ]));
-  expect(result.overlaps).toHaveLength(2);
+  expect(result.overlaps).toHaveLength(3);
   expect(result.indeterminate ?? []).toEqual([]);
 }, 30_000);
 

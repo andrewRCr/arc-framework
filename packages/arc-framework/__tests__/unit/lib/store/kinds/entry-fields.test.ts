@@ -26,6 +26,19 @@ describe("shared entry fields", () => {
     for (const delimiter of ["_", "*"]) expect(readRemovalTrigger(`${delimiter}Remove when: the first\nand last line.${delimiter}\nbody`)).toBe("the first\nand last line.");
     expect(writeRemovalTrigger("done")).toBe("_Remove when: done._");
   });
+  it.each(["\r", "\u2028", "\u2029"])("starts no identity or trigger after %j inside a line", (at) => {
+    const raw = `### **Title**\n\nProse${at}- _Id:_ \`deadbeef\`\n- _Id:_ \`12345678\``, trigger = `**Title:**\nProse${at}_Remove when: never._`;
+    expect(readEntryField(raw, "Id")).toBe("12345678");
+    expect(writeRoutedFrom(raw, "project")).toBe(`${raw}\n- _Routed from:_ project`);
+    expect(readRemovalTrigger(trigger)).toBeUndefined();
+    expect(readRemovalTrigger(`${trigger}\n_Remove when: done._`)).toBe("done.");
+    expect(readRemovalTrigger(`_Remove when:_ later${at}on`)).toBe(`later${at}on`);
+  });
+  it("reads an identity and both trigger forms with CRLF line ends", () => {
+    expect(readEntryField("### **Title**\r\n- _Id:_ `12345678`\r\n\r\nProse", "Id")).toBe("12345678");
+    expect(writeRoutedFrom("### **Title**\r\n- _Id:_ `12345678`\r\n\r\nProse", "project")).toBe("### **Title**\r\n- _Id:_ `12345678`\r\n- _Routed from:_ project\r\n\r\nProse");
+    for (const line of ["_Remove when: done._", "_Remove when:_ done."]) expect(readRemovalTrigger(`**Title:**\r\n${line}\r\n\r\nProse`)).toBe("done.");
+  });
   it("versions exactly the entry bytes and section", () => {
     const entry = { section: "Inbox", bytes: "### **A**" };
     expect(entryVersion(entry)).toMatch(/^v1:[0-9a-f]{16}$/u);

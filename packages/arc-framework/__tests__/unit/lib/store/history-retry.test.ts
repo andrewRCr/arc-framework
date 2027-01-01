@@ -64,6 +64,12 @@ it("keeps batches off the history-retry view even if the underlying store offers
   expect(store).not.toHaveProperty("lookupSlugs");
 });
 
+it("offers the read of open work only where the underlying store does", async () => {
+  const f = await endedItem(), openWork = async () => ({ status: "ok" as const, result: { items: [], unread: [] } });
+  expect(await retryEndedItemHistory({ ...f.store, openWork }).openWork?.()).toEqual(await openWork());
+  expect(retryEndedItemHistory(f.store)).not.toHaveProperty("openWork");
+});
+
 it("pulls an ended item's named history and succeeds on the read's and the write's retry", async () => {
   const f = await endedItem();
   const store = retryEndedItemHistory(f.store);

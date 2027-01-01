@@ -72,14 +72,41 @@ export function routeStep(): string {
     + ` Pending Integration section; a project capture goes in ${projectInbox()}.`;
 }
 
-/** Name where the Errand queue is read, or the command that writes it.
+/** Name the file in which a list's entry is changed by hand.
+ * @returns The pre-flip step.
+ */
+export function entryEditStep(): string {
+  return `Edit the entry by hand in its list's file: ${entryListFiles()}`;
+}
+
+/** Name the file from which a list's entry is deleted by hand.
+ * @returns The pre-flip step.
+ */
+export function entryRemoveStep(): string {
+  return `Delete the entry by hand from its list's file: ${entryListFiles()}`;
+}
+
+function entryListFiles(): string {
+  return `${personalInbox()} in your personal workspace, ${projectInbox()}, or a`
+    + " backlog or Planning design unit's draft, in its Inbound Buffer — Pending Integration section.";
+}
+
+/** Name where a removed entry's text is still found, since nothing recorded why it went.
+ * @returns The pre-flip step.
+ */
+export function entryRemovalsStep(): string {
+  return `Read the Git history of the list's file, such as git log -p -- ${projectInbox()}. State kept in the checkout records`
+    + " no reason for a removal.";
+}
+
+/** Name how the Errand queue is read or changed in a checkout.
  * @param operation - Read the queue or set it.
  * @returns The pre-flip step.
  */
 export function errandQueueStep(operation: "read" | "set"): string {
-  return operation === "set" ? "Mark and order the queue with arc user inbox-mark-execute-bound."
-    : `The queue is the execute-bound entries in the Errand section of ${personalInbox()}, in file order; arc errand next`
-      + " offers its head.";
+  return operation === "set" ? `Edit the queue marks and order in the Errand section of ${personalInbox()}.`
+    : `Queued entries are the marked entries in the Errand section of ${personalInbox()}, in file order. arc errand next`
+      + " offers the first queued entry.";
 }
 
 /** Name the archive sweep that closes a cohort's tracked file.
@@ -123,11 +150,4 @@ export function resumeParkedStep(name: string): string {
  */
 export function handoverStep(): string {
   return "Edit Owner in the design unit's meta and commit the edit.";
-}
-
-/** Explain the in-repo backend's inbox removal limitation.
- * @returns The pre-flip step.
- */
-export function inboxRemoveByIdStep(): string {
-  return "Inbox removal is unsupported on the in-repo storage backend.";
 }

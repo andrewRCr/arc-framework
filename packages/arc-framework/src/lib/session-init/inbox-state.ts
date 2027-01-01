@@ -2,17 +2,10 @@
  * inbox-state probe — a session-init signal that counts the routable entries in
  * a developer's `USER-INBOX` and derives whether housekeeping is due.
  *
- * the pure core counts well-formed (`parse.ok`) entries across the inbox's
- * `## Errand` and `## Work Unit` sections, so session-init can offer housekeep
- * from a machine-resolved count rather than an agent re-scan. "routable" means
- * a well-formed entry that still needs routing: malformed blocks are skipped
- * (mirroring the staleness sweep skipping entries it cannot age), and so are
- * entries deliberately retained at a drain (`_Hold:_ \`true\``) or already
- * bound to execution (`_Disposition:_ \`execute-bound\``). both are triaged,
- * not pending, and must not re-trigger the housekeep offer.
- *
- * with queued entry IDs, the kind parser supplies the fields and queue membership
- * replaces execute-bound marks for both counts.
+ * count readable entries across the inbox's Errand and Work Unit sections so
+ * session-init can determine whether housekeeping is due. store-backed inboxes
+ * exclude queued entries from that count. checkout files use execute-bound
+ * marks in place of queue membership and also exclude held entries.
  *
  * the caller (the session-init probe) owns identity-gating and the file read;
  * this module carries no file or identity coupling of its own.
@@ -38,10 +31,10 @@ export type InboxSurvivor = z.infer<typeof InboxSurvivorSchema>;
 export const InboxStateResultSchema = z
   .object({
     routableCount: z.number().int().nonnegative().describe(
-      "Counts routable (well-formed, non-held) personal inbox entries, excluding entries already execute-bound or queued.",
+      "Counts readable personal inbox entries awaiting routing. Checkout files also exclude held entries.",
     ),
     executeBoundCount: z.number().int().nonnegative().describe(
-      "Counts execution-bound personal inbox entries identified by disposition or queue membership, excluded from routableCount.",
+      "Counts queued personal inbox entries identified by disposition or queue membership, excluded from routableCount.",
     ),
     housekeepNeeded: z.boolean(),
     survivors: z.array(InboxSurvivorSchema).optional(),
@@ -59,13 +52,13 @@ export type InboxStateResult = z.infer<typeof InboxStateResultSchema>;
 export interface RunInboxStateOptions {
   /** the `USER-INBOX` file's full text */
   content: string;
-  /** presence selects queue membership in place of execute-bound marks */
+  /** presence selects store counts using queue membership */
   queuedEntryIds?: ReadonlySet<string>;
   /** presence keeps derived survivor evidence visible, including an empty inventory */
   survivors?: readonly InboxSurvivor[];
 }
 
-/** whether one inferred parse outcome is a routable, non-held inbox entry */
+/** whether one inferred parse outcome is a routable entry in a checkout file */
 function isRoutableEntry(parse: EntryParse): boolean {
   return parse.ok
     && !managedFlagIsTrue(parse.entry.raw, "Hold")
@@ -94,7 +87,7 @@ function queuedInboxState(content: string, queuedIds: ReadonlySet<string>, survi
   const parsed = readEntryList(content, "personal/inbox");
   if (!parsed.success) throw new Error(parsed.error);
   const queued = (entry: (typeof parsed.data.entries)[number]): boolean => entry.fields.Id !== undefined && queuedIds.has(entry.fields.Id);
-  const routableCount = parsed.data.entries.filter(entry => entry.fields.Hold !== "true" && !queued(entry)).length;
+  const routableCount = parsed.data.entries.filter(entry => !queued(entry)).length;
   const executeBoundCount = parsed.data.entries.filter(queued).length;
   const actions = [...(routableCount > 0 ? [{ text: "arc-session --housekeep" }] : []),
     ...parsed.data.malformed.map(entry => ({ text: `Repair the personal inbox: ${describeMalformedEntry(entry)}: ${entry.reason}` })),

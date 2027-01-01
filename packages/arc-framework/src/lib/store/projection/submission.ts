@@ -81,7 +81,7 @@ export async function submitProjectionBatch(context: WriteBackContext, input: Ba
   if (result.status === "refused") return result;
   const only = result.result.writes[0];
   if (!only || result.result.writes.length !== 1) throw new Error("A prepared content batch must return its one write result");
-  context.onWrite?.();
+  context.onWrite?.(only);
   await context.checkpoint?.();
   return { status: "ok", result: only };
 }

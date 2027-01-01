@@ -11,7 +11,7 @@ import { expandStoredPath, type StoredRecordHome } from "../stored-path.js";
 import { matchesFamilyRef } from "./codec.js";
 import { refPrototype } from "./read.js";
 import { RecordReferenceSchema, type RecordReference } from "../identity.js";
-import { archiveOwnerTrees, isArchiveRef } from "./archive-read.js";
+import { archiveMetadataObjects, archiveOwnerTrees, isArchiveRef } from "./archive-read.js";
 import { rootFamily } from "./path-decode.js";
 
 /** A ref's immutable entries, optionally overlaid with prepared metadata. */
@@ -19,35 +19,67 @@ export interface RefViewGroup { entries?: readonly RefTreeEntry[]; metadata?: Re
 /** All observed entries and objects without any live-ref reads during selection. */
 export interface RefViewState { refs: ReadonlyMap<string, RefViewGroup>; objects: ReadonlyMap<string, BatchObject | null>; saved?: boolean }
 
-/** Read only the caller's captured tips, retaining unavailable refs for diagnostics. */
-export async function captureRefViewState(context: RefBackendContext, tips: ReadonlyMap<string, string>): Promise<RefViewState> {
+const REGISTRY_REF = "refs/arc/project/registry";
+
+/**
+ * read only the caller's captured tips, retaining unavailable refs for diagnostics. a finished item's folder metadata is
+ * loaded and its records are not, since they grow with every item that ends; a listing loads the ones it takes.
+ * @param options - `identityOnly` takes from the registry only the project's identity, for a reader of records kept elsewhere.
+ *   `archivedRecords` loads every finished item's records too, for a reader that takes them from the state itself
+ */
+export async function captureRefViewState(context: RefBackendContext, tips: ReadonlyMap<string, string>,
+  options: { identityOnly?: boolean; archivedRecords?: boolean } = {}): Promise<RefViewState> {
   const selected = new Map([...tips].filter(([ref]) => isManifestRef(ref)));
-  const trees = selected.size ? await readRefTrees(context, selected) : new Map<string, RefTreeEntry[]>();
-  return stateFromTrees(context, selected, trees);
+  const whole = options.identityOnly ? withoutRegistry(selected) : selected;
+  const trees = whole.size ? await readRefTrees(context, whole) : new Map<string, RefTreeEntry[]>();
+  if (options.identityOnly) await addProjectIdentity(context, selected, trees);
+  return stateFromTrees(context, selected, trees, options.archivedRecords !== true);
 }
 
-/** Materialize a known owner's captured tree and folders without losing an intact subject to an unrelated subtree. */
+function withoutRegistry(tips: ReadonlyMap<string, string>): Map<string, string> {
+  return new Map([...tips].filter(([ref]) => ref !== REGISTRY_REF));
+}
+
+/** the registry gains a file, and lines in its metadata, for every unit abandoned or split up, so a record kept elsewhere
+ * takes only the project's identity from it */
+async function addProjectIdentity(context: RefBackendContext, tips: ReadonlyMap<string, string>, trees: Map<string, RefTreeEntry[]>): Promise<void> {
+  const tip = tips.get(REGISTRY_REF);
+  if (tip === undefined) return;
+  const scoped = (await readRefTrees(context, new Map([[REGISTRY_REF, tip]]), ["identity.json"])).get(REGISTRY_REF);
+  if (scoped) trees.set(REGISTRY_REF, scoped);
+}
+
+/**
+ * Materialize a known owner's captured tree and folders without losing an intact subject to an unrelated subtree.
+ * A record the project owns takes from the registry only the project's identity, beside the record itself when it lives there.
+ */
 export async function captureRefPointViewState(context: RefBackendContext, tips: ReadonlyMap<string, string>,
   reference: RecordReference): Promise<RefViewState> {
   const home = expandStoredPath(reference, { registry: context.registry });
-  const archivable = ["work-item", "cohort"].includes(rootFamily(context.registry[reference.kind].family));
-  const selected = new Map([...tips].filter(([ref]) => ref === home.ref
-    || reference.owner.type === "project" && ref === "refs/arc/project/registry"
-    || archivable && !tips.has(home.ref) && isArchiveRef(ref)));
-  const trees = await readRefTrees(context, selected);
+  const project = reference.owner.type === "project";
+  const selected = selectPointTips(context, tips, reference, home.ref);
+  const trees = await readRefTrees(context, project ? withoutRegistry(selected) : selected);
   const tip = selected.get(home.ref);
   if (tip && !trees.has(home.ref)) {
-    const scoped = await readScopedPointTree(context, reference, home, tip);
+    const scoped = await readScopedPointTree(context, reference, home, tip)
+      // without readable metadata nothing scopes the read, and only the whole tree says what is wrong
+      ?? (home.ref === REGISTRY_REF && project ? (await readRefTrees(context, new Map([[home.ref, tip]]))).get(home.ref) : undefined);
     if (scoped) trees.set(home.ref, scoped);
   }
-  const registry = selected.get("refs/arc/project/registry");
-  if (reference.owner.type === "project" && registry && home.ref !== "refs/arc/project/registry" && !trees.has("refs/arc/project/registry")) {
-    const scoped = (await readRefTrees(context, new Map([["refs/arc/project/registry", registry]]), ["identity.json", "metadata-registry.json"])).get("refs/arc/project/registry");
-    if (scoped) trees.set("refs/arc/project/registry", scoped);
-  }
+  if (project && home.ref !== REGISTRY_REF) await addProjectIdentity(context, selected, trees);
   const archived = archiveOwnerTrees(new Map([...trees].filter(([ref]) => isArchiveRef(ref))), [reference.owner]);
   for (const ref of trees.keys()) if (isArchiveRef(ref)) trees.set(ref, archived.get(ref) ?? []);
   return stateFromTrees(context, selected, trees);
+}
+
+/** name the captured refs that can hold a record. they can include every retained history ref, so only an item with no
+ * live ref, which an archive may hold, looks through them all */
+function selectPointTips(context: RefBackendContext, tips: ReadonlyMap<string, string>, reference: RecordReference, home: string): Map<string, string> {
+  const named = reference.owner.type === "project" ? [home, REGISTRY_REF] : [home];
+  const selected = new Map(named.flatMap(ref => { const tip = tips.get(ref); return tip === undefined ? [] : [[ref, tip] as const]; }));
+  const archivable = ["work-item", "cohort"].includes(rootFamily(context.registry[reference.kind].family));
+  if (archivable && !selected.has(home)) for (const [ref, tip] of tips) if (isArchiveRef(ref)) selected.set(ref, tip);
+  return selected;
 }
 
 async function readScopedPointTree(context: RefBackendContext, reference: RecordReference, home: StoredRecordHome,
@@ -64,8 +96,10 @@ async function readScopedPointTree(context: RefBackendContext, reference: Record
 }
 
 async function stateFromTrees(context: RefBackendContext, selected: ReadonlyMap<string, string>,
-  trees: ReadonlyMap<string, RefTreeEntry[]>): Promise<RefViewState> {
-  const objects = await readBatchObjects(context, [...new Set([...trees.values()].flatMap((entries) => entries.map(({ oid }) => oid)))]);
+  trees: ReadonlyMap<string, RefTreeEntry[]>, archiveMetadataOnly = false): Promise<RefViewState> {
+  const wanted = [...trees].flatMap(([ref, entries]) => archiveMetadataOnly && isArchiveRef(ref)
+    ? archiveMetadataObjects([entries]) : entries.map(({ oid }) => oid));
+  const objects = await readBatchObjects(context, [...new Set(wanted)]);
   return { refs: new Map([...selected.keys()].map((ref) => [ref, { entries: trees.get(ref) }])), objects };
 }
 
