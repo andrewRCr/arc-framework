@@ -5233,3 +5233,20 @@ when another configured reviewer comes before it.
 - _Approach:_ once the settlement read says a review is owed, collect the attempts for the request from the named
   reviewer on. Keep the name out of what decides settlement.
 - _Captured during:_ the first review of `stack-status-named-source`, finding F1
+
+### `[ ]` **Say the repair of a pull's problem once at session start**
+
+- _Kind:_ `Fix`
+- _Area:_ `Session start and status`
+- _Created:_ `2027-01-01`
+- _Captured by:_ `andrew`
+- _Id:_ `fd1f2956`
+
+Someone who starts a session after a pull met a damaged record reads the same repair twice.
+
+- _Observation:_ session start builds the line about a pull from a summary and from the actions that follow it. The
+  summary already ends with each problem's repair, and the same repair then stands on a line of its own. Every problem
+  that a pull reports does this.
+- _Approach:_ leave the repair out of one of the two. `describeStorePull` writes the summary and `storeSyncSurface` puts
+  the actions below it.
+- _Captured during:_ the review of `goal-aware-direction`.
