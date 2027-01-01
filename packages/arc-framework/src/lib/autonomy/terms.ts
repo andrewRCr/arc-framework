@@ -12,11 +12,17 @@ import type { AutonomyGrant, EntryGrant } from "../store/kinds/autonomy/index.js
  */
 export type GrantTermChange = "no-grant" | "suspends" | "cap" | "fixed" | "measures-run" | "not-compared";
 
+type TermMember = "source" | "plan" | "acts" | "coordinates" | "chosenReviewSource" | "passCeiling";
+/** the members of an Errand's grant that its terms are read from, which are settled before there is a grant */
+export type ErrandGrantTerms = Pick<AutonomyGrant, "subject" | TermMember>;
+/** the members of a queue entry's grant that its terms are read from */
+export type EntryGrantTerms = Pick<EntryGrant, TermMember>;
+
 /** one term: its name, what a change to it does, and its value in a grant, be it an Errand's or a queue entry's */
 export interface GrantTerm {
   readonly name: string;
   readonly change: GrantTermChange;
-  readonly read: (grant: AutonomyGrant | EntryGrant) => unknown;
+  readonly read: (grant: ErrandGrantTerms | EntryGrantTerms) => unknown;
 }
 
 /** every term of a grant, in the order a person is shown them */

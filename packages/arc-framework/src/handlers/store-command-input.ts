@@ -56,7 +56,8 @@ export const storeCommandInputRegistrations = [
   { commandPath: "cohort remove", schema: CohortRemoveInputSchema, schemaFields: { "operand.cohort": "cohort", "option.json": "json" } },
 ] as const satisfies readonly CommandInputRegistration[];
 
-const inboxStdinSites = ([1, 2] as const).map((occurrence) => declareInteractionSite(
+/** the two places the shared input reader takes a file named `-` from stdin */
+export const inboxStdinSites = ([1, 2] as const).map((occurrence) => declareInteractionSite(
   { file: "handlers/inbox-runtime.ts", kind: "explicit-stdin", callee: "process.stdin", occurrence },
   { acquisition: "explicit-stdin", schemaOwnership: "none", cancellation: "not-applicable", automation: { noInput: "read-explicit-stdin", flags: [], acceptedSyntax: ["-"] }, mutationBoundary: "entry or queue request read", subprocess: "explicit-stdin" },
 ));

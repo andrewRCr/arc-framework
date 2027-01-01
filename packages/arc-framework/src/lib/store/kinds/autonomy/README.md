@@ -13,8 +13,10 @@ codecs and the version-checked access; the registrations install the parsers beh
 - `readAutonomyGrant` and `readEntryGrant` never throw. Each gives the whole grant, or an unreadable one with what is
   wrong and the remedy to update ARC. An unreadable grant releases nothing. An entry's grant stored under another entry's
   ID is unreadable too.
-- `replaceAutonomyGrant` names the version it replaces. Where another writer came first it applies nothing and returns
-  the grant that stands.
+- `replaceAutonomyGrant` is the one way to write an Errand's grant. It writes the grant and the run's log in one batch,
+  since the grant's generation is the ID of the log entry that gave it. It takes both records as the caller read them and
+  settles the conflicts the grant had then. Where either record or its conflicts have changed since, it applies nothing
+  and returns the grant that stands. The caller composes the log's text, and decides whether to ask again.
 
 `entry-access.ts` holds the access to an entry's grant:
 

@@ -33,6 +33,7 @@ import { throwCheckParserResult, writeCheckParserDiagnostic } from "./lib/checks
 import type { InitOptions } from "./handlers/init.js";
 import type { JoinOptions } from "./handlers/join.js";
 import type { StartOptions } from "./handlers/start.js";
+import type { AutonomySetOptions } from "./handlers/autonomy.js";
 import type {
   ErrandCheckOptions,
   ErrandNextOptions,
@@ -999,6 +1000,24 @@ errand
     { machineReadable: (opts) => opts.json === true },
     async (context, slug: string, opts: ErrandPromoteOptions) => {
       await (await import("./handlers/errand.js")).handleErrandPromote(slug, opts, context);
+    },
+  ));
+
+const autonomy = program
+  .command("autonomy")
+  .description("Hand over the run of an Errand to its merge ask.");
+
+autonomy
+  .command("set <level>")
+  .description("Ask for a run of this checkout's Errand, or give it on the exact answer (level: merge-ready)")
+  .option("--plan <file>", "Put this plan to the person with the run: a file, or - for stdin")
+  .option("--review-source <id>", "Have this review source read the change first")
+  .option("--confirm <id>", "Give the run: the ID of the text the person approved")
+  .option("--json", "Emit one JSON result")
+  .action(withInteractionContext(
+    { machineReadable: (opts) => opts.json === true },
+    async (context, level: string, opts: AutonomySetOptions) => {
+      await (await import("./handlers/autonomy.js")).handleAutonomySet(level, opts, context);
     },
   ));
 

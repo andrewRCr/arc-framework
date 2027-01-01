@@ -84,6 +84,8 @@ export const COMMAND_SUMMARIES: Readonly<Record<string, string>> = {
   "errand close": "Complete an Errand by slug or UID",
   "errand abandon": "Abandon a preserved Errand by slug or UID",
   "errand promote": "Promote an Errand to a design unit",
+  "autonomy": "Hand an Errand's run over to the merge ask",
+  "autonomy set": "Ask for a run, or give it on the exact answer",
   "base": "Manage the local integration base",
   "base drift": "Analyze drift from the fetched integration base",
   "base merge": "Merge a checkpointed base revision",

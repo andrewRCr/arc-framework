@@ -18,7 +18,7 @@ export const HELP_GROUPS: Readonly<Record<string, readonly (readonly [string, re
     ["Plan and organize work:", ["start", "stub", "promote", "demote", "rename", "cohort", "decompose", "set-class", "set-priority", "set-stage", "finalize", "repoint-design"]],
     ["Run and resume work:", ["activate", "deactivate", "pause", "handover", "resume", "materialize", "reopen", "abandon", "task", "design-unit", "attest", "candidate"]],
     ["Review and land work:", ["review", "publish", "integrate", "merge", "base", "delivery", "release", "archive", "teardown"]],
-    ["Run errands and synchronize:", ["errand", "route", "entry", "handoff", "edit", "save", "sync", "user"]],
+    ["Run errands and synchronize:", ["errand", "autonomy", "route", "entry", "handoff", "edit", "save", "sync", "user"]],
     ["Set up and maintain ARC:", ["init", "join", "editor", "update", "health", "diff", "selection", "check", "config", "schema", "store"]],
   ],
   review: [
@@ -343,6 +343,18 @@ export const COMMAND_HELP: Readonly<Record<string, HelpPage>> = {
     ],
     notes: [["Example context:", "Get an entry ID from arc inbox personal or arc inbox project. "
       + "Review and merge require their own approvals."]],
+  },
+  "autonomy": { summary: COMMAND_SUMMARIES["autonomy"], notes: [["Related:", "arc autonomy set --help"]] },
+  "autonomy set": {
+    summary: COMMAND_SUMMARIES["autonomy set"],
+    purpose: "Hand over the run of the Errand this checkout holds, once a person has approved the exact text this prints.",
+    examples: [
+      ["arc autonomy set merge-ready", "Print the text to approve and its ID, and write nothing"],
+      ["arc autonomy set merge-ready --plan plan.md", "Ask for the plan and the run together"],
+      ["arc autonomy set merge-ready --plan plan.md --confirm <id>", "Give the run once the person has said yes to that text"],
+    ],
+    notes: [["Example context:", "Run it in the checkout of an open Errand. plan.md holds the plan, and --plan - reads it from stdin. "
+      + "Where anything the text shows has changed, the ID no longer matches and the new text is printed instead."]],
   },
   "errand next": {
     summary: COMMAND_SUMMARIES["errand next"],

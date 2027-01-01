@@ -37,6 +37,7 @@ export const NO_INPUT_MATRIX: readonly NoInputMatrixCase[] = Object.freeze([
   { commandPath: "activate", args: ["activate", "matrix"], expected: { exitCode: 1 } },
   { commandPath: "archive", args: ["archive", "matrix"], expected: { exitCode: 1 } },
   { commandPath: "attest", args: ["attest", "matrix", "--json"], expected: { exitCode: 1, outputIncludes: "\"status\":\"rejected\"" } },
+  { commandPath: "autonomy set", args: ["autonomy", "set", "merge-ready", "--plan", "-", "--json"], stdin: "", fixture: "arc-project", expected: { exitCode: 1, outputIncludes: "\"code\":\"locus.autonomy-set.input\"" } },
   { commandPath: "base merge", args: ["base", "merge", "--expected-base", "invalid", "--expected-head", "invalid", "--json"], expected: { exitCode: 64, outputIncludes: "\"reason\":\"invalid-input\"" } },
   { commandPath: "candidate applicability resolve", args: ["candidate", "applicability", "resolve", "matrix", "-"], stdin: "{}\n", fixture: "arc-project", expected: { exitCode: 1, outputIncludes: "\"state\":\"invalid-input\"" } },
   { commandPath: "check commit-msg", args: ["check", "commit-msg", "-", "--json"], stdin: "feat(check): validate stdin\n\nContext: standalone (maintenance)\n", fixture: "arc-project", expected: { exitCode: 0, outputIncludes: "\"verdict\":\"pass\"" } },

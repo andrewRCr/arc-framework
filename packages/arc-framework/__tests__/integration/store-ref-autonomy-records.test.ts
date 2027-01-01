@@ -9,8 +9,9 @@ import { configureEngineCheckout } from "../helpers/store/projection/engine-fixt
 import { refSyncFixture, type RefSyncFixture } from "../helpers/store/ref-sync.js";
 import { descriptionOf, errandRecord, newerBuild, newerGrant, put, sharedErrand } from "../helpers/store/shared-errand.js";
 import { success } from "../helpers/store/suite-tools.js";
-import { RecordReferenceSchema, recordReferences, type PullNotice, type RecordReference } from "../../src/lib/store/index.js";
-import { readStoredAutonomyGrant, replaceAutonomyGrant, writeAutonomyGrant, writeEntryGrant } from "../../src/lib/store/kinds/autonomy/index.js";
+import { RecordReferenceSchema, recordReferences, type OwnerIdentity, type PullNotice, type RecordReference } from "../../src/lib/store/index.js";
+import { readStoredAutonomyGrant, replaceAutonomyGrant, writeAutonomyGrant, writeEntryGrant, type StandingGrantRecords }
+  from "../../src/lib/store/kinds/autonomy/index.js";
 import { endProjection, startProjection, type ProjectionStartResult } from "../../src/lib/store/projection/engine.js";
 
 const provenance = { verb: "user", lifecycleAction: "save" };
@@ -27,6 +28,14 @@ async function sharedLog(content: string) {
   success(await h.a.store.push());
   success(await h.b.store.pull());
   return { h, owner, reference };
+}
+
+const UNGIVEN: StandingGrantRecords = { grant: { status: "none" }, log: null };
+const LOG = log(logEntry("aaaaaaaa", "Given."));
+/** both records of an Errand's run as a clone reads them, which a change to the grant names */
+async function standingIn({ store }: Client, owner: OwnerIdentity): Promise<StandingGrantRecords> {
+  const read = await store.read({ reference: recordReferences["work-item/autonomy-log"](owner) });
+  return { grant: success(await readStoredAutonomyGrant(store, owner)), log: read.status === "ok" ? read.result : null };
 }
 
 /** change the log in both clones, share the first change, and pull it into the second */
@@ -118,20 +127,42 @@ describe("an Errand's stored grant", () => {
       expected: success(await store.read({ reference: grant })).version })), { status: "none" }],
     ["rewrote it with a newer build", (client: Client, grant: RecordReference) => put(newerBuild(client), grant, newerGrant(1)),
       { status: "unreadable", remedy: { text: expect.stringContaining("update this checkout's ARC CLI") } }],
+    ["added to the log alone", ({ store }: Client, grant: RecordReference) => put(store, recordReferences["work-item/autonomy-log"](grant.owner),
+      log(logEntry("aaaaaaaa", "Given."), logEntry("bbbbbbbb", "Ended."))), { status: "whole", grant: wholeGrant() }],
   ] as const)("keeps what stands, and reports it, when a second clone writes after the first %s", async (_case, move, found) => {
     const { h, grant, owner, share } = await sharedErrand();
-    expect(await replaceAutonomyGrant(h.a.store, owner, { grant: wholeGrant(), expected: null }, provenance)).toEqual({ status: "written" });
+    expect(await replaceAutonomyGrant(h.a.store, owner, { grant: wholeGrant(), log: LOG, standing: UNGIVEN }, provenance)).toEqual({ status: "written" });
     await share();
-    const read = success(await readStoredAutonomyGrant(h.b.store, owner));
-    if (read.status !== "whole") throw new Error("The second clone read no grant");
+    const standing = await standingIn(h.b, owner);
+    expect(standing).toMatchObject({ grant: { status: "whole" }, log: { content: LOG } });
     await move(h.a, grant);
     await share();
 
     const before = success(await h.b.store.version());
-    const lost = await replaceAutonomyGrant(h.b.store, owner, { grant: wholeGrant({ passCeiling: 9 }), expected: read.version }, provenance);
+    const lost = await replaceAutonomyGrant(h.b.store, owner, { grant: wholeGrant({ passCeiling: 9 }), log: log(logEntry("aaaaaaaa", "Given."), logEntry("cccccccc", "Given again.")), standing },
+      provenance);
     expect(lost).toMatchObject({ status: "moved-on", found });
     expect(success(await h.b.store.version())).toBe(before);
     expect(success(await readStoredAutonomyGrant(h.b.store, owner))).toEqual(lost.status === "moved-on" ? lost.found : null);
+  });
+  it("settles the conflict that stood when it was read, and is refused over one that opened since", async () => {
+    const { h, owner, share } = await sharedErrand();
+    await share();
+    for (const [client, passCeiling] of [[h.a, 1], [h.b, 2]] as const)
+      expect(await replaceAutonomyGrant(client.store, owner, { grant: wholeGrant({ passCeiling }), log: LOG, standing: UNGIVEN }, provenance)).toEqual({ status: "written" });
+    const alone = await standingIn(h.b, owner);
+    success(await h.a.store.push());
+    success(await h.b.store.pull());
+    const clash = await standingIn(h.b, owner), change = { grant: wholeGrant({ passCeiling: 9 }), log: LOG };
+    if (clash.grant.status === "none" || alone.grant.status === "none") throw new Error("The second clone lost its grant");
+    expect(clash.grant.conflicts).toHaveLength(1);
+    // the version that stands, named with no word of the conflict beside it
+    const unseen = { ...clash, grant: { ...clash.grant, conflicts: [] } };
+    for (const standing of [alone, unseen]) expect(await replaceAutonomyGrant(h.b.store, owner, { ...change, standing }, provenance)).toMatchObject({ status: "moved-on", found: clash.grant });
+    expect(await standingIn(h.b, owner)).toEqual(clash);
+
+    expect(await replaceAutonomyGrant(h.b.store, owner, { ...change, standing: clash }, provenance)).toEqual({ status: "written" });
+    expect(await standingIn(h.b, owner)).toMatchObject({ grant: { status: "whole", grant: { passCeiling: 9 }, conflicts: [] } });
   });
   it("lays no file in a checkout, after a refresh or a full rebuild", async () => {
     const { h, primary, description, owner, share } = await sharedErrand();
@@ -140,7 +171,7 @@ describe("an Errand's stored grant", () => {
     expect(await refresh(h.b)).toMatchObject({ kind: "ready", applied: "rebuilt" });
     expect(await laidFiles(h.cloneB)).toEqual([errandFile]);
 
-    expect(await replaceAutonomyGrant(h.a.store, owner, { grant: wholeGrant(), expected: null }, provenance)).toEqual({ status: "written" });
+    expect(await replaceAutonomyGrant(h.a.store, owner, { grant: wholeGrant(), log: LOG, standing: UNGIVEN }, provenance)).toEqual({ status: "written" });
     await put(h.a.store, description, descriptionOf("Sort every import."));
     await put(h.a.store, primary, errandRecord("Sort every import."), { kind: "active" });
     await share();

@@ -70,8 +70,13 @@ Promise<StoreResult<readonly [StoreRecord | null, StoreRecord | null]>> {
   return { status: "ok", result: [first, second] };
 }
 
-/** what this clone finds of the open Errand and of the project around it, or null where the work item has no open Errand */
-async function readLiveErrand({ store, owner, checkoutRoot, exec }: AutonomyStandingInput): Promise<StoreResult<LiveErrand | null>> {
+/** an open Errand as a clone finds it, with each entry of its description whole for a person to read */
+export interface DescribedErrand extends LiveErrand {
+  readonly description: readonly { readonly entry: string | null; readonly version: string; readonly text: string }[];
+}
+
+/** read what this clone finds of the open Errand and of the project around it, or null where the work item has no open Errand */
+export async function readLiveErrand({ store, owner, checkoutRoot, exec }: Omit<AutonomyStandingInput, "identity">): Promise<StoreResult<DescribedErrand | null>> {
   const read = await readTwo(store, recordReferences["work-item/record"](owner), recordReferences["work-item/description"](owner));
   if (read.status === "refused") return read;
   const [primary, description] = read.result;
@@ -93,9 +98,9 @@ async function readLiveErrand({ store, owner, checkoutRoot, exec }: AutonomyStan
   } };
 }
 
-function entriesOf(description: StoreRecord | null): LiveErrand["description"] {
+function entriesOf(description: StoreRecord | null): DescribedErrand["description"] {
   return splitEntryList(description?.content ?? "", ENTRY_CONFIGS["work-item/description"]).parts
-    .flatMap(part => part.kind === "entry" ? [{ entry: part.id ?? null, version: entryVersion(part) }] : []);
+    .flatMap(part => part.kind === "entry" ? [{ entry: part.id ?? null, version: entryVersion(part), text: part.bytes }] : []);
 }
 
 /** an Errand's record names a change request only while it waits for its merge, and then by where it goes */

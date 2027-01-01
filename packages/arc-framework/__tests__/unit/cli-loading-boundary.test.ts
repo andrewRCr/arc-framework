@@ -19,6 +19,7 @@ const expectedImplementationModules = [
   "./handlers/start.js",
   "./handlers/errand.js",
   "./handlers/errand-merge.js",
+  "./handlers/autonomy.js",
   "./handlers/base.js",
   "./handlers/projection-stub.js",
   "./handlers/delivery.js",

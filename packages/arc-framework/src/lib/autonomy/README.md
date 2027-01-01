@@ -36,4 +36,17 @@ stop, or as the part above an ask composed elsewhere. It shows log entries past 
 clone alone has written the log. Elsewhere it shows them all, since a sync can put an unseen entry before a stop. Text
 from commits, files and the log is set so that it can't read as the report's own.
 
+`confirmation.ts` composes what a person answers to give a run: the text, the terms it shows, and an ID over both and
+over the grant the answer would replace. It reads nothing itself, and takes either an open Errand or named queue
+entries. Each term in `terms.ts` has words of its own in `TERM_WORDS`, and a new one does not compile without them.
+Words that a person or a record supplied go through `quoted.ts`, so that none can pass for the text around them.
+
+`raise.ts` gives an open Errand its grant. It reads what the text needs, compares the ID the person answered with the
+one of the text as it is now, and writes only where they match. Nothing pending is stored. Where a record changed before
+the write, it asks again and never repeats the write. `errand-in-hand.ts` finds the Errand that a checkout holds.
+
+`preflight.ts` names what could halt a run before its next stop: the commands the harness has to run with no prompt, and
+the settings ARC can't use. It is shown beside the text, the ID does not cover it, and it refuses nothing. A command
+that a run comes to call needs a line there.
+
 The stored records and their codecs are in `src/lib/store/kinds/autonomy/` and `src/lib/store/kinds/autonomy-log/`.

@@ -11,6 +11,7 @@ import { infrastructureCommandInputPolicyDeclarations } from "./command-input-in
 import { storeCommandInputPolicyDeclarations as refStoreCommandInputPolicyDeclarations,
   storeCommandInputRegistrations as refStoreCommandInputRegistrations } from "./commands/store-input.js";
 import { activeCommandInputPolicyDeclarations } from "./handlers/active.js";
+import { autonomyCommandInputPolicyDeclarations, autonomyCommandInputRegistrations } from "./handlers/autonomy.js";
 import { baseCommandInputPolicyDeclarations, baseCommandInputRegistrations } from "./handlers/base.js";
 import {
   candidateCommandInputPolicyDeclarations,
@@ -123,6 +124,7 @@ export const commandInputRegistrations = [
   decomposeCommandInputRegistration,
   attestCommandInputRegistration,
   ...errandCommandInputRegistrations,
+  ...autonomyCommandInputRegistrations,
   errandMergeCommandInputRegistration,
   ...locusCommandInputRegistrations,
   ...deliveryCommandInputRegistrations,
@@ -162,6 +164,7 @@ export const commandInputPolicyDeclarations = [
   ...checkInputPolicyDeclarations,
   ...configCommandInputPolicyDeclarations,
   ...errandCommandInputPolicyDeclarations,
+  ...autonomyCommandInputPolicyDeclarations,
   ...errandMergeCommandInputPolicyDeclarations,
   ...initCommandInputPolicyDeclarations,
   ...installationCommandInputPolicyDeclarations,

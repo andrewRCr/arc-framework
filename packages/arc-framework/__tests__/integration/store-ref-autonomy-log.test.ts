@@ -10,8 +10,8 @@ import type { RefSyncFixture } from "../helpers/store/ref-sync.js";
 import { descriptionOf, put, sharedErrand } from "../helpers/store/shared-errand.js";
 import { success } from "../helpers/store/suite-tools.js";
 import { readAutonomyLog } from "../../src/lib/autonomy/log-reading.js";
-import { recordReferences, type Mutation, type Store } from "../../src/lib/store/index.js";
-import { readStoredAutonomyGrant, writeAutonomyGrant } from "../../src/lib/store/kinds/autonomy/index.js";
+import { recordReferences, type Store } from "../../src/lib/store/index.js";
+import { readStoredAutonomyGrant, replaceAutonomyGrant } from "../../src/lib/store/kinds/autonomy/index.js";
 import { addAutonomyEntry, MAX_AUTONOMY_ENTRY_CHARS, parseAutonomyLog, type AutonomyEntry } from "../../src/lib/store/kinds/autonomy-log/index.js";
 import { endProjection, startProjection } from "../../src/lib/store/projection/engine.js";
 import { createProjectionEnginePorts } from "../../src/lib/store/projection/engine-ports.js";
@@ -135,29 +135,25 @@ describe("a log and the files of a checkout", () => {
 
 describe("a change to a grant and its entry", () => {
   it("land in one batch, and neither lands where the other is refused", async () => {
-    const { h: { a: { store } }, owner, grant, log, held } = await sharedLog();
+    const { h: { a: { store } }, owner, log } = await sharedLog();
     const change = (before: string | null, id: string, entry: AutonomyEntry) => addAutonomyEntry(before, entry, { at: AT, random: drawing(id) });
     const given = change(null, FIRST, ENTRIES.given);
     if (given.status === "refused") throw new Error(given.condition);
     const first = wholeGrant({ generation: given.id });
-    const landed = success(await store.batch({ provenance, writes: [{ action: "put", reference: grant, content: writeAutonomyGrant(first), expected: null },
-      { action: "put", reference: log, content: given.log, expected: null }] }));
-    const [grantVersion, logVersion] = landed.writes.map(({ version }) => version ?? null);
-    const standing = async () => ({ grant: success(await readStoredAutonomyGrant(store, owner)), log: await held(store) });
-    const before = await standing();
-    expect(before).toMatchObject({ grant: { status: "whole", grant: first }, log: given.log });
+    expect(await replaceAutonomyGrant(store, owner, { grant: first, log: given.log, standing: { grant: { status: "none" }, log: null } }, provenance)).toEqual({ status: "written" });
+    const read = async () => ({ grant: success(await readStoredAutonomyGrant(store, owner)), log: success(await store.read({ reference: log })) });
+    const before = await read();
+    expect(before).toMatchObject({ grant: { status: "whole", grant: first }, log: { content: given.log } });
 
     const resumed = change(given.log, SECOND, ENTRIES.resumed);
     if (resumed.status === "refused") throw new Error(resumed.condition);
-    const grantPut = { action: "put", reference: grant, content: writeAutonomyGrant(wholeGrant({ generation: resumed.id })), expected: grantVersion ?? null } satisfies Mutation;
-    const logPut = { action: "put", reference: log, content: resumed.log, expected: logVersion ?? null } satisfies Mutation;
-    // the store merges a log written over an older one, so the log is refused for an ID that repeats, and the grant for its version
-    for (const [writes, refusal] of [[[grantPut, { ...logPut, content: `${resumed.log}\n${strangeEntry(FIRST, "{}")}` }], { code: "record-malformed", reference: log }],
-      [[{ ...grantPut, expected: null }, logPut], { code: "version-conflict", records: [grant] }]] as const) {
-      expect(await store.batch({ provenance, writes: [...writes] })).toMatchObject({ status: "refused", refusal });
-      expect(await standing()).toEqual(before);
-    }
-    success(await store.batch({ provenance, writes: [grantPut, logPut] }));
-    expect(await standing()).toMatchObject({ grant: { grant: { generation: SECOND } }, log: resumed.log });
+    const next = { grant: wholeGrant({ generation: resumed.id }), log: resumed.log, standing: before };
+    // the log is refused for an ID that repeats, and the grant for a version that is not the one that stands
+    expect(await replaceAutonomyGrant(store, owner, { ...next, log: `${resumed.log}\n${strangeEntry(FIRST, "{}")}` }, provenance))
+      .toMatchObject({ status: "refused", refusal: { code: "record-malformed", reference: log } });
+    expect(await replaceAutonomyGrant(store, owner, { ...next, standing: { ...before, grant: { status: "none" } } }, provenance)).toEqual({ status: "moved-on", found: before.grant });
+    expect(await read()).toEqual(before);
+    expect(await replaceAutonomyGrant(store, owner, next, provenance)).toEqual({ status: "written" });
+    expect(await read()).toMatchObject({ grant: { grant: { generation: SECOND } }, log: { content: resumed.log } });
   });
 });

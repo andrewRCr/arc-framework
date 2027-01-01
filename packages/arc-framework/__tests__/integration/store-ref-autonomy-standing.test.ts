@@ -1,12 +1,13 @@
 /** the one answer about a grant, read from real clones: both sides of a sync agree on it, each thing it compares is read
  * from where the clone keeps it, and an Errand with no grant pays for finding none */
-import { access, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { access, mkdir, readFile, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { answerTo, ENTRIES, withEntry } from "../fixtures/autonomy-log.js";
 import { wholeGrant } from "../fixtures/autonomy-grant.js";
 import type { RefSyncFixture } from "../helpers/store/ref-sync.js";
-import { descriptionOf, errandRecord, newerBuild, newerGrant, put, sharedErrand } from "../helpers/store/shared-errand.js";
+import { ADDRESS, CLONE_IDS, configure, configureClones, configPath, descriptionOf, errandRecord, giveId, machineIdFile, newerBuild, newerGrant, put,
+  sharedErrand } from "../helpers/store/shared-errand.js";
 import { success } from "../helpers/store/suite-tools.js";
 import { readAutonomyStanding, type ReadAutonomyStanding } from "../../src/lib/autonomy/read-standing.js";
 import type { AutonomyCoordinate } from "../../src/lib/autonomy/terms.js";
@@ -15,36 +16,16 @@ import { parseEntryList, recordReferences, runStoreConflict, type RecordReferenc
 import { writeAutonomyGrant, type AutonomyGrant } from "../../src/lib/store/kinds/autonomy/index.js";
 import type { AutonomyEntry } from "../../src/lib/store/kinds/autonomy-log/index.js";
 import { createRefStore } from "../../src/lib/store/create.js";
-import { machineIdPath } from "../../src/lib/store/machine-id.js";
 
 type Client = RefSyncFixture["a"];
 const [FIRST, SECOND, THIRD] = ["11111111", "22222222", "33333333"] as const;
-const INTENT = "Sort the imports.", ADDRESS = "https://github.com/example/project.git";
-const CLONE_IDS = ["00000000-0000-4000-8000-00000000000a", "00000000-0000-4000-8000-00000000000b"] as const;
-const SETTINGS = { "branch.base": "main", "branch.protection": "full", "review.standard_sources": "[delegated-agent]", "autonomy.ceiling": "merge-ready" };
-
-const configPath = (root: string): string => join(root, ".arc/system/arc-config.yml");
-async function configure(root: string, changes: Record<string, string> = {}): Promise<void> {
-  await mkdir(dirname(configPath(root)), { recursive: true });
-  await writeFile(configPath(root), Object.entries({ ...SETTINGS, ...changes }).map(([key, value]) => `${key}: ${value}\n`).join(""));
-}
+const INTENT = "Sort the imports.";
 const exists = (path: string): Promise<boolean> => access(path).then(() => true, () => false);
-const machineIdFile = (root: string, identity = "andrew"): string => machineIdPath(join(root, ".git"), identity);
-async function giveId(root: string, id: string, identity?: string): Promise<void> {
-  await mkdir(dirname(machineIdFile(root, identity)), { recursive: true });
-  await writeFile(machineIdFile(root, identity), id);
-}
 
 /** an Errand two configured clones share, each with an ID of its own, and the grant that the first could be given for it */
 async function standingErrand() {
   const shared = await sharedErrand(), { h, owner, description } = shared, log = recordReferences["work-item/autonomy-log"](owner);
-  for (const [index, { root, exec }] of [h.a, h.b].entries()) {
-    await configure(root);
-    await giveId(root, CLONE_IDS[index] ?? "");
-    // the address is a host's, and Git takes it to the local origin
-    await exec("git", ["config", "remote.origin.url", ADDRESS]);
-    await exec("git", ["config", `url.${h.origin}.insteadOf`, ADDRESS]);
-  }
+  await configureClones(h);
   const parsed = parseEntryList(success(await h.a.store.read({ reference: description })).content, "work-item/description");
   const entry = parsed.success ? parsed.data.entries[0] : undefined;
   if (entry?.id === undefined) throw new Error("The description has no entry");
