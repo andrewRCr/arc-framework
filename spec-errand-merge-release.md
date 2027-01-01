@@ -341,12 +341,10 @@ wait for.
   wait for checks (`arc review checks await`) or the merge gave it, except a `stop` whose own step merges the base in. A
   failed check found by the wait is one. A result that waits, retries or completes brings no ask and writes no ending,
   whatever it reports, since the merge reads every condition again.
-- **A refusal that is one of D8's failures always asks.** Where the command answers one of them with a retry or a stop,
-  as it may for a failed check, a missing required review or a review that asks for changes, it answers this request
-  with `approval-needed` and names the condition. That holds at every read of the host, those made after the draft lock
-  is lifted or the merge is refused included. A method the host no longer allows is found by the first read of the next
-  run where it changed during this one. Where the lock cannot be put back, today's result and step come first
-  (`relock`), with this request in that step.
+- **A refusal that is one of D8's failures asks, until the draft lock is lifted.** Where the command answers one of them
+  with a retry or a stop, as it may for a failed check, a missing required review or a review that asks for changes, it
+  answers this request with `approval-needed` and names the condition. Once the lock is lifted, today's results stand.
+  The next run reads every condition again, and asks where one still fails.
 - **Every other state today's command can answer keeps its meaning.** `review-closure-open`, `awaiting-checks` and
   `host-pending` are halts already: the word stands and no ask comes. A step that repeats the merge repeats the
   `given-ahead` request.
@@ -497,6 +495,9 @@ Each is accepted as it stands.
   publisher switched off or replaced is not seen. Nor is one written in any copy, this one included, in the seconds
   between the act entry and the merge. The loss is one merge the person had just taken back, or one past an ask shown
   elsewhere, and the remedy is a revert.
+- **A failure first seen once the draft lock is lifted.** The conditions have all passed by then, and the command
+  answers as today, mostly with a retry (D7). If a check that failed in that moment passes again before the next run, no
+  ask comes. The loss is that ask: the merge still needs every condition to pass.
 - **Which admission landed.** A merge can be admitted twice when the host's answer is lost, and can land with no
   admission when a person makes it on the host. The close is given the same facts either way, so it attributes the
   landing to no act entry.
@@ -689,10 +690,10 @@ and whichever lands second is fitted to what it finds:
 - It is to have the merge act read checks and the host's verdict before it answers, and to turn some of today's refusals
   into retries that keep the approval. D7's rules for a word hold in either landing order. A `stop` from the merge act
   or the wait brings an ending. A result that waits, retries or completes brings none, even one that reports a missing
-  required review. A refusal that is one of D8's failures asks, even where that design answers it with a retry, as it
-  does for a failed check and a missing required review. Someone who approves at the merge ask has just seen the pull
-  request. Nobody has looked since a word was given, so a word does not wait for those to clear. D7 says what comes
-  first where the lock cannot be put back.
+  required review. Until the draft lock is lifted, a refusal that is one of D8's failures asks, even where that design
+  answers it with a retry, as it does for a failed check and a missing required review. Someone who approves at the
+  merge ask has just seen the pull request. Nobody has looked since a word was given, so a word does not wait for those
+  to clear.
 - `act-ready / merge-given` then comes only after those reads, and "the path without a word" (D1) is whatever that path
   then is.
 - The fields and next action this design adds to the merge act's answer (`errandMergeContinuation`) are additions, so
