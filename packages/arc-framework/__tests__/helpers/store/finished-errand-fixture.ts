@@ -37,7 +37,8 @@ function hex(seed: string, length: number): string {
   return createHash("sha256").update(seed).digest("hex").slice(0, length);
 }
 
-function claimId(slug: string): string { return hex(`claim:${slug}`, 32); }
+/** the claim each Errand here is opened under */
+export function claimId(slug: string): string { return hex(`claim:${slug}`, 32); }
 
 function logEntryId(owner: ErrandOwner, at: number): string { return hex(`log:${owner.name}:${String(at)}`, 8); }
 

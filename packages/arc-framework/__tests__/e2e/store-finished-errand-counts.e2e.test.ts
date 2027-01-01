@@ -4,15 +4,21 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setMetaBulletFields } from "../../src/lib/active/meta-reader.js";
 import { ParsedMetaRecordSchema } from "../../src/lib/active/meta-schema.js";
+import { writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
+import { SlugSchema } from "../../src/lib/kernel/index.js";
+import { readErrandLog } from "../../src/lib/merge-word/errand-log-read.js";
+import type { MergeWordGiveInput } from "../../src/lib/merge-word/give-step.js";
 import { OwnerIdentitySchema, recordReferences, type RecordReference, type Store, type WritePlacement } from "../../src/lib/store/index.js";
 import { createProjectionEnginePorts } from "../../src/lib/store/projection/engine-ports.js";
 import type { ProjectionStartApplied } from "../../src/lib/store/projection/engine.js";
 import { readProjectionIndex } from "../../src/lib/store/projection/index-file.js";
 import { locateProjection } from "../../src/lib/store/projection/location.js";
+import { MERGE_ENTRIES } from "../fixtures/merge-word-log.js";
 import { makeGitExec } from "../helpers/integration.js";
+import { CONFIG, ON } from "../helpers/merge-word-checkout.js";
 import { invocations } from "../helpers/store/cli-invocations.js";
 import {
-  closeErrands, createFinishedErrandTemplates, errandStore, finishedQuarterRef, openErrands, otherClone, type ErrandOwner, type FinishedErrandFixture,
+  claimId, closeErrands, createFinishedErrandTemplates, errandStore, finishedQuarterRef, openErrands, otherClone, type ErrandOwner, type FinishedErrandFixture,
   type FinishedErrandSet,
 } from "../helpers/store/finished-errand-fixture.js";
 import {
@@ -160,6 +166,34 @@ function refreshAfterClose(view: "default" | "cohort"): CountCase {
     } };
 }
 
+const givenAhead = "given-ahead", givenInput = "give.json";
+/** let the current unit's checkout hold an open Errand in its place, in a project with the step on, whose log lists one ending */
+async function holdErrandToGive({ root, cwd, own }: Copy): Promise<void> {
+  const git = makeGitExec(root), branch = `chore/${givenAhead}`;
+  await openErrands(own, [givenAhead], false);
+  await writeFile(join(root, CONFIG), ON);
+  await git("git", ["add", CONFIG]);
+  await git("git", ["commit", "-m", "Let a merge be approved ahead"]);
+  await git("git", ["push", "--quiet", "origin", "main"]);
+  await git("git", ["switch", "--quiet", "-c", branch, "main"], { cwd });
+  await writeWorktreeMarker(cwd, { spawnedByArc: false, spawningIdentity: "andrew", createdAt: "2026-12-23T00:00:00.000Z",
+    createdFor: { kind: "errand", slug: givenAhead, claimId: claimId(givenAhead) }, provisioning: "ready" });
+  // a withdrawal writes the first ending without a host, and as an ask would, under this clone's own ID
+  const { stdout } = await measureStoreCli(["errand", "merge-word", "withdraw", givenAhead, "--json"],
+    { cwd, channels: [], timeout: CLI_RUN_TIMEOUT_MS, warmUp: false, traceGit: false });
+  const { ending } = JSON.parse(stdout) as { readonly ending: string }, { base, method, policy, terms } = MERGE_ENTRIES.word;
+  await writeFile(join(cwd, givenInput), JSON.stringify({ schemaVersion: 1, ask: "change-gate", claim: { slug: givenAhead, claimId: claimId(givenAhead), branch },
+    base, method, policy, terms, endings: [ending] } satisfies MergeWordGiveInput));
+}
+
+/** the entries of the open Errand's log, or a failure where it holds none */
+async function givenLog({ own }: Copy) {
+  const { reference: { owner } } = success(await own.lookup({ kind: "slug", slug: SlugSchema.parse(givenAhead) }));
+  const log = readErrandLog(success(await own.read({ reference: recordReferences["work-item/autonomy-log"](owner) })).content);
+  if (log.status !== "read") throw new Error(log.reason);
+  return log.entries;
+}
+
 /** a push that sends an open unit reads the history of each finished item in a process of its own, twice over */
 const mergesOpenUnit: ExpectedReads = { gitStartsEach: 2, growing: [wholeArchivesInWriteCheck] };
 const closedInBoth = errandNames("closed", 6);
@@ -248,6 +282,11 @@ const changeCases: readonly CountCase[] = [
       expect((await unitFields(copy)).pause?.waitsOn).toEqual({ kind: "work-unit", slug: dependency });
     } },
   closedElsewhere(1), closedElsewhere(10),
+  { label: "arc errand merge-word give", args: ["errand", "merge-word", "give", givenAhead, givenInput, "--json"], prepare: holdErrandToGive,
+    check: async (copy, run) => {
+      const { word } = JSON.parse(run.stdout) as { readonly word?: string };
+      expect(await givenLog(copy)).toMatchObject([{ entry: "ending" }, { entry: "word", id: word, branch: `chore/${givenAhead}` }]);
+    } },
 ];
 
 function requireStart(run: MeasuredStoreCli, applied: ProjectionStartApplied): void {

@@ -41,6 +41,8 @@ export const files = { readFile: (path: string) => readFile(path, "utf8") };
 export const cloneOf = (cwd: string) => getOrCreateMachineId({ commonGitDir: join(cwd, ".git"), identity: IDENTITY, fs: files });
 /** a host that can't be read, which also fails a test that should never reach it */
 export const failing: HostedProcessRunner["run"] = async () => { throw new Error("The host is out of reach."); };
+/** whether a Git call could reach a remote */
+export const reachesRemote = (args: readonly string[]): boolean => args.some(arg => ["fetch", "ls-remote", "pull", "push"].includes(arg));
 
 /** a clone whose checkout holds an open Errand, over an origin whose base branch has the settings given */
 export async function errandCheckout(baseConfig = ON) {
@@ -102,5 +104,5 @@ export async function runMergeWord({ cwd, exec }: Pick<Awaited<ReturnType<typeof
   const [exitCode] = exitCodes;
   return { answer: JSON.parse(printed.join("\n")) as Record<string, unknown>, exitCode, gitCalls, hostCalls,
     /** the calls that could reach a remote */
-    remoteCalls: gitCalls.filter(args => args.some(arg => ["fetch", "ls-remote", "pull", "push"].includes(arg))) };
+    remoteCalls: gitCalls.filter(reachesRemote) };
 }
