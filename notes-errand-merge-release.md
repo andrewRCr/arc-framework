@@ -407,110 +407,30 @@ size and word. 37 pass, 24 stop on a path, 2 on size and 7 on the word.
   So an act entry can stand with no merge sent. A failed check or a missing required review can also first appear there,
   after the conditions passed. Today's result then stands, and the next run reads every condition again.
 
-## The task list's review in progress
+## What the task list's review settled
 
-Kept while the review runs and cut when it ends. Each look's prompt and report are under the unit's
-`adversarial-review/` scratch folder, named by content hash.
+- **The plan states this design's rules and leaves today's answers to the code.** Details retold from the merge commands
+  were wrong somewhere each time they were checked, and a builder would have followed the text over the code. So D7
+  names the three failures that ask and leaves every other answer as the command gives it. Rejected: a rule of its own
+  for a merge method that is forbidden during the run. Each wording of it was wrong for some route through the command.
+- **Both readers of the trial get one recorded set of inputs,** and the build finds out what the set has to hold.
+  Rejected: listing the inputs in the plan. Each list left one out.
+- **The trial does not compare Word and Settings,** which no finished Errand holds. Rejected: listing every kind of
+  stored answer that counts as an ask, which would give the trial a rule of its own about words that nobody gave.
 
-**Pass 1 of 2, independent.** 19 findings, all confirmed at source: 10 major and 9 minor. 17 are fixed and 2 declined,
-and no fix is new design. Prompt `4cf991d4`, report `6f12df37`. A fix check of these fixes follows, and then pass 2.
+Left as they are, each with what it can cost:
 
-- **F1** (major): Task 3.5 says where its 70 rows come from.
-- **F2** (major): Task 3.6 gives both readers the replay's assumptions about words and settings.
-- **F3, F4, F5** (major, one cause): Task 1.4's cost test counts the scan in memory, tries the saves that look a name
-  up, and leaves the commands built later to Tasks 2.5 and 4.6. The specification and these notes name two known costs.
-- **F6** (major): Task 4.1 holds the two result states and the rule on repeated steps, and can send nothing by itself.
-- **F7** (major): Task 3.4 names the three facts the merge drops today.
-- **F10** (major): only a row that counts toward a check can show its success.
-- **F13** (major): the close entry is prepared for the retiring write alone.
-- **F14** (major): Task 5.3.a names the commit and push stops as exceptions.
-- **F8** (minor): a method forbidden during a run is asked about by the next run.
-- **F9** (minor): a failed condition beside an unfinished check asks where the host lets that check by.
-- **F11, F12** (minor, one cause): the close's own pull, and what the look after a base move can answer.
-- **F16, F17, F18** (minor): `give` names its ask; the trial's fixes get a revision task; the decision record says where
-  a word differs from an ordinary approval.
-- **F15** (minor, declined): a session restarted after the checkout's setting was turned off may not know that the word
-  was offered. Accepted: a merge past that one ask, with every condition still passing.
-- **F19** (minor, declined): three loose descriptions of today's code that change nothing in the build.
+- A log's first entry, written by a second command in the moment the close is retiring the Errand, can be archived with
+  no close entry. The Errand's own record still names the landing.
+- A session restarted after the step was turned off in its checkout may not know that a word was offered. The merge can
+  then pass one ask that should have ended the word. Every condition still has to pass.
+- A file name that is not valid text can hide an overlap. Both work items would have to change that file, and the other
+  one meets the change when it next takes in the base.
+- Where the host allowed a merge beside a required check that had not been created yet, the person with a draft would be
+  told only to wait. GitHub reports such a draft as blocked, so the case is not expected.
 
-Corrections made while the fixes were checked against the code: F4's second cost reached these notes; F8 reached a test
-line of Task 4.3; F6's temporary stop is marked as retired in Phase 4, and Task 4.2 names what replaces it; F18 says
-that the policy still allows the method.
-
-**Fix check, round 1 after pass 1, independent.** Six findings, all confirmed at source: 2 major and 4 minor. Five are
-fixed and one is declined, and no fix is new design. Prompt `95fdc170`, report `0b77e014`. Round 2 follows.
-
-- **F1** (major): the 70 rows are in these notes, and Task 3.5 takes its table from them.
-- **F2** (major): in Task 3.6 neither reading counts an ask that no record shows.
-- **F3** (minor, the cost test's cause for a second look): the sync case has both copies change one item, and every case
-  that is there for one read shows that the read ran.
-- **F4** (minor): the test line on a method forbidden during a run is cut from Task 4.3.
-- **F5** (minor): where the lock cannot be put back, that result comes before the ask.
-- **F6** (minor, declined): a log's first entry written while the close is retiring the Errand can be archived with no
-  close entry. It takes a second command inside that moment, and the Errand's own record still names the landing.
-
-**Fix check, round 2 after pass 1, independent.** Three findings, all confirmed at source: 1 major and 2 minor. All
-three are fixed, and no fix is new design. Each had drawn a finding in three looks in a row, so each was cut back
-instead of repaired again. Prompt `b3595a3b`, report `fe828744`. Round 3 follows.
-
-- **F2** (major): Task 3.6's trial no longer compares Word and Settings, which no finished Errand holds. Rejected:
-  listing every kind of stored answer that counts as an ask, which gives the trial a fourth rule about words that nobody
-  gave.
-- **F1** (minor): D7 and Task 4.3 say only that today's result and step come first where the lock cannot be put back. In
-  that one case a check that failed and has since passed can merge with no new ask.
-- **F3** (minor): the 70 rows keep `fixes` as one kind for two asks.
-
-**Fix check, round 3 after pass 1, independent.** Two findings, both confirmed at source and both minor, on one cause: a
-draft lock that cannot be put back. It had drawn a finding again after a cut-back, so the design question under it was
-settled instead. Prompt `0ef32249`, report `25c29146`. No fourth round: both fixes take a rule out. Pass 2 follows.
-
-- **F1, F2** (minor, one cause): a failed condition asks until the draft lock is lifted, and today's results stand after
-  that, in D7, D11, Tasks 4.3 and 5.1 and the build note.
-
-**Pass 2 of 2, independent.** 11 findings, all confirmed at source: 2 major and 9 minor. 8 are fixed and 3 declined, and
-no fix is new design. Prompt `580097d8`, report `09657a9c`. A fix check of these fixes follows.
-
-- **F7** (major, one cause with F10 and F11): D10 and Task 4.5 say what each of the two closing commands answers when
-  its write is refused.
-- **F10** (major): D11 and these notes say how a check that starts only on a ready request is cleared, and Task 4.2
-  tests a request a person already marked ready.
-- **F1** (minor): Task 3.4 keeps the newer of two check readings.
-- **F2** (minor): D7 says again that a method forbidden during a run gets today's retry.
-- **F4** (minor): Task 3.6 and these notes name the archive that holds the trial's review records.
-- **F5** (minor): D3 and Task 2.1 describe one read for all three asks.
-- **F6** (minor): only this design's reads use the submodule option.
-- **F11** (minor): the digest's exception, a function's present name, and when a failed check stops today's merge.
-- **F3** (minor, declined): a file name that is not valid text can hide an overlap. Both items would have to change that
-  file, and the other meets the change when it next takes in the base.
-- **F8** (minor, declined): the case declined as F6 in round 1, unchanged.
-- **F9** (minor, declined): a restarted session, in a checkout where an uncommitted edit turned the step off, does not
-  know that a word was offered. D11's limit on an ask the log does not show covers it.
-
-Corrections made while the fixes were checked against the code: F10 reached Task 5.3.a, which names a wait that ends
-with a check unfinished as no occasion for an ending, and two sentences in the specification on a review that nothing
-has requested; F11's digest exception reached D2; F2's exception reached the specification's section on
-`host-policy-evidence`; F5 reached D8's sentence on D3's read and the notes' sentence on how an offer counts.
-
-**Fix check, round 1 after pass 2, independent.** Seven findings, all confirmed at source: 1 major and 6 minor. Five are
-fixed and two declined, and no fix is new design. Prompt `87b0f641`, report `0945ccaf`. Round 2 follows, and the review
-ends there.
-
-- **F1** (major): Task 5.3.a excepts only a wait that ends `pending / await`. One that ends with a failed check ends the
-  word, whatever else is unfinished.
-- **F3** (minor): a method forbidden during a run had drawn a finding in four looks, so D7's rule is cut to three named
-  failures and has no exception. Criterion 2 and Task 4.3 test conditions that fail before the run starts.
-- **F4** (minor): Task 3.4 keeps the check reading that the host step went by.
-- **F5** (minor): the trial's inputs had drawn a finding in five looks. Task 3.6 states one rule, that both readers get
-  the same recorded set, and the build finds out what the set holds. Rejected: listing every input in the plan.
-- **F7** (minor): a close whose write is refused answers `refused`.
-- **F2** (minor, declined): where the host allows a merge whose required check is unfinished, a draft's person is told
-  only to wait. GitHub reports such a draft as blocked.
-- **F6** (minor, declined): `autonomy-levels` does not say that two spellings of a pattern share a digest. The cost is
-  one ask that does not come.
-
-Three updates for work that landed meanwhile: `host-policy-evidence` is described as it stands on the base branch
-(#1704); the archive read that scanned a quarter for each folder is repaired (#1705), so one known cost is left and Task
-1.4 no longer counts that scan; and the new decision record annotates ADR-054, which governs an Errand's merge approval,
-in place of ADR-051.
-
-Correction made while these were checked against the code: F3 reached D7's fourth step, which names three failures.
+**The risk accepted when the review stopped.** The second complete read of the task list still found two major problems,
+so another might find more. It stopped there because every correction was a local one, every finding of the last check
+proved minor at source, the step ships switched off, and the replay, the trial and the cost test all have to pass before
+anything merges on a word. No independent reader has read the last edits: three places in D7, a test line in Task 4.4, a
+rule in Task 5.3.a and the build note on the last read of the host.
