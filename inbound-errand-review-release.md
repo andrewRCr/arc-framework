@@ -15,3 +15,19 @@
   look whose complete set was released under the grant's policy is the likely case, and one with a riding finding still
   ends it. Amend D3.11's condition with this unit's build.
 - _Captured during:_ the review of `autonomy-levels`' amended spec.
+
+### `[ ]` **Set the count of 352 review-finding stops beside the 19-round sample**
+
+- _Shapes:_ `Review rounds under an Errand's grant, what the policy rests on`
+- _Created:_ `2026-12-31`
+- _Id:_ `88620c13`
+
+- _Observation:_ the policy for what a grant releases rests on 19 Errand review rounds over two days. A count over the
+  sessions of finished design units now covers 824 stops, 352 of them for review findings, more than any other stage.
+  Of the 352, 310 got a bare yes, 25 an addition, 8 a question and 8 a change. The table and its method are in
+  `evals/results/first-results/`, on the branch `feat/workflow-eval-harness` until it lands.
+- _Approach:_ weigh it when the spec restates what the policy rests on. It supports letting more rounds go without an
+  ask, with three limits: the stops are design units' and not Errands'; it doesn't split them by the reviewer's grade or
+  by fix against decline, which is the line the policy draws; and a stop kept for a rare mistake gets a bare yes until
+  the day it matters, so the count is no reason alone to drop one.
+- _Captured during:_ publishing the first results of `workflow-eval-harness`.
