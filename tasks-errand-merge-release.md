@@ -300,16 +300,10 @@ merges give the replay's verdicts, and the reviewed Errands give the same verdic
 
 - _Goal:_ ARC can tell a required check that ran and succeeded from one the host only counts as passed.
 
-    - The check read keeps, for each passing check, whether the host calls its result a success. Only the rows that
-      count toward a check can show it. A row from a run started by hand, or from a run or attempt that a newer one
-      replaced, is left out before the rows are reduced (`countRow`, `reduceCheck`). The form is the builder's. It stays
-      out of every result that prints a check today, or is added there as an optional member.
-    - Build `test-first` (one behavior at a time):
-        - a skipped check and a neutral one still read as passed, and not as a success
-        - two counting rows of one name, one skipped and one successful, read as a success
-        - a check skipped by its current run is no success beside a successful row from a replaced run, a replaced
-          attempt or a run started by hand
-        - a check's own run, read where the branch requires none, never stands in for a required one
+- _Outcome:_ A passing read of the required checks (`RequiredChecksObservationResult`) gains an optional `succeeded`,
+  the names of those the host calls a success. An empty list means that every required check was skipped or neutral. It
+  is absent where the read cannot say, as for a pull request's own runs and a delivery member's checks, so neither can
+  stand in for a required check. No printed result shows it. Task 3.4 passes only on a list that is there and not empty.
 
 ### `[ ]` **3.4 Check every condition in one function that needs no word — D8, D12**
 
