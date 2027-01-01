@@ -291,8 +291,7 @@ _Mode:_ `slice` through Phase 4 — closes on one open Errand run under a grant 
     - `[ ]` **2.6.a Read the whole overlap, and say when it is not whole**
         - The read covers every other in-flight work item, at every tip this clone can see and in its uncommitted work,
           on one observation, and loses no path. It answers clean, overlap or incomplete, and names what it could not
-          show.
-          `arc errand check` goes through the same reader and keeps its output.
+          show. `arc errand check` goes through the same reader and keeps its output.
         - It fetches only where its caller asks. A boundary does not, and the merge given ahead does.
         - Build `test-first` (one behavior at a time):
             - an overlap at a local tip, at a remote tip that is ahead and in uncommitted work, and each kind of path that
