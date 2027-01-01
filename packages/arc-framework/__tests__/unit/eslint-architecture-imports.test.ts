@@ -113,6 +113,15 @@ describe("raw state helper ratchet", () => {
     expect(violations("handlers/outside.ts",
       'import { decodeCutMapContent, writeCutMapRecord } from "../lib/store/kinds/cut-map/index.js";', "store-raw-state")).toEqual([]);
   });
+  it("keeps the autonomy registration behind the store while exposing the grant's codec and access", () => {
+    expect(violations("handlers/outside.ts",
+      'import { AUTONOMY_GRANT_REGISTRATION } from "../lib/store/kinds/autonomy/registration.js";', "store-raw-state"))
+      .toEqual(["raw state helper lib/store/kinds/autonomy/registration.ts outside the store"]);
+    expect(violations("lib/store/kinds/registrations.ts",
+      'import { AUTONOMY_GRANT_REGISTRATION } from "./autonomy/registration.js";', "store-raw-state")).toEqual([]);
+    expect(violations("handlers/outside.ts",
+      'import { readAutonomyGrant, replaceAutonomyGrant } from "../lib/store/kinds/autonomy/index.js";', "store-raw-state")).toEqual([]);
+  });
   it.each([
     ["handlers/outside.ts", 'import { PRODUCTION_REGISTRATIONS } from "../lib/store/kinds/registrations.js";', "lib/store/kinds/registrations.ts"],
     ["handlers/outside.ts", 'import { IN_REPO_REGISTRATIONS } from "../lib/store/kinds/in-repo-registrations.js";', "lib/store/kinds/in-repo-registrations.ts"],

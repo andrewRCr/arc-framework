@@ -11,6 +11,7 @@ registration set independent of deferred review codecs. Callers read records thr
 | `lineage/`                     | `lineage/transition`          | Closed terminal history, canonical creation, and content parsing             |
 | `cut-map/`                     | `work-item/cut-map`           | Canonical completed-map codec and registered semantic parsing                |
 | `task-list/`                   | `work-item/task-list`         | Tolerant header fields and pure task-list content operations                 |
+| `autonomy/`                    | `work-item/autonomy-grant`    | Strict codec of an Errand's grant, and version-checked access to it          |
 | `review/outcome/`              | `review/outcome`              | Immutable ended attempts, producer bindings, pass and settlement derivations |
 | `review/decision/`             | `review/decision`             | Immutable choices, stable identities, and cross-record admission             |
 | `review/evidence/`             | `review/evidence`             | Approved responses and monotonic performance, succession, and settlement     |

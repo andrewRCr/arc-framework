@@ -1,0 +1,48 @@
+/**
+ * the terms a person's answer to a grant covers. one list drives what the person is shown, what is compared later and
+ * what a start carries over, so no term is compared without being shown, or shown with the effect of a change left unsaid
+ */
+import type { AutonomyGrant } from "../store/kinds/autonomy/index.js";
+
+/**
+ * what a change to a term does to a grant already given: `no-grant`, work that differs has none; `suspends`, nothing is
+ * released until a person answers; `cap`, the lower of the term and the current setting applies; `fixed`, no later build
+ * or setting adds to it; `measures-run`, the run is held to it as it stands; `not-compared`, nothing, since no other
+ * record holds what it would be compared with
+ */
+export type GrantTermChange = "no-grant" | "suspends" | "cap" | "fixed" | "measures-run" | "not-compared";
+
+/** one term: its name, what a change to it does, and its value in a grant */
+export interface GrantTerm {
+  readonly name: string;
+  readonly change: GrantTermChange;
+  readonly read: (grant: AutonomyGrant) => unknown;
+}
+
+/** every term of a grant, in the order a person is shown them */
+export const GRANT_TERMS = [
+  { name: "work", change: "no-grant", read: ({ subject: { uid, claimId }, source }) => ({ uid, claimId, entries: source }) },
+  { name: "owner", change: "suspends", read: ({ coordinates }) => coordinates.owner },
+  { name: "concern", change: "suspends", read: ({ coordinates }) => coordinates.concern },
+  { name: "plan", change: "measures-run", read: ({ plan }) => plan },
+  { name: "acts", change: "fixed", read: ({ acts }) => acts },
+  { name: "publication", change: "suspends", read: ({ coordinates }) => coordinates.publication },
+  { name: "review-sources", change: "suspends", read: ({ coordinates }) => coordinates.reviewSources },
+  { name: "chosen-review-source", change: "not-compared", read: ({ chosenReviewSource }) => chosenReviewSource },
+  { name: "pass-ceiling", change: "cap", read: ({ passCeiling }) => passCeiling },
+] as const satisfies readonly GrantTerm[];
+
+/** the name of a term, so a surface that words each one can be held to all of them */
+export type GrantTermName = (typeof GRANT_TERMS)[number]["name"];
+
+type GrantMember = keyof AutonomyGrant | `subject.${keyof AutonomyGrant["subject"]}`;
+
+/** what a grant stores that is no term: a member is named here or read by a term above */
+export const GRANT_MEMBERS_NO_TERM = [
+  // the record, and the run it is for
+  "formatVersion", "id", "spanStart", "clone", "generation",
+  // how the answer was given, and the text that showed the terms
+  "giver", "confirmation",
+  // names for a reader: the UID and the claim bind the work, and the acts are the authority
+  "subject.kind", "subject.slug", "level",
+] as const satisfies readonly GrantMember[];

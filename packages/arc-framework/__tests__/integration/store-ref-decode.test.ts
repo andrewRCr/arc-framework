@@ -9,6 +9,8 @@ import { inRepoContent } from "../helpers/store/in-repo-fixture.js";
 import { createReferenceFixture } from "../helpers/store/reference-fixture.js";
 import { writeRoutingReceipt } from "../../src/lib/store/kinds/routing-receipt.js";
 import { writeCutMapRecord } from "../../src/lib/store/kinds/cut-map/index.js";
+import { writeAutonomyGrant } from "../../src/lib/store/kinds/autonomy/index.js";
+import { wholeGrant } from "../fixtures/autonomy-grant.js";
 import { cutMapFixture, rebindCutFixture } from "../fixtures/decompose-v4.js";
 import { storedCutMapFixture } from "../fixtures/stored-cut-map.js";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
@@ -59,6 +61,7 @@ function machineContent(reference: RecordReference): string | undefined {
     rebindCutFixture(map);
     return writeCutMapRecord(storedCutMapFixture(map));
   }
+  if (reference.kind === "work-item/autonomy-grant") return writeAutonomyGrant(wholeGrant());
   const review = REVIEW_CONTENT[reference.kind];
   if (review) return JSON.stringify(review());
   if (reference.kind.endsWith("/routing-receipt")) return writeRoutingReceipt({ entryId: "12345678",
