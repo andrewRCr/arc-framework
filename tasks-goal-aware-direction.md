@@ -606,6 +606,7 @@ own order in one of them.
       in no entry is flagged in the project's order alone.
     - `arc direction history` takes `--personal` too. The command above it takes the option wherever it stands, so without
       this it would have shown the project's history to a person who asked for their own.
+    - `arc status --project` prints nothing that the file holds in a warning either. It names the file and `arc save`.
 
 ### `[x]` **5.4 Change it by command and by ARC's own acts — D5.1, D5.2, D5.3, D5.5, D5.7, D6.1**
 
