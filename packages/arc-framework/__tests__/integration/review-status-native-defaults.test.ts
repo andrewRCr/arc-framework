@@ -551,7 +551,7 @@ it("keeps a stack's settled reviews settled whichever source is named, and sends
   await completeMember(h, "named-member-two", 1);
   for (const member of [0, 1]) {
     expect(await h.status(undefined, { source: "codex-pr" }, member)).toMatchObject({ state: "settled",
-      routedObligation: { detail: expect.stringContaining("Another source settled the review of #41, #42, and naming `codex-pr` does not reopen it.") } });
+      routedObligation: { detail: expect.stringContaining("`delegated-agent` settled the review of #41, #42. Naming `codex-pr` does not reopen a settled review.") } });
     expect(await h.status(undefined, {}, member)).toMatchObject({ state: "settled",
       routedObligation: { detail: "Every retained delivery-member review is discharged." } });
   }

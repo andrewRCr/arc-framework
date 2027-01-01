@@ -38,11 +38,14 @@ export function settledReviewDetail(detail: string, settledBy: string | undefine
     : `${detail} \`${settledBy}\` did this review, and naming \`${namedSource}\` does not reopen it.`;
 }
 
-/** a settled stack's detail, which lists the pull requests whose review a source other than the named one settled */
+/** a settled stack's detail, which says who settled each pull request's review when that was not the named source */
 export function settledStackDetail(detail: string, reviews: readonly { readonly pullRequest: number; readonly settledBy?: string }[],
   namedSource: string | undefined): string {
-  const others = reviews.filter(({ settledBy }) => settledBy !== undefined && settledBy !== namedSource);
-  return namedSource === undefined || others.length === 0 ? detail
-    : `${detail} Another source settled the review of ${others.map(({ pullRequest }) => `#${pullRequest}`).join(", ")}, `
-      + `and naming \`${namedSource}\` does not reopen it.`;
+  const others = new Map<string, string[]>();
+  for (const { pullRequest, settledBy } of reviews) {
+    if (settledBy !== undefined && settledBy !== namedSource) others.set(settledBy, [...others.get(settledBy) ?? [], `#${pullRequest}`]);
+  }
+  if (namedSource === undefined || others.size === 0) return detail;
+  const settled = [...others].map(([source, pullRequests]) => `\`${source}\` settled the review of ${pullRequests.join(", ")}`);
+  return `${detail} ${settled.join("; ")}. Naming \`${namedSource}\` does not reopen a settled review.`;
 }
