@@ -5216,3 +5216,23 @@ that picks tests by what a change reaches refuses it.
   `packages/arc-framework/src/` changes, at the increment or the push. Measure it first: it builds the import graph. A
   lint rule for an undeclared use may cost less.
 - _Captured during:_ the `session-start-speed` Errand (#1699).
+
+### `[ ]` **Refuse a new inbound list in an Errand's own checkout too**
+
+- _Kind:_ `Fix`
+- _Area:_ `Storage and sync`
+- _Created:_ `2027-01-01`
+- _Captured by:_ `andrew`
+- _Id:_ `28fdff84`
+
+Someone who writes a new inbound list in an Errand's own checkout has it saved where no ARC command shows it.
+
+- _Observation:_ A new `inbound-<slug>.md` in `active/current/` of an Errand's checkout is adopted into the store, but
+  `arc inbox <slug>` reads only the Errand's description, and the list's file leaves the checkout when the Errand ends.
+  ADR-019's capture surfaces give inbound lists to design units and descriptions to Errands. From another checkout, the
+  same file is refused with a message that names `arc route --to <slug>`, once `errand-inbound-adoption` lands. No
+  stored Errand held such a list on 2027-01-01.
+- _Approach:_ refuse a new list in the Errand's own checkout with the same message and remedy (`errandTakesNoList` in
+  `adoption-target.ts`), and change the test that expects it to be adopted. Correct `strategy-state-storage.md`, which
+  says an Errand's inbound entries are editable by its owner. Keep any stored list readable (ADR-047).
+- _Captured during:_ the `errand-inbound-adoption` Errand.
