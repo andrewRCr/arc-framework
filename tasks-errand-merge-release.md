@@ -17,7 +17,7 @@ _Exit criterion:_ The parser round-trips every entry type and sets apart what it
 the right answer for each way a word can fail to stand, the settings are read from a base branch's copy alone, and the
 cost test names every read that grows with finished logs.
 
-### `[ ]` **1.1 Read and write the log's entries through one parser — D5, D10**
+### `[x]` **1.1 Read and write the log's entries through one parser — D5, D10**
 
 - _Goal:_ Every reader of an Errand's log sees the same words, endings, admissions and landings, and a reader that meets
   something it does not know can tell.
