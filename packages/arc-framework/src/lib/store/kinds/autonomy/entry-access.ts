@@ -1,4 +1,5 @@
 /** read, store and take back the grant a person gave for a queue entry, in that person's own records */
+import { canonicalize, sortByCanonicalBytes } from "../../../kernel/canonical/canonical-json.js";
 import type { Slug } from "../../../kernel/schema/slug.js";
 import type { KindId } from "../../catalog.js";
 import { ConflictRecordSchema } from "../../conflict.js";
@@ -56,6 +57,13 @@ export function describeEntryGrant({ entry, saved, alone }: Omit<EntryGrantRecor
   const { content, version, conflicts } = saved, reading = readEntryGrant(content, entry);
   if (reading.status === "unreadable") return { ...reading, version, conflicts };
   return conflicts.length > 0 ? { status: "in-conflict", version, conflicts } : { status: "usable", grant: reading.grant, version };
+}
+
+/** whether two readings of one entry's records show the same grant, at the same version, with the same conflicts over it */
+export function sameEntryGrant(one: EntryGrantRecords | null, other: EntryGrantRecords | null): boolean {
+  const state = (found: EntryGrantRecords | null): string => canonicalize({ version: found?.saved?.version ?? null,
+    conflicts: sortByCanonicalBytes([...found?.saved?.conflicts ?? [], ...found?.alone.map(({ reference }) => reference) ?? []]) });
+  return state(one) === state(other);
 }
 
 /** the kinds of a person's records that hold their grants for entries, and the conflicts over one */

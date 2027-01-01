@@ -1,8 +1,7 @@
 /** replace a person's queue whole: only as it was listed, and only with entries that are still as they were seen. an entry's
  * approval counts only while it is queued, so the same write takes back the grant of every entry that is there no longer */
 import { SlugSchema } from "../kernel/schema/slug.js";
-import { OwnerIdentitySchema, recordReferences } from "../store/identity.js";
-import { ENTRY_GRANT_KINDS, entryGrantReference, findEntryGrants, planEntryGrantRemovals, type EntryGrantRecords } from "../store/kinds/autonomy/index.js";
+import { entryGrantReference, findEntryGrants, planEntryGrantRemovals, type EntryGrantRecords } from "../store/kinds/autonomy/index.js";
 import type { ListingOutcome } from "../store/read.js";
 import type { Remedy, StoreResult } from "../store/refusal.js";
 import { judgeCameBack } from "./came-back.js";
@@ -15,7 +14,8 @@ import { resolveEntryList, type ResolvedEntryList } from "./lists.js";
 import { findNamedEntry } from "./named-entry.js";
 import { readQueueConflicts, type QueueConflict } from "./queue-conflicts.js";
 import type { QueueReference } from "./queue-ranks.js";
-import { parseQueueMembers, readQueueRecord, renderQueueSet, type QueueRecord, type QueueState, type StoredQueueMember } from "./queue-storage.js";
+import { readQueueWithGrants } from "./queue-grants.js";
+import { renderQueueSet, type QueueRecord, type QueueState, type StoredQueueMember } from "./queue-storage.js";
 import { failure, withProvenance } from "./refusals.js";
 import type { InboxContext, InboxOutcome, InboxRefusal, InboxWarning } from "./types.js";
 
@@ -82,19 +82,6 @@ async function readSetRecords({ members, expectedVersion, settles = [] }: QueueR
   const partial: PartialErrandRead = joining.length === 0 ? { kind: "none" } : await readings.partial();
   return { status: "ok", result: { records: { queue, inboxes, partial, receipts, home, withdrawn: withdrawn.result.found },
     observed: [queue, ...[...inboxes.values()].flatMap(listRecords), ...withdrawn.result.observed] } };
-}
-
-/** read the queue and the person's grants in one listing, which takes no more Git processes than the queue alone. the listing
- * leaves out a record it can't decode, so where it reports one the queue is read by itself, and gives what it always gave */
-async function readQueueWithGrants(context: InboxContext): Promise<{ read: InboxOutcome<QueueRecord>; listed: StoreResult<ListingOutcome> | null }> {
-  const owner = OwnerIdentitySchema.safeParse({ type: "person", name: context.identity });
-  if (!owner.success) return { read: await readQueueRecord(context), listed: null };
-  const listed = await context.store.list({ family: "personal", kinds: ["personal/errand-queue", ...ENTRY_GRANT_KINDS], owner: owner.data });
-  const whole = listed.status === "ok" && (listed.result.status === "absent" || (listed.result.status === "complete" && listed.result.diagnostics.length === 0));
-  if (!whole) return { read: await readQueueRecord(context), listed };
-  const saved = (listed.result.status === "complete" ? listed.result.records : []).find(({ reference }) => reference.kind === "personal/errand-queue") ?? null;
-  return { listed, read: { status: "ok", result: { reference: recordReferences["personal/errand-queue"](owner.data), saved,
-    members: saved === null ? { status: "ok", result: [] } : parseQueueMembers(saved.content) } } };
 }
 
 /** find each grant whose entry is not in the queue both before the set and after it. an entry that joins is among them: a grant

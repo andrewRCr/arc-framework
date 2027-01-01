@@ -237,8 +237,10 @@ const TRADE = "**What you trade.** You no longer see each step as it lands. Smal
 
 function isMove({ standing }: ErrandToConfirm): boolean { return standing !== null && standing.move !== null; }
 
+/** what an Errand is for now, as the words for a change compare it */
+type ConcernNow = Pick<ErrandToConfirm, "intent"> & { readonly description: readonly Pick<ShownEntry, "entry" | "version">[] };
 /** what a grant that no longer fits was given for, by each thing that has changed. the parts above show what each is now */
-const CHANGED_WORDS: Readonly<Record<AutonomyCoordinate, (given: GrantToReplace["given"], work: ErrandToConfirm) => readonly string[]>> = {
+const CHANGED_WORDS: Readonly<Record<AutonomyCoordinate, (given: GrantToReplace["given"], work: ConcernNow) => readonly string[]>> = {
   owner: ({ coordinates: { owner } }) => [`The owner was \`${owner}\`.`],
   concern: ({ source, coordinates: { concern } }, { intent, description }) => [
     ...concern.description.flatMap(({ entry, version }) => {
@@ -250,17 +252,22 @@ const CHANGED_WORDS: Readonly<Record<AutonomyCoordinate, (given: GrantToReplace[
     // a grant that came with an entry keeps that entry's text here, which the Errand never stated
     ...source !== null || concern.text === intent ? [] : [`The Errand states its concern in other words now. You approved these:\n\n${quoteBlock(concern.text)}`],
   ],
-  publication: ({ coordinates: { publication: { repository, baseBranch } } }) => [`It published to \`${repository}\`, into ${quoteLine(baseBranch)}.`],
+  publication: ({ coordinates: { publication: { repository, baseBranch } } }) => [`It was to publish to \`${repository}\`, into ${quoteLine(baseBranch)}.`],
   "review-sources": ({ coordinates: { reviewSources } }) => [reviewSources.length === 0 ? "Nobody was to review it, since review was switched off."
-    : `It was reviewed by ${reviewSources.map(quoteLine).join(", ")}.`],
+    : `It was to be reviewed by ${reviewSources.map(quoteLine).join(", ")}.`],
   ceiling: () => ["The project has lowered its `autonomy.ceiling`."],
   protection: () => ["The project's `branch.protection` is no longer `full`."],
 };
 
+/** list what a grant was given for, of each thing that has changed since */
+export function listChanges(given: GrantToReplace["given"], changed: readonly AutonomyCoordinate[], now: ConcernNow): string {
+  return changed.flatMap(name => CHANGED_WORDS[name](given, now)).map(line => `- ${line}`).join("\n");
+}
+
 function changeWords({ work }: Shown): string[] {
   if (work.kind === "entries" || work.standing === null || work.standing.changed.length === 0) return [];
-  const { given, changed } = work.standing, lines = changed.flatMap(name => CHANGED_WORDS[name](given, work));
-  return [`**What has changed.** These are not as they were when the run was approved, and it holds until you answer:\n\n${lines.map(line => `- ${line}`).join("\n")}`];
+  const { given, changed } = work.standing;
+  return [`**What has changed.** These are not as they were when the run was approved, and it holds until you answer:\n\n${listChanges(given, changed, work)}`];
 }
 
 function moveWords({ work }: Shown): string[] {

@@ -46,7 +46,8 @@ it("reads the inbox and absent queue again after another capture and opens with 
     { landed: false, merged: [] }, { landed: true, merged: [] },
   ]);
   expect(race.writes[1]?.reads).toEqual(expect.arrayContaining(["project-inbox/inbox", "personal/errand-queue"]));
-  expect(race.writes[1]?.observed.map(({ kind }) => kind)).toEqual(["project-inbox/inbox", "personal/errand-queue"]);
+  // it holds to the entry having no approval too
+  expect(race.writes[1]?.observed.map(({ kind }) => kind)).toEqual(["project-inbox/inbox", "personal/errand-queue", "personal/autonomy-grant"]);
   const { reference: primary } = success(await h.context.store.lookup({ kind: "slug", slug: SlugSchema.parse(slug) }));
   const description = success(await h.context.store.read({ reference: recordReferences["work-item/description"](primary.owner) }));
   expect(description.reference.owner).toEqual(primary.owner);

@@ -40,6 +40,8 @@ import { DEFAULT_ERRAND_BRANCH_TYPE, errandBranch, errandBranchType, type Errand
 import type { CapturedOpenEntry, OpenClaimRollback } from "./open-rollback.js";
 import { reportFailedOpenEntry, type OpenRollback } from "./open-recovery-report.js";
 import type { SpawnLock } from "../git/worktree-removal.js";
+import type { RunEndNews } from "../autonomy/run-end.js";
+import type { StartApproval } from "../autonomy/start-grant.js";
 
 /** accepted slug format and retry guidance shared by core and CLI input refusals */
 export const ERRAND_SLUG_INPUT_REMEDY = "Choose a valid, non-empty slug of lowercase alphanumeric segments joined by hyphens "
@@ -76,6 +78,10 @@ export interface OpenOrdinaryErrandExecution {
   readonly rollbackDisposition: OpenRollbackDisposition;
   /** the lock the checkout it spawned carries; absent when it opened in the primary or spawned none */
   readonly spawnLock?: { readonly checkoutPath: string; readonly lock: SpawnLock };
+  /** what became of the approval that the claim's entry had; absent where it had none or this open made no claim */
+  readonly approval?: StartApproval;
+  /** what a person has to hear of the run that ended where this open undid its claim; absent where there is nothing */
+  readonly runEnd?: RunEndNews;
 }
 
 /** injected authority and local-provisioning boundaries for ordinary Errand open */

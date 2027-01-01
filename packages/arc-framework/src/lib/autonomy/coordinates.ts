@@ -3,7 +3,7 @@ import type { AutonomyCeiling } from "../config/autonomy-ceiling.js";
 import { getArcConfigField } from "../config/schema.js";
 import { canonicalize } from "../kernel/canonical/canonical-json.js";
 import type { AutonomyGrant } from "../store/kinds/autonomy/index.js";
-import { SUSPENDING_SETTINGS, SUSPENDING_TERMS, type AutonomyCoordinate, type SuspendingTermName } from "./terms.js";
+import { SUSPENDING_SETTINGS, SUSPENDING_TERMS, type AutonomyCoordinate, type ErrandGrantTerms, type SuspendingTermName } from "./terms.js";
 
 /** each thing that can suspend a grant, in words that stand in a list */
 export const COORDINATE_NAMES: Readonly<Record<AutonomyCoordinate, string>> = {
@@ -32,11 +32,14 @@ export interface LiveErrand {
   readonly protection: string;
 }
 
+/** what is compared of a grant. a start has it before the Errand has the grant itself */
+export type ComparedGrant = ErrandGrantTerms & Pick<AutonomyGrant, "level">;
+
 /**
  * what each suspending term would hold if the grant were given now, in the form the grant holds it. a value that nothing
  * in this clone can say is the grant's own, so that it reads as no change
  */
-const LIVE_TERMS: { readonly [Name in SuspendingTermName]: (live: LiveErrand, grant: AutonomyGrant) => unknown } = {
+const LIVE_TERMS: { readonly [Name in SuspendingTermName]: (live: LiveErrand, grant: ComparedGrant) => unknown } = {
   owner: ({ owner }) => owner,
   concern: ({ intent, description }, { source, coordinates: { concern } }) => ({
     // a start's grant keeps the text of its entry as approved, which no record holds afterwards: the entry's version stands for it
@@ -55,7 +58,7 @@ const LIVE_TERMS: { readonly [Name in SuspendingTermName]: (live: LiveErrand, gr
 const LEVELS: readonly string[] = getArcConfigField("autonomy.ceiling").policy.values;
 
 /** whether each setting still allows the grant */
-const SETTINGS_ALLOW: { readonly [Name in (typeof SUSPENDING_SETTINGS)[number]]: (live: LiveErrand, grant: AutonomyGrant) => boolean } = {
+const SETTINGS_ALLOW: { readonly [Name in (typeof SUSPENDING_SETTINGS)[number]]: (live: LiveErrand, grant: ComparedGrant) => boolean } = {
   ceiling: ({ ceiling }, { level }) => ceiling.state === "level" && LEVELS.indexOf(ceiling.level) >= LEVELS.indexOf(level),
   protection: ({ protection }) => protection === "full",
 };
@@ -64,7 +67,7 @@ const SETTINGS_ALLOW: { readonly [Name in (typeof SUSPENDING_SETTINGS)[number]]:
  * name each thing whose change suspends the grant and that has changed
  * @returns the names, in the order `AUTONOMY_COORDINATES` has them
  */
-export function changedCoordinates(grant: AutonomyGrant, live: LiveErrand): AutonomyCoordinate[] {
+export function changedCoordinates(grant: ComparedGrant, live: LiveErrand): AutonomyCoordinate[] {
   return [
     ...SUSPENDING_TERMS.filter(({ name, read }) => canonicalize(read(grant)) !== canonicalize(LIVE_TERMS[name](live, grant))).map(({ name }) => name),
     ...SUSPENDING_SETTINGS.filter(name => !SETTINGS_ALLOW[name](live, grant)),

@@ -1,6 +1,10 @@
 /** Capability-selected entry plans keep lifecycle handlers focused on their runtime operation. */
 import { randomUUID } from "node:crypto";
 import { legacyInboxEntryDigest } from "../lib/store/legacy-inbox-origin.js";
+import type { OpenOrdinaryErrandExecution } from "../lib/errand/open.js";
+import { forbidsRun } from "../lib/autonomy/start-grant.js";
+import { reportStartApproval, reportUndoneRun } from "../lib/autonomy/start-report.js";
+import { SlugSchema } from "../lib/kernel/index.js";
 import { removePartialOrigin, type EntryRemoval } from "../lib/inbox/partial-origin.js";
 import { selectCloseQueueOffer, type CloseQueueOffer } from "../lib/inbox/close-offer.js";
 import { dropPartialErrandQueueMember } from "../lib/inbox/errand-queue-drop.js";
@@ -74,7 +78,7 @@ export async function prepareErrandEntryOperation(operation: "errand-open" | "er
   }
 }
 
-/** finish post-open queue cleanup while preserving the successful opening result */
+/** finish post-open queue cleanup while preserving the successful opening result, and say that an approval of the entry gave no run */
 export async function completePartialQueueDrop(result: ErrandOperationResult, partial: boolean, context: InboxContext): Promise<ErrandOperationResult> {
   if (!context.store.capabilities.stateOffBranch || !partial || (result.outcome !== "applied" && result.outcome !== "idempotent")) return result;
   const named = parseStartEntry(result.originEntry ?? "");
@@ -82,7 +86,7 @@ export async function completePartialQueueDrop(result: ErrandOperationResult, pa
   let problem: string;
   try {
     const written = await dropPartialErrandQueueMember(named.result, context);
-    if (written.status === "ok") return result;
+    if (written.status === "ok") return written.result.approved ? await reportForbiddenStart(result, named.result.id, context) : result;
     const { condition, remedy } = written.refusal;
     problem = `${condition} ${remedy.text}`;
   } catch (error) {
@@ -92,6 +96,22 @@ export async function completePartialQueueDrop(result: ErrandOperationResult, pa
     + `Queue cleanup failed. ${problem} Remove ${result.originEntry} from the queue with arc errand queue set. `
     + "If the queue has an open conflict, the set asks you to settle it by name." };
 }
+
+/** say in an open's result what became of the approval its entry had and of a run that ended with it, where there is something to say */
+export async function reportStartedApproval({ result, approval, runEnd }: Pick<OpenOrdinaryErrandExecution, "result" | "approval" | "runEnd">,
+  { store, identity, now, random = Math.random, checkout }: InboxContext): Promise<ErrandOperationResult> {
+  if (approval !== undefined && checkout === undefined) throw new Error("An open runs in a checkout");
+  const reported = approval === undefined || checkout === undefined ? result
+    : await reportStartApproval(result, approval, { store, identity: SlugSchema.parse(identity), exec: checkout.exec, now, random });
+  return runEnd === undefined ? reported : reportUndoneRun(reported, runEnd);
+}
+
+/** a partial Errand has no claim to hold a grant, and the protection that makes it partial lets no run be given */
+async function reportForbiddenStart(result: ErrandOperationResult, entry: string, context: InboxContext): Promise<ErrandOperationResult> {
+  if (context.checkout === undefined) throw new Error("An open runs in a checkout");
+  return reportStartedApproval({ result, approval: await forbidsRun(entry, context.checkout.root) ?? undefined }, context);
+}
+
 /** plan a return only once the owning transition has read the current Errand */
 export function planHandlerErrandReturn(slug: string, context: InboxContext,
   onPlanned?: (plan: ErrandReturn) => void): ((primary: StoreRecord | null) => Promise<EntryVerdict<ErrandReturn>>) | undefined {

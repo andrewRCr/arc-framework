@@ -27,12 +27,16 @@ export async function readQueueRecord(context: InboxContext): Promise<InboxOutco
   if (!owner.success) return failure("identity-missing", "The queue requires an ARC identity.", "Configure your ARC identity, then retry.");
   const reference = recordReferences["personal/errand-queue"](owner.data);
   const read = await context.store.read({ reference });
-  if (read.status === "refused") return read.refusal.code === "not-found" ? { status: "ok", result: { reference, saved: null, members: { status: "ok", result: [] } } }
+  if (read.status === "refused") return read.refusal.code === "not-found" ? { status: "ok", result: queueRecordOf(reference, null) }
     : { status: "refused", refusal: withProvenance(read.refusal) };
-  const members = parseQueueMembers(read.result.content);
-  return { status: "ok", result: { reference: read.result.reference, saved: read.result,
-    // a damaged queue reports the version it was read at, so a repair can name it
-    members: members.status === "ok" ? members : { status: "refused", refusal: { ...members.refusal, foundVersion: read.result.version } } } };
+  return { status: "ok", result: queueRecordOf(read.result.reference, read.result) };
+}
+
+/** read the members of a queue's record as the store gave it, with none for a queue that is not there */
+export function queueRecordOf(reference: RecordReference, saved: StoreRecord | null): QueueRecord {
+  const members = saved === null ? { status: "ok" as const, result: [] } : parseQueueMembers(saved.content);
+  // a damaged queue reports the version it was read at, so a repair can name it
+  return { reference, saved, members: members.status === "ok" || saved === null ? members : { status: "refused", refusal: { ...members.refusal, foundVersion: saved.version } } };
 }
 /** read and validate every member, including its list qualifier and fractional rank
  * @param context - store bound to the person whose queue is read

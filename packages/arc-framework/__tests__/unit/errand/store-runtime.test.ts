@@ -440,6 +440,16 @@ describe("what a retirement writes beside the Errand's record", () => {
       { kind: "retire", previous: h.open, reason: "abandon", authorization: "local" })).toMatchObject({ kind: "applied" });
     expect(h.batch.mock.calls.map(([{ writes }]) => writes.map(({ reference: { kind, key } }) => [kind, key]))).toEqual([[["work-item/record", undefined], ["work-item/companion", "entry"], ["work-item/companion", "run"]]]);
   });
+  it("joins what undoing a fresh claim writes, and is asked for by no other change that is undone", async () => {
+    const h = await openErrand(), planRetire = vi.fn(async () => Promise.resolve(h.beside("run")));
+    const options = { ...OPTIONS, store: h.store, planRetire, planCompanions: async () => Promise.resolve({ status: "ok" as const, result: h.beside("entry") }) };
+    expect(await transformStoreErrand(options, h.open, () => ({ kind: "applied", records: new Map([["fix-it", { ...h.open, intent: "Fix it." }]]), value: null }))).toMatchObject({ kind: "applied" });
+    expect(planRetire).not.toHaveBeenCalled();
+    h.batch.mockClear();
+    const entry = h.beside("other");
+    expect(await transformStoreErrand({ ...options, planCompanions: async () => Promise.resolve({ status: "ok", result: entry }) }, h.open, () => ({ kind: "applied", records: new Map(), value: null }), true)).toMatchObject({ kind: "applied" });
+    expect(h.batch.mock.calls.map(([{ writes }]) => writes.map(({ reference: { kind, key } }) => [kind, key]))).toEqual([[["work-item/record", undefined], ["work-item/companion", "other"], ["work-item/companion", "run"]]]);
+  });
   it("is asked for by no write before the retirement", async () => {
     const h = await openErrand(), planRetire = vi.fn(async () => Promise.resolve(h.beside("run")));
     const changeRequest = { repositoryRef: "owner/repo", hostRef: "github.com", baseRef: "main", headRef: "chore/fix-it", headSha: "b".repeat(40) };

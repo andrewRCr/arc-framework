@@ -94,19 +94,23 @@ export async function readLiveErrand({ store, owner, checkoutRoot, exec }: Omit<
     condition: `The record of Errand ${primary.reference.owner.name} can't be read: ${decoded.kind}.`, remedy: { text: unreadRecordRemedy("the Errand's record") } } };
   const { record } = decoded;
   if (record.kind !== "errand" || record.purpose !== "errand") return { status: "ok", result: null };
+  return { status: "ok", result: { ...await readLiveProject({ checkoutRoot, exec }), claimId: record.claimId, owner: record.owner ?? null, intent: record.intent,
+    description: describedEntries(description?.content ?? ""), changeRequest: recordedRequest(record) } };
+}
+
+/** read what a clone finds of the project around an Errand, as one of its checkouts has it */
+export async function readLiveProject({ checkoutRoot, exec }: Pick<AutonomyStandingInput, "checkoutRoot" | "exec">): Promise<Pick<LiveErrand, "repository" | "settings" | "ceiling" | "protection">> {
   const [ceiling, { settings }] = await Promise.all([readAutonomyCeiling(checkoutRoot), readConfigSettings(checkoutRoot)]);
   const baseBranch = settings["branch.base"].trim(), unread = ceiling.state === "no-grant" && ceiling.cause === "unreadable";
   // a Git failure is raised: taken for a remote that changed, it would suspend the run
   const remote = await resolveChangeRequestLifecycleConfiguration((command, args, options) => exec(command, args, { ...options, cwd: checkoutRoot }), baseBranch, "origin", true);
-  return { status: "ok", result: {
-    claimId: record.claimId, owner: record.owner ?? null, intent: record.intent, description: entriesOf(description),
-    repository: remote?.repositoryRef ?? null, changeRequest: recordedRequest(record),
-    settings: unread ? null : { baseBranch, reviewSources: listedSources(settings["review.standard_sources"]) }, ceiling, protection: settings["branch.protection"],
-  } };
+  return { repository: remote?.repositoryRef ?? null, settings: unread ? null : { baseBranch, reviewSources: listedSources(settings["review.standard_sources"]) },
+    ceiling, protection: settings["branch.protection"] };
 }
 
-function entriesOf(description: StoreRecord | null): DescribedErrand["description"] {
-  return splitEntryList(description?.content ?? "", ENTRY_CONFIGS["work-item/description"]).parts
+/** the entries of a description by its text, each at the version that a grant compares */
+export function describedEntries(description: string): DescribedErrand["description"] {
+  return splitEntryList(description, ENTRY_CONFIGS["work-item/description"]).parts
     .flatMap(part => part.kind === "entry" ? [{ entry: part.id ?? null, version: entryVersion(part), text: part.bytes }] : []);
 }
 

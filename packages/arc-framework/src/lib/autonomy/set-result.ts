@@ -14,18 +14,22 @@ const errand = { ...envelope, subject: ErrandTerminalSubjectSchema, checkoutPath
 const anyErrand = { ...envelope, subject: errand.subject.nullable(), checkoutPath: errand.checkoutPath.nullable(), generation: errand.generation.nullable() };
 const { id, level, clone, generation, spanStart } = AutonomyGrantSchema.shape;
 
-const grant = z.strictObject({ id, level, clone, generation, spanStart });
+/** the parts of an Errand's grant that a result names */
+export const GrantSummarySchema = z.strictObject({ id, level, clone, generation, spanStart });
+const grant = GrantSummarySchema;
 const ids = z.array(EntryIdSchema);
 /** what the Errand still owes an answer to, which no grant settles and no end takes away */
 const owed = z.strictObject({ stops: count, decisions: count,
   /** how many entries of the log this build can't read, any of which can hold more */
   unread: count });
 const applied = { outcome: z.literal("applied"), ...errand, owed };
-const question = { outcome: z.literal("confirmation-required"), because: z.enum(["not-answered", "text-changed", "records-changed"]), destructiveEffect: text,
+/** a question about a run, wherever it is put */
+export const RunQuestionSchema = z.strictObject({
   /** what the person answers, whole, and the ID that names it */
   confirmation: z.strictObject({ id: CanonicalDigestSchema, text }),
   /** advice beside the question, which the ID does not cover */
-  preflight: z.strictObject({ commands: z.array(text), unusable: z.array(z.strictObject({ setting: text, cause: z.enum(["invalid", "empty", "unreadable"]), reason: text })), text }) };
+  preflight: z.strictObject({ commands: z.array(text), unusable: z.array(z.strictObject({ setting: text, cause: z.enum(["invalid", "empty", "unreadable"]), reason: text })), text }) });
+const question = { outcome: z.literal("confirmation-required"), because: z.enum(["not-answered", "text-changed", "records-changed"]), destructiveEffect: text, ...RunQuestionSchema.shape };
 
 /** one result of `arc autonomy set`: done, asked about, nothing to do, refused, or failed */
 export const AutonomySetResultSchema = z.union([

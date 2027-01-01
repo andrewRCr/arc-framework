@@ -67,6 +67,14 @@ and the ID covers that approval's version. Taking back asks nothing, reads no se
 `raise.ts` and this file read the project's settings through `readRunSettings` and `readRun`, so a setting that refuses
 one refuses the other in the same words.
 
+`start-grant.ts` decides what a start does with its entry's approval, inside the plan of the claim's own batch. It
+compares the approval as an open Errand's grant is compared, with the entry as it stands in its inbox. Where nothing has
+changed, the Errand takes the grant as given, with its own claim, this clone and a new generation. Otherwise it takes
+none. Either way the entry's grant goes with the entry. `start-report.ts` puts the outcome in the open's result and,
+where a yes could still give a run, composes the question for the open Errand through `raise.ts`. A start that is undone
+ends its run through `run-end.ts`, in the write that returns the entry. The entry is back with no approval, and the
+result says how to approve it again.
+
 `run-end.ts` plans what the end of an Errand writes of its run: the end of the grant that stands, then the `close`
 entry. The plan joins the batch that retires the claim, and no earlier write. A record this build can't read never holds
 an end up. It stays as it is, and the result says so. An Errand that never had a grant costs one read and gets nothing.

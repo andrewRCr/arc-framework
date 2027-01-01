@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 
+import { StartApprovalSchema } from "../autonomy/start-result.js";
 import type { EntryRefusal } from "../inbox/left-entry.js";
 import { ErrandOfferSchema } from "../inbox/offer-reference.js";
 import { SlugSchema } from "../kernel/index.js";
@@ -39,6 +40,8 @@ const success = {
   originEntry: LocusOpaqueTextSchema.nullable(),
   originEntrySourceDigest: LocusDigestSchema.nullable(),
   nextOffer: ErrandOfferSchema.nullable(),
+  /** what became of the approval that a start's entry had; absent where it had none */
+  approval: StartApprovalSchema.optional(),
 };
 
 const entryRecovery = z.discriminatedUnion("disposition", [

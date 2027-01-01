@@ -1,5 +1,5 @@
 /** version-bound entry admission and companion plans for a full start */
-import { attemptDecision, type ReadRecord } from "./decision.js";
+import { attemptDecision, type DecisionPlan, type ReadRecord } from "./decision.js";
 import { judgeCameBack } from "./came-back.js";
 import { prepareCaptureMove, readErrandAdoptionResume, resolveErrandDescription, resuming, type ErrandAdoption } from "./errand-adoption.js";
 import { shareEntryReadings, type EntryReadings } from "./entry-readings.js";
@@ -13,27 +13,41 @@ import { findNamedEntry } from "./named-entry.js";
 import { formatErrandOffer } from "./offer-reference.js";
 import { selectQueueExecutionOffer, type QueueExecutionOffer } from "./offer.js";
 import { dropStartedQueueMember } from "./errand-queue-drop.js";
-import { readQueueState, type QueueState } from "./queue-storage.js";
+import { readQueueAndGrant } from "./queue-grants.js";
+import type { QueueState } from "./queue-storage.js";
 import type { QueueReference } from "./queue-ranks.js";
 import { leavingReceipt, listCoordinate } from "./receipts.js";
 import { failure } from "./refusals.js";
-import type { InboxContext, InboxRow } from "./types.js";
+import type { InboxContext, InboxOutcome, InboxRow } from "./types.js";
+import { planStartGrant, type StartApproval, type StartPlace } from "../autonomy/start-grant.js";
+import type { OrdinaryErrandRecord } from "../errand/identity-transitions.js";
+import { SlugSchema } from "../kernel/schema/slug.js";
+import { sameReference } from "../store/identity.js";
+import { entryGrantReference, sameEntryGrant, type EntryGrantRecords } from "../store/kinds/autonomy/index.js";
 import { writePullNotices } from "../store/pull-consumption.js";
+import type { StoreRecord } from "../store/read.js";
 import type { Mutation, RecordObservation } from "../store/write.js";
 
 /** entry writes and the records they were decided from */
-export interface ErrandEntryPlan { writes: readonly Mutation[]; observations: readonly RecordObservation[] }
+export interface ErrandEntryPlan { writes: readonly Mutation[]; observations: readonly RecordObservation[];
+  /** what a start does with the approval its entry has; absent where it has none, and for any other command */
+  approval?: StartApproval }
+/** what an Errand's claim says of itself, as the open that makes it hands it to the plan */
+export type StartClaim = Pick<OrdinaryErrandRecord, "claimId" | "intent">;
 /** the entry and generation named by a full start */
 export interface FullErrandEntryRequest { slug: string; from: string; ownerUid: string; expectedVersion?: string; fromOffer?: boolean }
 /** entry admission ready to go again in the claim's transaction, or an existing generation to resume */
-export interface FullErrandEntryAdmission extends ErrandAdoption { ownerUid: string; planCompanions?: () => Promise<EntryVerdict<ErrandEntryPlan>>;
+export interface FullErrandEntryAdmission extends ErrandAdoption { ownerUid: string; planCompanions?: (primary: StoreRecord | null, claim?: StartClaim) => Promise<EntryVerdict<ErrandEntryPlan>>;
   /** say why the start may not resume an Errand that names this entry as its origin; absent when the entry had already left
    * its inbox for that Errand, which the start then resumes */
   refuseRecorded?: () => Promise<LeftVerdict> }
 
 /** the capture named by an Errand start and any version or offer its caller expects */
 export type StartEntry = QueueReference & { expectedVersion?: string; fromOffer?: boolean };
-type StartRecords = { source: ResolvedEntryList; queue: QueueState; readings: EntryReadings };
+/** `grant` is what the person's records hold of an approval for the entry, or null where they hold nothing */
+type StartRecords = { source: ResolvedEntryList; queue: QueueState; grant: EntryGrantRecords | null; readings: EntryReadings };
+/** which command takes the entry. only a start has anything to do with its approval, as the start first read it */
+export type EntryTaker = { readonly command: "link" } | { readonly command: "open"; readonly approval: EntryGrantRecords | null; readonly claim: StartClaim };
 
 /** bind a full start to its capture's version before claim, and carry the same identity and version into each attempt */
 export async function prepareFullErrandStart(input: FullErrandEntryRequest, context: InboxContext): Promise<EntryVerdict<FullErrandEntryAdmission>> {
@@ -66,8 +80,11 @@ export async function prepareFullErrandStart(input: FullErrandEntryRequest, cont
   return { status: "ok", result: { origin: { title: input.from, sourceDigest: null, executeBound: false, version },
     writes: [], ownerUid: input.ownerUid, ...resumed, ...prior.result,
     refuseRecorded: () => refuseAvailableEntry({ ...entry, expectedVersion: version }, { command: "open", slug: input.slug }, bound),
-    ...(resumed.resumes === undefined ? { planCompanions: () => planErrandCapture({ ...entry, expectedVersion: version }, bound,
-      () => ({ status: "ok", result: { list: destination.result } })) } : {}) } };
+    ...(resumed.resumes === undefined ? { planCompanions: (_, claim) => {
+      if (claim === undefined) throw new Error("A start is planned for the claim it makes");
+      return planErrandCapture({ ...entry, expectedVersion: version }, bound, () => ({ status: "ok", result: { list: destination.result } }),
+        { command: "open", approval: read.result.grant, claim });
+    } } : {}) } };
 }
 
 /** say why an Errand that names an entry as its origin may not be resumed for it, when the caller read that entry in its
@@ -107,14 +124,15 @@ export async function preparePartialErrandStart(from: string, entry: StartEntry,
 /** read a start's inbox and queue, and confirm an offered entry is still the queue's selection */
 export async function readErrandStartRecords(entry: StartEntry, context: InboxContext): Promise<EntryVerdict<StartRecords>> {
   const readings = shareEntryReadings(context);
-  const queue = await readQueueState(context);
-  if (queue.status === "refused") return queue;
+  const read = await readQueueAndGrant(entry.id, context);
+  if (read.status === "refused") return read;
+  const { queue, grant } = read.result;
   if (entry.fromOffer) {
-    const { nextOffer } = await selectQueueExecutionOffer(queue.result, context, null, readings);
+    const { nextOffer } = await selectQueueExecutionOffer(queue, context, null, readings);
     if (nextOffer?.key !== `${entry.inbox}:${entry.id}`) return offerChanged(nextOffer);
   }
   const source = await readings.list(entry.inbox);
-  return source.status === "refused" ? source : { status: "ok", result: { source: source.result, queue: queue.result, readings } };
+  return source.status === "refused" ? source : { status: "ok", result: { source: source.result, queue, grant, readings } };
 }
 
 function offerChanged(currentOffer: QueueExecutionOffer["nextOffer"]): LeftVerdict {
@@ -154,10 +172,11 @@ export async function priorEndedErrand(entry: StartEntry, { source, readings }: 
   return found.status === "refused" ? found : { status: "ok", result: { ...(found.result.closed === undefined ? {} : { closed: found.result.closed }) } };
 }
 
-/** recheck the capture, then plan its move and queue drop inside the caller's Errand transition */
+/** recheck the capture, then plan its move and queue drop inside the caller's Errand transition. a start also holds the
+ * entry's approval to what it first read, and takes it along */
 export async function planErrandCapture(entry: StartEntry, context: InboxContext, destination: () =>
   EntryVerdict<{ list: ResolvedEntryList; observed?: readonly ReadRecord[] }>
-  | Promise<EntryVerdict<{ list: ResolvedEntryList; observed?: readonly ReadRecord[] }>>): Promise<EntryVerdict<ErrandEntryPlan>> {
+  | Promise<EntryVerdict<{ list: ResolvedEntryList; observed?: readonly ReadRecord[] }>>, taker: EntryTaker): Promise<EntryVerdict<ErrandEntryPlan>> {
   const attempt = await attemptDecision({
     entries: [entry],
     whenLeft: "write-nothing",
@@ -166,19 +185,51 @@ export async function planErrandCapture(entry: StartEntry, context: InboxContext
       return read.status === "refused" ? read : { status: "ok", result: { records: read.result, observed: [read.result.source, read.result.queue] } };
     },
     judge: (named, records) => judgeErrandStartEntry(named, records, context),
-    plan: async ([row], { source, queue }) => {
+    plan: async ([row], { source, queue, grant }) => {
       if (row === undefined) throw new Error("Expected the entry that passed admission");
       const target = await destination();
       if (target.status === "refused") return target;
       const move = await prepareCaptureMove(target.result.list, source, row, context);
       if (move.status === "refused") return move;
-      const drop = await dropStartedQueueMember(queue, entry, context);
-      return { status: "ok", result: { result: null, writes: [...move.result.writes, ...drop], observed: target.result.observed } };
+      const writes = [...move.result.writes, ...await dropStartedQueueMember(queue, entry, context)], { list, observed = [] } = target.result;
+      if (taker.command === "link") return { status: "ok", result: { result: undefined, writes, observed } };
+      return planApproval(entry, { ...taker, found: grant, queue, list, row, writes, observed }, context);
     },
   });
   if (attempt.status === "refused") return attempt;
   const { planned, left: [left] } = attempt.result;
   if (left !== undefined) return { status: "refused", refusal: left.refusal };
   if (planned === null) throw new Error("Expected Errand entry writes");
-  return { status: "ok", result: { writes: planned.writes, observations: planned.observations } };
+  const { result: approval, writes, observations } = planned;
+  return { status: "ok", result: { writes, observations, ...approval === undefined ? {} : { approval } } };
+}
+
+/** what one attempt at a start has read and planned, before the entry's approval joins it */
+interface PlannedStart extends Omit<Extract<EntryTaker, { command: "open" }>, "command"> {
+  /** the approval as this attempt finds it */
+  readonly found: EntryGrantRecords | null;
+  readonly queue: QueueState; readonly list: ResolvedEntryList; readonly row: InboxRow;
+  readonly writes: readonly Mutation[]; readonly observed: readonly ReadRecord[];
+}
+
+/** add what becomes of the entry's approval. the batch holds to it as it was read, and to there being none, so that no
+ * approval given, changed or taken back meanwhile is passed over or left behind */
+async function planApproval(entry: StartEntry, { approval, found, claim, queue, list, row, writes, observed }: PlannedStart,
+  context: InboxContext): Promise<InboxOutcome<DecisionPlan<StartEntry, StartApproval | undefined>>> {
+  if (!sameEntryGrant(approval, found)) return failure("approval-changed", `The approval of entry ${entry.inbox}:${entry.id} changed while it was being started, so nothing was written.`,
+    "Run the same command again. It goes by the approval that stands then.");
+  const held = { reference: entryGrantReference(SlugSchema.parse(context.identity), entry.id), saved: found?.saved ?? null };
+  if (found === null) return { status: "ok", result: { result: undefined, writes, observed: [...observed, held] } };
+  const description = writes.find(write => sameReference(write.reference, list.reference));
+  if (description?.action !== "put") throw new Error("A start writes the description its entry goes to");
+  const started = await planStartGrant({ approval: found, version: row.version, queued: queue.members.some(({ id, inbox }) => id === entry.id && inbox === entry.inbox),
+    errand: { ...claim, owner: list.reference.owner }, description: description.content }, placeOf(context));
+  // a conflict with no grant beside it goes only where another write names it
+  const naming = writes.map(write => write === description && started.unresolved.length > 0 ? { ...write, resolves: [...write.resolves ?? [], ...started.unresolved] } : write);
+  return { status: "ok", result: { result: started.outcome, writes: [...naming, ...started.writes], observed: [...observed, held] } };
+}
+
+function placeOf({ checkout, identity, now, random = Math.random }: InboxContext): StartPlace {
+  if (checkout === undefined) throw new Error("A start from an approved entry needs the checkout it runs in");
+  return { checkoutRoot: checkout.root, exec: checkout.exec, identity: SlugSchema.parse(identity), now, random };
 }

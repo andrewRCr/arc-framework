@@ -20,7 +20,8 @@ import { resolveQueueExecutionOffer } from "../lib/inbox/offer.js";
 import { resolveCloseQueueOffer, type CloseQueueOffer } from "../lib/inbox/close-offer.js";
 import { formatErrandQueueReport, withCloseQueueReport, withRunEndNews } from "./errand-queue-report.js";
 import { ErrandOpenInputSchema, errandOfferInputRefusal, type ErrandOpenOptions } from "../lib/errand/open-input.js";
-import { prepareErrandEntryOperation, completePartialQueueDrop, planHandlerErrandReturn, settleStorePartialCapture, reportPriorErrand } from "./errand-entry-storage.js";
+import { prepareErrandEntryOperation, completePartialQueueDrop, planHandlerErrandReturn, reportStartedApproval, settleStorePartialCapture, reportPriorErrand } from "./errand-entry-storage.js";
+import { describeStartQuestion } from "../lib/autonomy/start-report.js";
 import { ErrandLinkInputSchema, type ErrandLinkOptions } from "../lib/errand/link-input.js";
 import { restoreErrandInboxOrigin } from "../lib/errand/inbox-origin.js";
 
@@ -624,7 +625,7 @@ async function runErrandOpenHandler(
       exec: io.exec,
       execInput: io.execInput,
     });
-    ({ result } = execution);
+    result = await reportStartedApproval(execution, inboxContext);
     warnSpawnLock(execution.spawnLock?.checkoutPath, execution.spawnLock?.lock);
   } catch (err) {
     result = createErrandOperationResult({
@@ -670,6 +671,9 @@ function emitErrandOpenResult(result: ErrandOperationResult, json: boolean): voi
   else {
     p.log.success(formatted.text);
     p.outro("Done.");
+    // as plain text, since the person has to be shown it as it is
+    const question = describeStartQuestion(result);
+    if (question !== null) process.stdout.write(`${question}\n`);
   }
   process.exitCode = formatted.exitCode;
 }

@@ -5,4 +5,4 @@ export { decodeAutonomyGrant, decodeEntryGrant, readAutonomyGrant, readEntryGran
 export { planAutonomyGrantWrite, readClashingGrants, readStoredAutonomyGrant, replaceAutonomyGrant, type AutonomyGrantChange, type GrantWrite, type KeptAutonomyGrant,
   type StandingGrantRecords, type StoredAutonomyGrant } from "./access.js";
 export { describeEntryGrant, ENTRY_GRANT_KINDS, entryGrantReference, findEntryGrants, listEntryGrants, observeEntryGrant, planEntryGrantPut,
-  planEntryGrantRemovals, planEntryGrantWithdrawal, readStoredEntryGrant, removeEntryGrant, replaceEntryGrant, type EntryGrantChange, type EntryGrantRecords, type StoredEntryGrant } from "./entry-access.js";
+  planEntryGrantRemovals, planEntryGrantWithdrawal, readStoredEntryGrant, removeEntryGrant, replaceEntryGrant, sameEntryGrant, type EntryGrantChange, type EntryGrantRecords, type StoredEntryGrant } from "./entry-access.js";

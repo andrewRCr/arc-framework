@@ -33,6 +33,8 @@ codecs and the version-checked access; the registrations install the parsers beh
 - A batch over several entries takes its writes from `planEntryGrantPut`, `planEntryGrantRemovals` or
   `planEntryGrantWithdrawal`, and adds `observeEntryGrant` for each entry. Without that observation, a write under
   another identity lands in the giver's records.
+- `sameEntryGrant` says whether two reads found the same grant with the same conflicts. A start uses it to hold the grant
+  to its first read.
 - `listEntryGrants` and `findEntryGrants` also give the conflicts with no grant beside them, which no read of the grant
   shows. The queue's own write uses the second on a listing it makes for the queue as well.
 - A conflict with no grant beside it is named in another write's `resolves`. Only a batch with no other write removes it

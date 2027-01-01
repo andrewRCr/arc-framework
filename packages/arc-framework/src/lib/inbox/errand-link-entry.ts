@@ -41,5 +41,5 @@ export async function prepareErrandLinkEntry(input: { slug: string; from: string
       if (primary === null) return failure("entry-gone", `Errand ${input.slug} is no longer available to link.`, "Read the open Errands and choose a destination.");
       const list = await readPrimaryList(input.slug, primary, context);
       return list.status === "refused" ? list : { status: "ok", result: { list: list.result, observed: listRecords(list.result) } };
-    }) } };
+    }, { command: "link" }) } };
 }

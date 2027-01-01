@@ -15,7 +15,7 @@ import { consumePull, writePullNotices } from "../store/pull-consumption.js";
 import { deserializeTransientIdentityRecord, serializeTransientIdentityRecord, type TransientIdentityRecord } from "./identity-record.js";
 import { ordinaryErrandTransform, type OrdinaryErrandRecord, type OrdinaryErrandTransition, type OrdinaryErrandTransform } from "./identity-transitions.js";
 import { DECISION_ATTEMPTS, decisionWentStale, recordsKeptChanging } from "../inbox/decision.js";
-import type { ErrandEntryPlan } from "../inbox/errand-start-entry.js";
+import type { ErrandEntryPlan, StartClaim } from "../inbox/errand-start-entry.js";
 import { withProvenance } from "../inbox/refusals.js";
 import type { EntryRefusal, EntryVerdict } from "../inbox/left-entry.js";
 import { fillingListWarnings } from "../store/filling-lists.js";
@@ -36,14 +36,15 @@ export interface ErrandStoreOptions {
   now?: () => string;
   provenanceVerb?: string;
   companionWrites?: readonly Mutation[];
-  /** replan entry companions inside this transition without repeating identity or provisioning steps */
-  planCompanions?: (primary: StoreRecord | null) => Promise<EntryVerdict<ErrandEntryPlan>>;
+  /** replan entry companions inside this transition without repeating identity or provisioning steps. only a transition that
+   * makes an Errand gives its claim too. */
+  planCompanions?: (primary: StoreRecord | null, claim?: StartClaim) => Promise<EntryVerdict<ErrandEntryPlan>>;
   /** plan what else a resume writes in its own batch, from what this transaction reads. it is asked again on each attempt,
    * and null adds nothing. a resume takes no other companion, and no other transition asks this. */
   planResume?: PlanBeside;
   /** plan what else the write that retires the Errand holds, from what its transaction reads. it is asked again on each
-   * attempt, joins the companions, and null leaves them as they are. no other transition asks this, so a write before the
-   * retirement ends nothing. */
+   * attempt, joins the companions, and null leaves them as they are. undoing a fresh claim asks it too, since that retires
+   * the Errand. no other transition does, so a write before the retirement ends nothing. */
   planRetire?: PlanBeside;
   landingCommit?: NonNullable<Links["landingCommit"]>;
   /** whether the read serves `arc errand open`, which may take a slug that only completed work items hold */
@@ -106,7 +107,11 @@ export async function transitionStoreErrand(options: ErrandStoreOptions, request
 type TransitionStorage = Omit<ErrandStoreOptions, "planCompanions"> & { promotionPull?: PromotionPull;
   planCompanions?: (primary: StoreRecord | null) => Promise<EntryVerdict<ErrandEntryPlan> | undefined> };
 function transitionStorage(options: ErrandStoreOptions, request: OrdinaryErrandTransition): TransitionStorage {
-  if (request.kind === "retire" && options.planRetire !== undefined) return { ...options, planCompanions: joinRetirePlan(options, options.planRetire) };
+  if (request.kind === "retire") return retirementStorage(options);
+  if (request.kind === "create" && options.planCompanions !== undefined) {
+    const { planCompanions } = options;
+    return { ...options, planCompanions: primary => planCompanions(primary, request.record) };
+  }
   if (request.kind !== "resume") return options;
   const { planResume } = options;
   return { ...options, companionWrites: [], planCompanions: planResume === undefined ? undefined : async primary => {
@@ -118,29 +123,30 @@ function transitionStorage(options: ErrandStoreOptions, request: OrdinaryErrandT
     } : {}) };
 }
 /** add what a retirement alone writes to the companions, which a plan replaces and never joins */
-function joinRetirePlan({ planCompanions, companionWrites = [] }: ErrandStoreOptions, planRetire: PlanBeside): NonNullable<TransitionStorage["planCompanions"]> {
-  return async primary => {
+function retirementStorage(options: ErrandStoreOptions): TransitionStorage {
+  const { planRetire, planCompanions, companionWrites = [] } = options;
+  return planRetire === undefined ? options : { ...options, planCompanions: async primary => {
     const companions = await planCompanions?.(primary);
     if (companions?.status === "refused") return companions;
     const plan = primary === null ? null : await planRetire(primary);
     if (plan === null) return companions;
     return { status: "ok", result: { writes: [...companions?.result.writes ?? companionWrites, ...plan.writes],
       observations: [...companions?.result.observations ?? [], ...plan.observations] } };
-  };
+  } };
 }
 
 /** restore an exact prior generation after provisioning fails, with the same version-bound admission
  * @param options - selected operational store
  * @param previous - generation to locate
  * @param transform - existing rollback computation
- * @param retire - retain this generation at completed when rolling back a fresh claim
+ * @param retire - retain this generation at completed when rolling back a fresh claim, with what `planRetire` adds
  * @returns rollback's transaction outcome
  */
 export async function transformStoreErrand(options: ErrandStoreOptions, previous: OrdinaryErrandRecord,
   transform: OrdinaryErrandTransform, retire = false): Promise<IdentityTransactionOutcome<OrdinaryErrandRecord | null>> {
   const basis = await readBasis(options, previous.slug, previous.claimId, retire);
   if (retire && basis.kind === "ready" && basis.saved?.placement?.kind === "completed") return { kind: "idempotent", value: null, tip: null };
-  return basis.kind === "ready" ? applyTransform(options, previous.slug, basis, transform, retire ? previous : undefined) : transactionFailure(basis);
+  return basis.kind === "ready" ? applyTransform(retire ? retirementStorage(options) : options, previous.slug, basis, transform, retire ? previous : undefined) : transactionFailure(basis);
 }
 async function readBasis(options: ErrandStoreOptions, slug: string, claimId?: string, completed = false, opening = false): Promise<Basis> {
   const pulled = consumePull(await (options.sync ?? bindStoreSyncPort(options.store)).pull());

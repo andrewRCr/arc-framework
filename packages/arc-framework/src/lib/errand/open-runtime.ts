@@ -11,6 +11,9 @@ import { createNodeProvisioningDependencies } from "../locus/provisioning-runtim
 import { runDerivedLocusStateProbe } from "../../handlers/derived-locus-state-probe.js";
 import type { GitExec } from "../git/exec.js";
 import { planGrantCarry } from "../autonomy/carry.js";
+import type { RunEndNews } from "../autonomy/run-end.js";
+import type { StartApproval } from "../autonomy/start-grant.js";
+import type { ErrandEntryPlan } from "../inbox/errand-start-entry.js";
 import { normalizeGitRejection } from "../git/process-error.js";
 import { plannedErrandOwnerUid, transformStoreErrand, type ErrandStoreOptions } from "./store-runtime.js";
 import { classifyFailedUndo, rollbackOpenClaim, type CapturedOpenEntry, type OpenReturnPlanner } from "./open-rollback.js";
@@ -95,7 +98,7 @@ export async function openOrdinaryErrandAtRuntimeWithDisposition(
   options: OpenOrdinaryErrandRuntimeOptions,
 ): Promise<OpenOrdinaryErrandExecution> {
   let spawnLock: OpenOrdinaryErrandExecution["spawnLock"];
-  let capturedEntry: CapturedOpenEntry | undefined;
+  let capturedEntry: CapturedOpenEntry | undefined, approval: StartApproval | undefined, runEnd: RunEndNews | undefined;
   const ownerUid = planOpenOwnerUid(options);
   const planned = options.plannedResume === undefined ? {} : { plannedGeneration: options.plannedResume };
   const execution = await openOrdinaryErrandWithDisposition({
@@ -141,13 +144,15 @@ export async function openOrdinaryErrandAtRuntimeWithDisposition(
         if (options.plannedResume !== undefined) return { kind: "refused", reason: `Errand ${record.slug} was planned to resume its `
           + `open generation (UID ${options.plannedResume}), which is no longer open, so no description was planned for a new `
           + "Errand. No writes were applied; run arc errand open again." };
-        let leftQueue = false;
-        const planCompanions = trackQueueDrop(options.planCompanions, dropped => { leftQueue = dropped; });
+        // the last attempt's is the one that was written
+        let written: ErrandEntryPlan | undefined;
+        const planCompanions = trackPlan(options.planCompanions, plan => { written = plan; });
         const claimed = await transitionRuntimeErrand({ ...options, planCompanions }, options, { kind: "create", record, ownerUid }, `arc: open errand ${record.slug}`);
         if (claimed.kind === "applied" || claimed.kind === "idempotent") {
           if (claimed.value === null) return { kind: "error", message: "Identity claim returned no record" };
+          approval = written?.approval;
           if (claimed.kind === "applied" && planCompanions !== undefined && options.inbox?.version !== undefined) {
-            capturedEntry = { entry: options.inbox.title, leftQueue };
+            capturedEntry = { entry: options.inbox.title, leftQueue: written?.writes.some(write => write.reference.kind === "personal/errand-queue") ?? false };
           }
           return { kind: claimed.kind, record: claimed.value };
         }
@@ -156,7 +161,11 @@ export async function openOrdinaryErrandAtRuntimeWithDisposition(
           : { kind: "error", message: claimed.message };
       },
       resume: (record, authorization, updatedAt) => resumeWithGrant({ ...options, ...planned }, { kind: "resume", previous: record, authorization, updatedAt }),
-      rollbackClaim: (record) => rollbackOpenClaim(options, record),
+      rollbackClaim: async (record) => {
+        const undone = await rollbackOpenClaim(options, record);
+        if (undone.kind === "rolled-back") runEnd = undone.news;
+        return undone;
+      },
       rollbackResume: async (previous, resumed) => {
         const rollback = options.store?.capabilities.stateOffBranch
           ? await transformStoreErrand({ ...options, store: options.store, companionWrites: [], planCompanions: undefined }, previous, rollbackOrdinaryErrandResumeTransform(previous, resumed))
@@ -194,7 +203,7 @@ export async function openOrdinaryErrandAtRuntimeWithDisposition(
       },
     },
   });
-  return spawnLock === undefined ? execution : { ...execution, spawnLock };
+  return { ...execution, ...(spawnLock === undefined ? {} : { spawnLock }), ...(approval === undefined ? {} : { approval }), ...(runEnd === undefined ? {} : { runEnd }) };
 }
 
 /** resume an Errand that was left, and take its grant to this clone in the same batch where one stands */
@@ -223,11 +232,11 @@ function resumingCommand({ promotionReentry, expectedResumeGeneration }: OpenOrd
   return expectedResumeGeneration === undefined ? "arc errand open" : "arc errand materialize";
 }
 
-function trackQueueDrop(plan: ErrandStoreOptions["planCompanions"], onDrop: (dropped: boolean) => void): ErrandStoreOptions["planCompanions"] {
+function trackPlan(plan: ErrandStoreOptions["planCompanions"], onPlanned: (planned: ErrandEntryPlan) => void): ErrandStoreOptions["planCompanions"] {
   if (plan === undefined) return undefined;
-  return async primary => {
-    const planned = await plan(primary);
-    if (planned.status === "ok") onDrop(planned.result.writes.some(write => write.reference.kind === "personal/errand-queue"));
+  return async (primary, claim) => {
+    const planned = await plan(primary, claim);
+    if (planned.status === "ok") onPlanned(planned.result);
     return planned;
   };
 }

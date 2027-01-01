@@ -1,10 +1,11 @@
-/** a run through the built command: the text, the answer, what is stored, a second run over the first, its move to another clone, its end, where it goes when the Errand is resumed elsewhere, and one approved for entries still in the queue */
+/** a run through the built command: the text, the answer, what is stored, a second run over the first, its move to another clone, its end, where it goes when the Errand is resumed elsewhere, one approved for entries still in the queue, and the start of such an entry */
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { openDefaultStore } from "../../src/handlers/lifecycle-shared.js";
 import { readAutonomyStanding } from "../../src/lib/autonomy/read-standing.js";
 import { AutonomyEntriesResultSchema, AutonomySetResultSchema } from "../../src/lib/autonomy/set-result.js";
+import { ErrandOperationResultSchema } from "../../src/lib/errand/operation-result.js";
 import { ErrandQueueResultSchema } from "../../src/lib/inbox/queue.js";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { recordReferences, type RecordReference } from "../../src/lib/store/identity.js";
@@ -144,9 +145,9 @@ it("moves a run to another clone by the steps it prints there, with the commits 
   expect(await repo.git(["rev-parse", "HEAD"], opened.allocation.checkoutPath)).toBe(await repo.git(["rev-parse", "HEAD"], checkout));
 }, ERRAND_TIMEOUT_MS);
 
-it("approves the named queue entries on one answer, takes one back in its place, and lets go of the other with its queue entry", async () => {
-  const repo = await runnableProject(), [first, second] = ["5e6f7a8b", "6f7a8b9c"] as const, queue = join(repo.root, ".git", "queue.json");
-  const { version } = await repo.read(personalInbox);
+/** put two entries in the person's inbox, and list and set the queue as the command does */
+async function entriesToQueue(repo: ErrandRepository, first: string, second: string) {
+  const queue = join(repo.root, ".git", "queue.json"), { version } = await repo.read(personalInbox);
   await repo.put(personalInbox, `## Errand\n\n${capture("Tidy imports", first)}\n${capture("Cut the log", second)}`, version);
   const listQueue = async () => {
     const listed = ErrandQueueResultSchema.parse(resultJson(await runArcNoTty(["errand", "queue", "--json"], repo.root)));
@@ -158,6 +159,11 @@ it("approves the named queue entries on one answer, takes one back in its place,
     await writeFile(queue, JSON.stringify({ schemaVersion: 1, members, expectedVersion: (await listQueue()).version }));
     expect(resultJson(await runArcNoTty(["errand", "queue", "set", queue], repo.root))).toMatchObject({ state: "set" });
   };
+  return { listQueue, setQueue };
+}
+
+it("approves the named queue entries on one answer, takes one back in its place, and lets go of the other with its queue entry", async () => {
+  const repo = await runnableProject(), [first, second] = ["5e6f7a8b", "6f7a8b9c"] as const, { listQueue, setQueue } = await entriesToQueue(repo, first, second);
   await setQueue(first, second);
   const run = (args: string[]) => runArcNoTty(["autonomy", "set", ...args], repo.root);
   const set = async (args: string[], exitCode: number) => AutonomyEntriesResultSchema.parse(resultJson(await run([...args, "--json"]), exitCode));
@@ -194,6 +200,35 @@ it("approves the named queue entries on one answer, takes one back in its place,
   await expect(stored(second)).rejects.toThrow();
   const dropped = AutonomySetResultSchema.parse(resultJson(await run(["merge-ready", "--entries", second, "--json"]), 1));
   expect(dropped).toMatchObject({ outcome: "refused", reason: "entry-not-queued", subject: null, condition: expect.stringContaining(second) });
+}, 180_000);
+
+it("starts an approved entry with its run, and one edited since with none until the question that its open printed is answered", async () => {
+  const repo = await runnableProject(), [first, second] = ["5e6f7a8b", "6f7a8b9c"] as const, { setQueue } = await entriesToQueue(repo, first, second);
+  await setQueue(first, second);
+  const entries = async (args: string[], exitCode: number) =>
+    AutonomyEntriesResultSchema.parse(resultJson(await runArcNoTty(["autonomy", "set", "merge-ready", "--entries", first, second, ...args, "--json"], repo.root), exitCode));
+  const asked = await entries([], 1);
+  if (asked.outcome !== "confirmation-required") throw new Error(JSON.stringify(asked));
+  const given = await entries(["--confirm", asked.confirmation.id], 0);
+  if (given.outcome !== "applied" || given.change !== "approved") throw new Error(JSON.stringify(given));
+  const { version } = await repo.read(personalInbox);
+  await repo.put(personalInbox, `## Errand\n\n${capture("Tidy imports", first)}\n${capture("Cut the whole log", second)}`, version);
+  const start = async (slug: string, entry: string) => {
+    const result = ErrandOperationResultSchema.parse(resultJson(await runArcNoTty(["errand", "open", slug, "--from-inbox", `personal:${entry}`, "--isolate", "--json"], repo.root), 0));
+    if (result.outcome !== "applied" || result.allocation === null) throw new Error(JSON.stringify(result));
+    return { ...result, checkout: result.allocation.checkoutPath };
+  };
+
+  const moved = await start("tidy-imports", first);
+  expect(moved).toMatchObject({ approval: { state: "moved", entry: first, grant: { id: given.grants.find(({ entry }) => entry === first)?.id, level: "merge-ready", spanStart: null } } });
+  const { approval, checkout, recommendedPromptText } = await start("cut-log", second);
+  if (approval?.state !== "not-used" || approval.question === null) throw new Error(JSON.stringify(approval));
+  expect(approval).toMatchObject({ because: "changed", changed: ["concern"], report: expect.stringContaining("Capture prose for Cut the log.") });
+  for (const entry of [first, second]) await expect(repo.read(entryGrantReference(SlugSchema.parse("test-user"), entry))).rejects.toThrow();
+  // the run that came along is the one in force, and the command as printed gives the other Errand its own
+  expect(await setting(moved.checkout)(["merge-ready"], 1)).toMatchObject({ outcome: "confirmation-required", confirmation: { text: expect.stringContaining("A yes ends it and puts this one in its place.") } });
+  const command = /arc autonomy set (merge-ready --confirm \S+)$/u.exec(recommendedPromptText)?.[1]?.split(" ") ?? [];
+  expect(await setting(checkout)(command, 0)).toMatchObject({ outcome: "applied", change: "given", replaced: null, grant: { level: "merge-ready" } });
 }, 180_000);
 
 describe("a run whose Errand was left, resumed in another clone", () => {
