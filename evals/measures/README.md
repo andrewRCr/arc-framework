@@ -3,13 +3,14 @@
 Each file here fixes one count that needs no trial, or few: what it takes in, what one item is, how an item is read,
 and the columns of its table. A file is committed before anyone counts, so that nobody can fit it to its number.
 
-| File                                             | The question                                                       |
-| ------------------------------------------------ | ------------------------------------------------------------------ |
-| [stop-replies](stop-replies.md)                  | What did the person answer at each stop?                           |
-| [criteria-read](criteria-read.md)                | What does a second read of the success criteria find?              |
-| [review-findings](review-findings.md)            | What would each review finding have led to?                        |
-| [why-answerable](why-answerable.md)              | Can a fresh reader say why something was done?                     |
-| [planning-fix-check](planning-fix-check.md)      | How often does a check of repairs to a plan find something bad?    |
+| File                                              | The question                                                    |
+| ------------------------------------------------- | --------------------------------------------------------------- |
+| [stop-replies](stop-replies.md)                   | What did the person answer at each stop?                        |
+| [criteria-read](criteria-read.md)                 | What does a second read of the success criteria find?           |
+| [review-findings](review-findings.md)             | What would each review finding have led to?                     |
+| [why-answerable](why-answerable.md)               | Can a fresh reader say why something was done?                  |
+| [planning-fix-check](planning-fix-check.md)       | How often does a check of repairs to a plan find something bad? |
+| [review-extra-findings](review-extra-findings.md) | Are the findings outside a plan review's key true?              |
 
 ## Rules that hold for all of them
 

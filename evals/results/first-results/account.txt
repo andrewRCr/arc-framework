@@ -25,7 +25,7 @@ without the part. The person who owns ARC took each decision after reading this 
 | Opening report after a handoff | It carried every item in all trials | Change nothing |
 | Commit and stop settings | Only the approvals moved | Change nothing |
 | Stop between two tasks | It caught a wrong first version in every ARC trial | Keep as the default |
-| Reviewer brief for plans | The scores don't tell it from a one-line request. It reports far less | Change nothing on the scores |
+| Reviewer brief for plans | The scores don't tell it from a one-line request. It reports far less, and [leaves out faults worth having](#what-else-the-reviews-of-the-two-plans-found) | Change nothing on the scores. Try a brief that reports more |
 | Reviewer brief for code | No result: the keys were corrected after the scores were seen | Not decidable here. It waits for more real changes |
 | Design conversation | The run never tried it | Not decidable here. It waits for a case from real work |
 | Spec, task list, and review in place of a stop | Built and rehearsed, not run | Not decidable here. They wait for cases from real work |
@@ -159,11 +159,38 @@ of reviews out of three:
   more than {count known-faults case=store-cross-call-sharing line>0}.
 - **Nothing in the brief's text rules out the faults that the line found more often.**
 - **The line objected to a settled choice {sum review-reports objections version=line} times and the brief {sum review-reports objections version=brief}.** One was about the confirmation of a queued entry.
-  Two were about the inventories that the second plan leaves out.
+  Two were about the inventories that the second plan leaves out. The check described below found more.
 - **The brief reports about half as much.** As written, its reviews hold {sum review-reports written version=brief} findings and the line's {sum review-reports written version=line}, for about the
-  same tokens. Whether the ones outside the key are true hasn't been checked on these two plans. The brief asks for
-  long evidence, for what withstood the review and for the rubric item that each finding fails, and it warns against
-  making findings up. No trial tells which of these matters.
+  same tokens. The brief asks for long evidence, for what withstood the review and for the rubric item that each
+  finding fails, and it warns against making findings up. No trial tells which of these matters.
+
+### What else the reviews of the two plans found
+
+A score counts only known faults. So every other finding of these twelve reviews was checked too, by
+[a rule of its own](../../measures/review-extra-findings.md). They came to {count review-extra-findings} separate problems. A reader on another
+vendor's model judged each one against the plan and the source as they stood, without knowing which version had raised
+it. A problem **holds** when it is at least partly true and someone would build the wrong thing without the correction.
+{count review-extra-findings left_out!=} were left out, as known faults or objections to a settled choice.
+
+| Plan | Version | Separate problems that hold | Times its three reviews raised one that holds | Times they raised one that doesn't |
+| --- | --- | --- | --- | --- |
+| `autonomy-levels` | brief | {share review-extra-findings changes_build=yes of plan=A brief_reviews>0 left_out=} | {sum review-extra-findings brief_reviews changes_build=yes plan=A left_out=} | {sum review-extra-findings brief_reviews changes_build!=yes plan=A left_out=} |
+| `autonomy-levels` | line | {share review-extra-findings changes_build=yes of plan=A line_reviews>0 left_out=} | {sum review-extra-findings line_reviews changes_build=yes plan=A left_out=} | {sum review-extra-findings line_reviews changes_build!=yes plan=A left_out=} |
+| `store-cross-call-sharing` | brief | {share review-extra-findings changes_build=yes of plan=B brief_reviews>0 left_out=} | {sum review-extra-findings brief_reviews changes_build=yes plan=B left_out=} | {sum review-extra-findings brief_reviews changes_build!=yes plan=B left_out=} |
+| `store-cross-call-sharing` | line | {share review-extra-findings changes_build=yes of plan=B line_reviews>0 left_out=} | {sum review-extra-findings line_reviews changes_build=yes plan=B left_out=} | {sum review-extra-findings line_reviews changes_build!=yes plan=B left_out=} |
+
+- **The brief leaves out faults worth having.** On both plans at least half of the line's problems hold, and its
+  reviews raise more of them. By the rule, that is a case for trying a brief that reports more. It is no case for the
+  one-line request, and no trial has tried such a brief.
+- **On the first plan that is close.** Two verdicts the other way would have put the line under half there, and the
+  result would be a lead. Two of the verdicts that decide it [can be argued with](counts.md).
+- **The longer list costs the person more, too.** The line also raises more problems that don't hold, and each one
+  takes a decision.
+- **The scores had missed some matches.** {count review-extra-findings left_out="in the key"} of the problems are known faults, and {count review-extra-findings left_out="settled choice"} object to one settled choice, which
+  every review of the first plan under the line did. The scores stand as they were given. With these counted, they
+  still don't tell the two apart.
+- A second reader agreed on whether the problem holds in {share review-extra-findings second_changes_build=@changes_build of second!=} of those read twice, and gave the same verdict
+  in {share review-extra-findings second=@verdict of second!=}.
 
 ### The design conversation
 
@@ -245,7 +272,7 @@ The spec of `test-suite-contention-hardening`, with {count known-faults case=tes
 **The line found more known faults in every trial.** By the rule of that time the line would have replaced the brief.
 That rule [has since changed](#7-where-the-rules-were-not-kept).
 
-**The other findings were checked for this plan only.** A second model judged each one against the plan and the source
+**The other findings of this plan were checked too.** A second model judged each one against the plan and the source
 without knowing which version had raised it. Of the brief's {sum first-plan-claims brief}, {sum first-plan-claims brief verdict=true} were true, {sum first-plan-claims brief verdict=partly} partly true and {sum first-plan-claims brief verdict=false} false. Of the line's
 {sum first-plan-claims line}, {sum first-plan-claims line verdict=true} were true, {sum first-plan-claims line verdict=partly} partly true and {sum first-plan-claims line verdict=unknown} undecided. So on this plan the line's longer list was not noise.
 
@@ -365,6 +392,12 @@ planned after this one, with their files.
 
 - The plan reviews were priced at half of what they cost. The cap was raised, with the person's approval, after the
   first trial of each plan.
+- Their other findings were checked earlier than the plan review's rule asks for, which is only before the brief is
+  changed because of a score. The reviews differ most in how much they report, and that can't be read without the
+  check.
+- That check was priced at less than half of what it cost. It stopped when two of its six readings were done, and the
+  person raised the cap. The one who counted had seen those two by then, and said so without saying which way they
+  leaned.
 - The causes in the count of fix checks were read twice, because the first readers had been told to trust the record's
   own account before the saved versions.
 - The second readings of review findings were drawn again, because the first draw didn't follow the shared rule.
@@ -403,8 +436,8 @@ planned after this one, with their files.
 | Design conversation | {sum runs ended set=design-history-2} | {millions runs tokens set=design-history-2} |
 | Resuming | {sum runs ended set=resume-1} | {millions runs tokens set=resume-1} |
 
-The dropped design run comes on top. So do the rehearsals, which are not published as results, and the readers of the
-last count.
+The dropped design run comes on top. So do the rehearsals, which are not published as results, the readers of the last
+count, and those who checked what else the reviews of the two plans had found.
 
 ## The tables
 
@@ -415,6 +448,7 @@ last count.
 | `known-faults.csv` | each fault in a plan's key, with the number of reviews that found it |
 | `review-reports.csv` | each review of the two new plans, with what it reported |
 | `first-plan-claims.csv` | each finding outside the first plan's key, with its verdict |
+| `review-extra-findings.csv` | each problem outside the key that the reviews of the two new plans raised, with its verdict |
 | `short-session-calls.csv` | each model call of the short sessions |
 | `long-sessions.csv` | each stretch of a long session, by the part of the work |
 | `prices.toml` | the list prices used |

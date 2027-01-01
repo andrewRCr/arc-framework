@@ -2,14 +2,15 @@
 
 Each table here follows the measure of the same name in [`evals/measures/`](../../measures/README.md), which says what
 is counted, how an item is read and what the count can't show. This page holds what those files left to the one who
-counts, and what went wrong on the way. The records were frozen at the end of 28 December 2026, US Central time.
+counts, and what went wrong on the way. The records were frozen at the end of 28 December 2026, US Central time. The last
+table is the exception: its records are this change's own plan reviews.
 
 ## For every table
 
-- Delegated readers on another vendor's model made the first extraction for all but the last table, with word-for-word
-  quotes that a script checked against the record. The session that counted settled the labels for stops, criteria and
-  code findings. The labels for plan findings, and all but a few of the causes in the fix checks, stand as the readers
-  gave them.
+- Delegated readers on another vendor's model made the first extraction for every table but `why-answerable.csv`, with
+  word-for-word quotes that a script checked against the record. The session that counted settled the labels for stops,
+  criteria and code findings. The labels for plan findings, and all but a few of the causes in the fix checks, stand as
+  the readers gave them.
 - The one who counted works on ARC, with ARC. These are ARC's own records, about work on ARC itself by one person.
 
 ## `stop-replies.csv`
@@ -66,3 +67,19 @@ counts, and what went wrong on the way. The records were frozen at the end of 28
 - The judge's verdicts stand as given. The one who counted read both `wrong` ones against the kept reasons and agrees.
   In one the reader gave another reason, and in the other only a part of it.
 - `found_in` is the first place that a reader cited. Most cited several.
+
+## `review-extra-findings.csv`
+
+- Plan `A` is the spec of `autonomy-levels` and plan `B` that of `store-cross-call-sharing`.
+- A finding that held several problems was split, and entries that said the same were merged. The twelve reports gave
+  112 entries and 65 problems. One of the merges was made by hand, and so was one problem that the readers had passed
+  over. The problems, their order and the ones read twice were fixed before any verdict.
+- The judges saw each problem as one plain sentence, in random order, and neither which version had raised it nor how
+  often.
+- **The rule names no column for the second reader's `changes_build`.** `second_changes_build` was added, because the
+  second verdict alone doesn't say whether that reader thinks the problem holds.
+- No verdict was `unknown`, and a script found every quote in its file. The verdicts stand as the readers gave them.
+- **The result on plan `A` rests on two verdicts.** The one who counted checked the 16 problems of the line that hold
+  there against the plan, and two of them can be argued with. One is that the spec lets a grant override a push setting
+  that nobody chose and doesn't say that this is new. The other is that settling a conflict can bring back a grant that
+  had ended, though a person picks the side that stands. Without both, the line would have 14 of 30.

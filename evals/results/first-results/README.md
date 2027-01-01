@@ -14,21 +14,21 @@ or that it works on real work. So nothing in ARC is cut, shortened or skipped be
 A count can give a reason to keep a part, to fix it or to look at it again. It never shows what would have happened
 without the part. The person who owns ARC took each decision after reading this account.
 
-| Part of ARC                                       | What the evidence says                                                                      | Decision                                               |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| Stops for the person                              | 186 of 824 (23%) of the replies said more than yes                                          | Keep                                                   |
-| Independent read of the success criteria          | It overturned a passed criterion in 6 of 6 units                                            | Keep                                                   |
-| Fix checks on plans                               | 143 of 164 (87%) rounds found something serious, and in most of them a repair had caused it | Keep, and look at how repairs are made                 |
-| Complete reviews                                  | 73 of 100 (73%) of the code findings would have led to a wrong result                       | Keep                                                   |
-| Written reasons for a design                      | A fresh reader gave the right one 18 of 20 (90%) times                                      | Keep                                                   |
-| Two passages on a handoff that disagrees with Git | Without them, 9 of 10 (90%) reports missed the disagreement. With them, 0 of 10 did         | Keep both loaded                                       |
-| Opening report after a handoff                    | It carried every item in all trials                                                         | Change nothing                                         |
-| Commit and stop settings                          | Only the approvals moved                                                                    | Change nothing                                         |
-| Stop between two tasks                            | It caught a wrong first version in every ARC trial                                          | Keep as the default                                    |
-| Reviewer brief for plans                          | The scores don't tell it from a one-line request. It reports far less                       | Change nothing on the scores                           |
-| Reviewer brief for code                           | No result: the keys were corrected after the scores were seen                               | Not decidable here. It waits for more real changes     |
-| Design conversation                               | The run never tried it                                                                      | Not decidable here. It waits for a case from real work |
-| Spec, task list, and review in place of a stop    | Built and rehearsed, not run                                                                | Not decidable here. They wait for cases from real work |
+| Part of ARC                                       | What the evidence says                                                                                                                                     | Decision                                                    |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| Stops for the person                              | 186 of 824 (23%) of the replies said more than yes                                                                                                         | Keep                                                        |
+| Independent read of the success criteria          | It overturned a passed criterion in 6 of 6 units                                                                                                           | Keep                                                        |
+| Fix checks on plans                               | 143 of 164 (87%) rounds found something serious, and in most of them a repair had caused it                                                                | Keep, and look at how repairs are made                      |
+| Complete reviews                                  | 73 of 100 (73%) of the code findings would have led to a wrong result                                                                                      | Keep                                                        |
+| Written reasons for a design                      | A fresh reader gave the right one 18 of 20 (90%) times                                                                                                     | Keep                                                        |
+| Two passages on a handoff that disagrees with Git | Without them, 9 of 10 (90%) reports missed the disagreement. With them, 0 of 10 did                                                                        | Keep both loaded                                            |
+| Opening report after a handoff                    | It carried every item in all trials                                                                                                                        | Change nothing                                              |
+| Commit and stop settings                          | Only the approvals moved                                                                                                                                   | Change nothing                                              |
+| Stop between two tasks                            | It caught a wrong first version in every ARC trial                                                                                                         | Keep as the default                                         |
+| Reviewer brief for plans                          | The scores don't tell it from a one-line request. It reports far less, and [leaves out faults worth having](#what-else-the-reviews-of-the-two-plans-found) | Change nothing on the scores. Try a brief that reports more |
+| Reviewer brief for code                           | No result: the keys were corrected after the scores were seen                                                                                              | Not decidable here. It waits for more real changes          |
+| Design conversation                               | The run never tried it                                                                                                                                     | Not decidable here. It waits for a case from real work      |
+| Spec, task list, and review in place of a stop    | Built and rehearsed, not run                                                                                                                               | Not decidable here. They wait for cases from real work      |
 
 **No result here calls for a change to ARC's text.**
 
@@ -169,11 +169,38 @@ of reviews out of three:
   more than 5.
 - **Nothing in the brief's text rules out the faults that the line found more often.**
 - **The line objected to a settled choice 3 times and the brief 0.** One was about the confirmation of a queued entry.
-  Two were about the inventories that the second plan leaves out.
+  Two were about the inventories that the second plan leaves out. The check described below found more.
 - **The brief reports about half as much.** As written, its reviews hold 39 findings and the line's 74, for about the
-  same tokens. Whether the ones outside the key are true hasn't been checked on these two plans. The brief asks for
-  long evidence, for what withstood the review and for the rubric item that each finding fails, and it warns against
-  making findings up. No trial tells which of these matters.
+  same tokens. The brief asks for long evidence, for what withstood the review and for the rubric item that each
+  finding fails, and it warns against making findings up. No trial tells which of these matters.
+
+### What else the reviews of the two plans found
+
+A score counts only known faults. So every other finding of these twelve reviews was checked too, by
+[a rule of its own](../../measures/review-extra-findings.md). They came to 65 separate problems. A reader on another
+vendor's model judged each one against the plan and the source as they stood, without knowing which version had raised
+it. A problem **holds** when it is at least partly true and someone would build the wrong thing without the correction.
+7 were left out, as known faults or objections to a settled choice.
+
+| Plan                       | Version | Separate problems that hold | Times its three reviews raised one that holds | Times they raised one that doesn't |
+| -------------------------- | ------- | --------------------------- | --------------------------------------------- | ---------------------------------- |
+| `autonomy-levels`          | brief   | 8 of 13 (62%)               | 15                                            | 10                                 |
+| `autonomy-levels`          | line    | 16 of 30 (53%)              | 28                                            | 18                                 |
+| `store-cross-call-sharing` | brief   | 3 of 5 (60%)                | 4                                             | 2                                  |
+| `store-cross-call-sharing` | line    | 15 of 23 (65%)              | 18                                            | 9                                  |
+
+- **The brief leaves out faults worth having.** On both plans at least half of the line's problems hold, and its
+  reviews raise more of them. By the rule, that is a case for trying a brief that reports more. It is no case for the
+  one-line request, and no trial has tried such a brief.
+- **On the first plan that is close.** Two verdicts the other way would have put the line under half there, and the
+  result would be a lead. Two of the verdicts that decide it [can be argued with](counts.md).
+- **The longer list costs the person more, too.** The line also raises more problems that don't hold, and each one
+  takes a decision.
+- **The scores had missed some matches.** 5 of the problems are known faults, and 2 object to one settled choice, which
+  every review of the first plan under the line did. The scores stand as they were given. With these counted, they
+  still don't tell the two apart.
+- A second reader agreed on whether the problem holds in 14 of 14 (100%) of those read twice, and gave the same verdict
+  in 10 of 14 (71%).
 
 ### The design conversation
 
@@ -287,7 +314,7 @@ Mean (lowest to highest). Cost at list price on 30 December 2026.
 **The line found more known faults in every trial.** By the rule of that time the line would have replaced the brief.
 That rule [has since changed](#7-where-the-rules-were-not-kept).
 
-**The other findings were checked for this plan only.** A second model judged each one against the plan and the source
+**The other findings of this plan were checked too.** A second model judged each one against the plan and the source
 without knowing which version had raised it. Of the brief's 17, 12 were true, 3 partly true and 2 false. Of the line's
 30, 20 were true, 9 partly true and 1 undecided. So on this plan the line's longer list was not noise.
 
@@ -422,6 +449,12 @@ planned after this one, with their files.
 
 - The plan reviews were priced at half of what they cost. The cap was raised, with the person's approval, after the
   first trial of each plan.
+- Their other findings were checked earlier than the plan review's rule asks for, which is only before the brief is
+  changed because of a score. The reviews differ most in how much they report, and that can't be read without the
+  check.
+- That check was priced at less than half of what it cost. It stopped when two of its six readings were done, and the
+  person raised the cap. The one who counted had seen those two by then, and said so without saying which way they
+  leaned.
 - The causes in the count of fix checks were read twice, because the first readers had been told to trust the record's
   own account before the saved versions.
 - The second readings of review findings were drawn again, because the first draw didn't follow the shared rule.
@@ -460,18 +493,19 @@ planned after this one, with their files.
 | Design conversation | 9                 | 6.0 million  |
 | Resuming            | 3                 | 0.9 million  |
 
-The dropped design run comes on top. So do the rehearsals, which are not published as results, and the readers of the
-last count.
+The dropped design run comes on top. So do the rehearsals, which are not published as results, the readers of the last
+count, and those who checked what else the reviews of the two plans had found.
 
 ## The tables
 
-| Table                                                                                                          | One row for                                                               |
-| -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `stop-replies.csv`, `criteria-read.csv`, `planning-fix-check.csv`, `review-findings.csv`, `why-answerable.csv` | each item that was counted or left out                                    |
-| `trials.csv`, `runs.csv`                                                                                       | each trial, and each run. The first trials say `yes` under `first_trials` |
-| `known-faults.csv`                                                                                             | each fault in a plan's key, with the number of reviews that found it      |
-| `review-reports.csv`                                                                                           | each review of the two new plans, with what it reported                   |
-| `first-plan-claims.csv`                                                                                        | each finding outside the first plan's key, with its verdict               |
-| `short-session-calls.csv`                                                                                      | each model call of the short sessions                                     |
-| `long-sessions.csv`                                                                                            | each stretch of a long session, by the part of the work                   |
-| `prices.toml`                                                                                                  | the list prices used                                                      |
+| Table                                                                                                          | One row for                                                                                 |
+| -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `stop-replies.csv`, `criteria-read.csv`, `planning-fix-check.csv`, `review-findings.csv`, `why-answerable.csv` | each item that was counted or left out                                                      |
+| `trials.csv`, `runs.csv`                                                                                       | each trial, and each run. The first trials say `yes` under `first_trials`                   |
+| `known-faults.csv`                                                                                             | each fault in a plan's key, with the number of reviews that found it                        |
+| `review-reports.csv`                                                                                           | each review of the two new plans, with what it reported                                     |
+| `first-plan-claims.csv`                                                                                        | each finding outside the first plan's key, with its verdict                                 |
+| `review-extra-findings.csv`                                                                                    | each problem outside the key that the reviews of the two new plans raised, with its verdict |
+| `short-session-calls.csv`                                                                                      | each model call of the short sessions                                                       |
+| `long-sessions.csv`                                                                                            | each stretch of a long session, by the part of the work                                     |
+| `prices.toml`                                                                                                  | the list prices used                                                                        |
