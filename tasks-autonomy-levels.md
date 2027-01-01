@@ -90,7 +90,7 @@ answers for each state D2.3 names.
   `readDiffCommand` reads Git configuration alone, and a failed read gives none. `arc status` lists the ceiling with the
   project's other settings. The tables of settings in the shipped strategy are Task 6.3's.
 
-### `[ ]` **1.6 Answer in one read whether a grant is in force — D2.3**
+### `[x]` **1.6 Answer in one read whether a grant is in force — D2.3**
 
 - _Goal:_ Every later surface asks one function and gets one answer: no grant, in force, suspended and by what, in
   conflict, unreadable, or running in another clone.
@@ -104,7 +104,7 @@ answers for each state D2.3 names.
         - No record in a clone holds the number of the Errand's change request. So the read takes the grant's own as
           unchanged, and the commands that get the request from the host compare it (Tasks 3.3 and 4.2).
 
-    - `[ ]` **1.6.b Carry a grant and its log through a sync, a conflict and the archive**
+    - `[x]` **1.6.b Carry a grant and its log through a sync, a conflict and the archive**
         - Two clones read the same state, changed coordinates and owed answers after every sync, in either order, and only
           the one the grant names can act. The close keeps the claim ID, so a finished Errand's grant reads as none
           because its claim is no longer live, unless the log ended it first.
