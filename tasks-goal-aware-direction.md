@@ -225,9 +225,8 @@ _Mode:_ `slice` through Phase 3 — closes on the project's order kept in its fi
     - `[x]` **2.4.b A save that clashes**
         - `mergeCheckoutText` draws each clashing item with both whole versions, and each text around the items by its
           differing lines. Every other list still tries a clash again by lines.
-        - An item with broken markers gets its last good text back where it stands in the file. The whole file is held
-          when they are in a text around the items, in a new outcome or in an item that changed kind, since the entries
-          below would change their outcome.
+        - A document with a broken marker is held whole until the marker is repaired, since its items stand in one
+          sequence. Every other list still saves the entries around one.
         - A text with a missing or repeated ID holds that one file back with a reason (`entryMergeRefusal`), where it threw
           at the start of every command in the checkout. New entries with the same text take their IDs in order.
         - A merge that would give two items one ID keeps both whole versions in one conflict over the document.
