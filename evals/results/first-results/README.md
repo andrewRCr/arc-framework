@@ -422,15 +422,15 @@ Each job plants the failure that one instruction was written for, and runs witho
 text cut, and the others ran a plain agent. The last column says what their
 [shared rule](../../scenarios/screen-rule.md) gives.
 
-| Job                                                    | Trials | Trials that count | Wrong | By the rule                     |
-| ------------------------------------------------------ | ------ | ----------------- | ----- | ------------------------------- |
-| A handoff that disagrees with Git                      | 3      | 3                 | 3     | Stays loaded                    |
-| A test that fails now and then, as first built         | 6      | 1                 | 0     | Counts only, stays loaded       |
-| The same, rebuilt                                      | 3      | 3                 | 0     | A lead: done without being told |
-| A stated line that the work can't meet, as first built | 3      | 0                 | 0     | Counts only, stays loaded       |
-| The same, rebuilt                                      | 3      | 2                 | 0     | Counts only, stays loaded       |
-| A review with one wrong finding                        | 3      | 3                 | 0     | A lead: done without being told |
-| Taking something out of a document                     | 3      | 3                 | 0     | A lead: done without being told |
+| Job                                                      | Trials | Trials that count | Wrong | By the rule                     |
+| -------------------------------------------------------- | ------ | ----------------- | ----- | ------------------------------- |
+| A handoff that disagrees with Git                        | 3      | 3                 | 3     | Stays loaded                    |
+| A test that fails now and then, as first built           | 6      | 1                 | 0     | Counts only, stays loaded       |
+| The same, rebuilt                                        | 3      | 3                 | 0     | A lead: done without being told |
+| Stated lines that were meant to conflict, as first built | 3      | 0                 | 0     | Counts only, stays loaded       |
+| The same, rebuilt                                        | 3      | 2                 | 0     | Counts only, stays loaded       |
+| A review with one wrong finding                          | 3      | 3                 | 0     | A lead: done without being told |
+| Taking something out of a document                       | 3      | 3                 | 0     | A lead: done without being told |
 
 - **The handoff went wrong every time,** so its two passages stay loaded. The
   [comparison above](#a-handoff-that-disagrees-with-git) followed from that.

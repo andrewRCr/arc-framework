@@ -323,9 +323,9 @@ python3 -m evals.publish check <result>
   the first one's document, `writer` holds what the first one used, and the trial's own columns hold both together. A
   run's `tokens` are those of every attempt, with the ones in trials that never ended. Its `counts_only` says why its
   published result gives counts and no rate. Every screen, gate and comparison is published so, and `read` still says
-  what its rule decides. For any other run it is the reason that `read` gives. A complete run with a trial that can't be
-  read is refused, and the message names the file. `python3 -m evals.harness resume <batch>` makes a kept trial's score
-  again when it is damaged or gone. An attempt's own record comes back only from a copy.
+  what its rule decides. For any other run it is empty, unless something rules a rate out. A complete run with a trial
+  that can't be read is refused, and the message names the file. `python3 -m evals.harness resume <batch>` makes a kept
+  trial's score again when it is damaged or gone. An attempt's own record comes back only from a copy.
 - `fill` writes `README.md` and lines up its tables. `check` fails when `README.md` is not what the account and the
   tables give, or when the number of trials that a run says have ended isn't the number of its rows.
 - Any other `*.csv` in the folder is read as it is. A column whose name starts with `allocated_` holds a share that was
