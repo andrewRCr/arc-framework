@@ -9,7 +9,7 @@
 
 - **Origin:** [internal] — autonomy-levels design discussion (2026-10-13)
 - **Design:** `spec-errand-merge-release.md`
-- **Task List:** [none]
+- **Task List:** `tasks-errand-merge-release.md`
 - **Review Rubric:** [none]
 
 - **Current Workflow:** `generate-tasks`
@@ -17,7 +17,7 @@
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** generate-tasks — settle any inbound entries, then write the task list from `spec-errand-merge-release.md`
+- **Next Action:** Task list finalized — ready to activate
 
 - **State at Handoff:** `4502abc188dd6616715649533956943ff428a513`
 - **Commit at Handoff:** `a0045fc2d282f916710db52d8474132cb4511ca5`
