@@ -6,6 +6,7 @@ import { createProjectIdentityReader, resolveProjectIdentity } from "../store/pr
 import { selectWorkBranchLink, workBranchName } from "../store/lifecycle-branch.js";
 import type { StoreRecord } from "../store/read.js";
 import { acquireStoreErrands, acquireStoreClaims, type StoreIdentityAcquisition } from "../errand/store-discovery.js";
+import type { TransientIdentityRecord } from "../errand/identity-record.js";
 import { suffixedErrandBranchSlug } from "../errand/branch-type.js";
 import type { DerivedCheckoutRow } from "../locus/derived-roster.js";
 import type { GitExec } from "./exec.js";
@@ -101,12 +102,10 @@ class InFlightProjection {
     if (acquisition.kind !== "complete") return;
     if (acquisition.missed) this.warnUnread("Transient record inventory is incomplete. Repair its diagnostics, then retry.", "errand-record-read-failed");
     for (const diagnostic of acquisition.diagnostics) this.warnUnread(`${diagnostic.condition} ${diagnostic.remedy.text}`, "errand-record-read-failed");
-    for (const saved of acquisition.records) this.addTransient(saved, acquisition, errandsOnly);
+    for (const [saved, record] of acquisition.decodedByRecord) this.addTransient(saved, record, errandsOnly);
   }
-  private addTransient(saved: import("../store/read.js").StoreRecord, acquisition: Extract<StoreIdentityAcquisition, { kind: "complete" }>, errandsOnly: boolean): void {
-    const slug = errandsOnly ? saved.reference.owner.name : typeof saved.reference.key === "string" ? saved.reference.key : "";
-    const record = acquisition.decoded.get(slug);
-    if (record === undefined) return;
+  private addTransient(saved: StoreRecord, record: TransientIdentityRecord, errandsOnly: boolean): void {
+    const slug = record.slug;
     const branch = errandsOnly ? this.branchFor(saved, record.branch) : record.branch ?? undefined;
     const kind = record.kind === "groom" ? "groom" : record.purpose === "housekeep-routing" ? "housekeep" : "errand";
     const { path, marks } = this.transientLocation(kind, slug, record.claimId);

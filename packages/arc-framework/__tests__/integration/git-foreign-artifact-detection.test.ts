@@ -42,6 +42,43 @@ async function setupFixture() {
   return { exec, foreign, options };
 }
 
+it.each(["committed", "staged"])("reports both exact Unicode paths of a %s rename", async mode => {
+  root = await createTempRepo("arc-overlap-unicode-");
+  const exec = makeGitExec(root);
+  const holder = join(root, "holder");
+  const source = "docs/café.md";
+  const destination = "docs/après.md";
+  await exec("git", ["config", "core.quotePath", "true"]);
+  await write(root, source, "original\n");
+  await exec("git", ["add", "--", source]);
+  await exec("git", ["commit", "-qm", "base"]);
+  await exec("git", ["worktree", "add", "-b", "chore/rename", holder]);
+  await exec("git", ["mv", "--", source, destination], { cwd: holder });
+  if (mode === "committed") await exec("git", ["commit", "-qm", "rename"], { cwd: holder });
+
+  const result = await detectForeignArtifactOverlap({
+    exec,
+    roster: { entries: [{ errand: "rename", branch: "chore/rename", worktreePath: holder }], warnings: [] },
+    targetPaths: [source, destination],
+    baseBranch: "main",
+    originatingWorktreePath: root,
+  });
+  expect(result.overlaps).toEqual([{ branch: "chore/rename", worktreePath: holder, matchedPaths: [source, destination] }]);
+});
+
+it("reports an untracked checkout change even when Git hides untracked files by default", async () => {
+  const { exec, foreign, options } = await setupFixture();
+  const path = "docs/nested/new.md";
+  await write(foreign, path, "untracked checkout change\n");
+  await exec("git", ["config", "status.showUntrackedFiles", "no"], { cwd: foreign });
+  const result = await detectForeignArtifactOverlap({
+    ...options,
+    roster: { entries: [{ workItem: "foreign", name: "foreign", state: "Planning", worktreePath: foreign }], warnings: [] },
+    targetPaths: [path],
+  });
+  expect(result.overlaps).toEqual([{ workItem: "foreign", worktreePath: foreign, matchedPaths: [path] }]);
+});
+
 it("keeps a paused base merge indeterminate and resumes accurate overlap after commit", async () => {
   const { exec, foreign, options } = await setupFixture();
   await exec("git", ["merge", "--no-ff", "--no-commit", "main"], { cwd: foreign });
