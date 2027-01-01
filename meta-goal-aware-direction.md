@@ -99,7 +99,7 @@ renamed or is split. Two changed copies merge without losing an item that neithe
 chose is marked. Housekeeping keeps the documents in shape. This repository's own order moved into the project document,
 and ADR-059 records why an order is kept by position.
 
-**Deviations.** Nine amendments, none of which cut a capability:
+**Deviations.** Ten amendments, none of which cut a capability:
 
 - A1 changed which entries hold still when a merge works out what moved, since the first rules could lose one of two
   moves.
@@ -116,6 +116,9 @@ and ADR-059 records why an order is kept by position.
   another save lands while ARC follows up a landing, a rename or a split.
 - A9 names two limits: a unit's name written with a Markdown escape is not found in an entry's text, and history does
   not report a change of blank lines beyond one.
+- A10 names three more. A rename or a split doesn't look for a name that another open unit gave up. History leaves out a
+  first blank line between two lines written as fields. A rename of a shipped unit that is run again reads more while
+  the records of claims are damaged, which criterion 17 counts.
 
 **What it does not do.** ARC ranks nothing and suggests no work. That belongs to `next-work-recommender`, which will
 read this document. Work that waits on something nobody recorded still reads as ready, until `work-item-relations`
