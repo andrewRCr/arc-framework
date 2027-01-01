@@ -36,8 +36,8 @@ answers for each state D2.3 names.
           in both clones and with one archive quarter moved in both, as `store-ref-archive-read-bounds.test.ts`
           prepares them. Each case checks that it took its path.
         - The save is measured with an ordinary edit, with one that adds a dependency to a design unit's meta and with
-          one that pauses a unit until another ends, and the sync also with such an edit to merge. Each of these looks
-          another work item up by name, which loads every finished item's records today (`checkMetaDependsOn`,
+          one that pauses a unit until another ends, and the sync also with such an edit to merge. All but the first
+          look another work item up by name, which loads every finished item's records today (`checkMetaDependsOn`,
           `createRefWriteViews`).
         - A second sync case has items that were closed in the other clone since the last sync, with one such close and
           with ten, at both sizes. What the grants and logs add to it is names, format entries and folder metadata
