@@ -1,0 +1,118 @@
+findings:
+  - title: The check observation retained for admission can be older than the one ARC used to clear a host hold
+    severity: major
+    locus: Tasks 3.3, 3.4 and 4.2, tasks-errand-merge-release.md:304–313, 325–334 and 440–449
+    evidence: >-
+      packages/arc-framework/src/scripts/integration/errand-merge.ts:737–755 passes the initial observation to stopOnHostAnswer. In src/scripts/review-gate/host-merge-reading.ts:193–210, explainHold substitutes a newer observation when the host's verdict changes. The proceed result at lines 43 and 172–181 carries no observation. I exercised those functions with substituted host ports. An initial failure followed by a passing reread returned only proceed and allowed, just as two passing readings did. __tests__/unit/scripts/review-gate/host-merge-reading.test.ts:258–276 confirms that the replacement is intentional. GitHub's checkState in hosts/github/checks-await.ts:271–275 currently counts a skip as green.
+    rationale: >-
+      Keeping the initial observation across stopOnHostAnswer satisfies the task's stated propagation step. A successful run replaced by a skipped run during an unexplained hold can then supply success evidence after ARC has seen the replacement. The reverse sequence can produce an unnecessary ask. Require the observation selected by mostRecentChecks to reach admission, and exercise a held-to-allowed transition in both directions through the merge command.
+    fails: >-
+      Interface contracts, source-grounding propagation and test strategy gaps. D8 and Success Criteria 1 and 2 require the current counting checks to establish success.
+
+  - title: A method prohibition discovered before draft release still takes the generic host-pending retry
+    severity: major
+    locus: Task 4.3, tasks-errand-merge-release.md:461–478, and specification D7:345–351
+    evidence: >-
+      packages/arc-framework/src/scripts/review-gate/host-merge-reading.ts:136–154 and 220–245 calls retryForBranchRules while weighing unsettled checks and when a hold clears. Its result has empty findings, unread and otherRules. I reproduced that answer with lockLifted false, a pending check, an allowed host verdict and mergeMethods.merge false. src/scripts/integration/errand-merge-host.ts:45–61 maps it to host-pending. __tests__/unit/scripts/integration/errand-merge-host.test.ts:40–60 explicitly exercises these restrictions before the lock is lifted and permits a later retry to merge.
+    rationale: >-
+      The revised exception for failures after release leaves this earlier path uncovered. Following Task 4.3's instruction to preserve host-pending keeps the word even though ARC has established a Method failure. If the restriction clears before retry, the required ask never occurs. Preserve a typed distinction for this pre-release refusal and test it separately from an unread policy and the post-release retry.
+    fails: >-
+      Interface contracts and source-grounding propagation. D7, the cross-cutting host-policy-evidence rule and Success Criterion 2 require the pre-release failure to ask.
+
+  - title: The prescribed path reader can lose a filename and make a real overlap appear clean
+    severity: major
+    locus: Tasks 3.1 and 3.2, tasks-errand-merge-release.md:258–268 and 278–296
+    evidence: >-
+      packages/arc-framework/src/lib/reach-check.ts:147–152 splits string output from Git. src/lib/git/process-executor.ts:149–195 uses text output even with preserveOutput. src/lib/git/foreign-artifact-detection.ts:315–339 passes those strings back to Git as path arguments. In an isolated Git-object probe, two heads changed the identical filename with bytes 61 ff 2e 63. The prescribed reader returned a replacement character and committedMatches returned an empty matchedPaths array. The ordinary filename control matched. src/lib/git/review-comparison.ts:205–227 already handles this distinction with a raw reread and fatal decoding.
+    rationale: >-
+      NUL framing and preserving whitespace cannot recover bytes lost in decoding. The proposed tests can all pass while two items changing the same file escape the overlap condition. Specify exact decoding or a refusal where a name cannot be represented, including its propagation to the conditions. Test both an undecodable name and a legitimate replacement character.
+    fails: >-
+      Unexposed assumptions and test strategy gaps. D9 requires exact path reads and a complete answer before a clean verdict. Success Criteria 2 and 7 depend on it.
+
+  - title: The independent Review trial still requires historical records absent from the supplied inputs
+    severity: major
+    locus: Task 3.6, tasks-errand-merge-release.md:373–383, and notes-errand-merge-release.md:397–398
+    evidence: >-
+      The 22 named merges resolve in Git, but this clone contains no refs/arc work, history or archive refs. The notes supply pull-request numbers and aggregate findings counts. packages/arc-framework/src/lib/store/registry.ts:108–112 places launches, outcomes and decisions in unhomed store records. src/scripts/review-gate/runtime/review-closure.ts:377–405 selects launches by owner and repository, checks the head and reads the underlying review facts. Lines 482 and 497 also read checkout settings. The supplied configuration has an empty storage.backing_repository.
+    rationale: >-
+      Removing Word and Settings from the comparison resolves their historical assumptions. It leaves no supplied source from which the builder can obtain the Review inputs, identify the three cases with findings or give the same evidence to another reader. Restoring an archived Errand presupposes access to its archive. Specify an accessible evidence source or snapshot, the owner and repository mapping, and the historical head and base used for each reading.
+    fails: >-
+      Unexposed assumptions and source-grounding of external facts. Success Criterion 6 cannot be established from these files and the code alone.
+
+  - title: Phase 2 consumes the committed path and size rules before Phase 3 builds them
+    severity: major
+    locus: Tasks 2.1, 2.2 and 3.1, tasks-errand-merge-release.md:164–177, 184–196 and 258–268
+    evidence: >-
+      Specification D3:115–131 requires the path and size conditions at all three offers and gives a separate working-tree rule for uncommitted work. D8:383–389 specifies the committed readers. packages/arc-framework/src/lib/change-stats.ts:148–172 and src/lib/reach-check.ts:147–152 lack the required submodule override. Task 3.1 first assigns that change and the single-merge-base rule. The Phase 2 tests explicitly exercise untracked paths and size, and the segment closes on a change gate.
+    rationale: >-
+      A findings or author-check ask can concern an already committed change. Phase 2 must implement the later committed-range work early, duplicate it, or finish with offers that violate D3. Move the shared range behavior before its first consumer or assign its construction to Task 2.1 and reuse it in Phase 3. Exercise a committed excluded path and a changed submodule at a later ask.
+    fails: >-
+      Ordering and dependency risks and test strategy gaps. Phase 2 cannot independently deliver the three working offers required by Success Criterion 8 in the stated sequence.
+
+  - title: Changing resolveChangeStats globally changes existing review decisions with the feature switched off
+    severity: major
+    locus: Task 3.1, tasks-errand-merge-release.md:260–263, and specification Rollout:705–714
+    evidence: >-
+      packages/arc-framework/src/scripts/review-gate/policy/review-chunking-command.ts:71–82, policy/next-pass-facts.ts:128–133 and status-delivery-scope.ts:49–65 consume resolveChangeStats outside this feature. I measured a changed gitlink with diff.ignoreSubmodules=all using that function and its prescribed additional flag. The existing invocation counted zero files and zero lines. The amended invocation counted one file and two lines. With a file threshold of one, resolveReviewChunkingPolicy changed from below-threshold to consider-chunks.
+    rationale: >-
+      Task 3.1 directs a shared behavior change while the rollout promises unchanged behavior for projects leaving the switch off. Specify whether the stricter observation is selected by these new callers or applies to existing review consumers too. Cover the chosen compatibility boundary with a test of an existing caller.
+    fails: >-
+      Scope ambiguity, source-grounding propagation and test strategy gaps on shared code. The unchanged-behavior premise does not hold for all current callers.
+
+  - title: The two close routes do not share the promised merged / retry result contract
+    severity: major
+    locus: Task 4.5, tasks-errand-merge-release.md:506–521, and specification D10:468–475
+    evidence: >-
+      packages/arc-framework/src/lib/errand/close-locus.ts:291–301 maps refused retirement to an identity-conflict refusal. src/lib/errand/terminal-result.ts:80–120 defines strict terminal results without merged or nextAction. src/handlers/errand.ts:1244, 1322–1419 and 1446–1462 emits that contract for arc errand close. Only the merge wrapper in src/scripts/integration/errand-merge.ts:346–377 turns a blocked close into merged / retry. arc/system/workflows/arc/supplemental/run-errand.md:488–498 distinguishes the two consumers.
+    rationale: >-
+      A builder preserving the bare close contract cannot satisfy the unqualified refused-write test on that route. A builder introducing merged / retry there must change the strict schema, formatting and workflow consumers. State the required landing evidence and recovery result separately for each command and test both refusals.
+    fails: >-
+      Interface contracts, masked design decisions and source-grounding of current behavior. D10's atomic close has materially different outward failure contracts.
+
+  - title: Retirement can still archive the first ending without a close entry
+    severity: major
+    locus: Task 4.5, tasks-errand-merge-release.md:506–521
+    evidence: >-
+      packages/arc-framework/src/lib/errand/store-runtime.ts:191–205 prepares companion writes before submitting the batch. src/lib/store/ref/record-version.ts:8–13 scopes the primary's version to its own content and metadata. src/lib/store/ref/write-archive.ts:145–164 copies the group's current entries. src/lib/store/record-observations.ts:23–39 supports observing absence explicitly. Task 4.5 requires preparation after the retiring pull but gives no observation requirement for the no-log case.
+    rationale: >-
+      If the retiring read sees no log and another write creates the first ending before batch admission, the primary can still match and the archive can acquire that ending without a close entry. The prescribed interruption test covers the earlier retention write. It does not establish this boundary. Guard the log state used to decide whether to write a companion, including absence, and test a first ending arriving during retirement.
+    fails: >-
+      Interface contracts and test strategy gaps. Preparing the entry at the right transition alone does not establish D10's atomicity requirement.
+
+  - title: A resumed session cannot determine whether an earlier offer requires an ending with the checkout switch off
+    severity: major
+    locus: Tasks 2.2, 4.4 and 5.3.a, tasks-errand-merge-release.md:184–201, 488–500 and 587–595
+    evidence: >-
+      packages/arc-framework/arc/system/workflows/arc/supplemental/run-errand.md:18–21 and 91–93 gives a resume the checkout, subject and generation. src/lib/store/registry.ts:141 and projection/desired-paths.ts:162–166 exclude the autonomy log from the checkout. Task 4.4 consults the log at the merge act. Task 5.3.a needs prior-offer knowledge before earlier questions too. The planned commands expose no read-only indication before those questions.
+    rationale: >-
+      A fresh session can reach a findings question with the checkout switch off and a word already recorded in this clone. It cannot distinguish that situation from an unused Errand using its stated inputs. Requiring the session to remember an offer also conflicts with the restart behavior. Specify how resume discovers prior use while respecting the ordinary off-path cost, and test a resumed question before the merge act.
+    fails: >-
+      Unexposed assumptions and interface contracts. D4 and D13 require endings after prior use even when the checkout switch has changed.
+
+  - title: Withdrawing a word does not necessarily reach the merge ask that D11 promises for a draft-only check
+    severity: major
+    locus: Tasks 4.4, 5.1 and 5.3.a, specification D11:513–515, and notes-errand-merge-release.md:197–201
+    evidence: >-
+      packages/arc-framework/src/scripts/review-gate/runtime/errand-merge-act.ts:131–136 offers release only for a missing review. Lines 164–167 return await for unfinished checks. src/scripts/review-gate/host-merge-await.ts:107–118 returns pending / await at the limit. __tests__/unit/scripts/review-gate/host-merge-await.test.ts:269–273 establishes the draft remedy of marking the request ready on GitHub. run-errand.md:365–370 and 379 reaches the merge ask only after act-ready.
+    rationale: >-
+      Where the host holds a draft for an unfinished required check that starts only on readiness, withdrawal changes no host fact. Repeating the act still waits. The promised release-only redirect at the merge ask is unreachable in this case. Carry the actual manual readiness remedy into the limit and shipped instructions, and exercise the held-draft route through recovery.
+    fails: >-
+      Source-grounding of failure behavior and missing acceptance criteria. The recovery relied on by D11 and Success Criterion 3 is unavailable on this existing path.
+
+  - title: Several inherited descriptions still overstate or misname current behavior
+    severity: minor
+    locus: Task 1.3.b:93–94 and specification Introduction:27–29 and D7:290
+    evidence: >-
+      packages/arc-framework/src/lib/kernel/canonical/canonical-json.ts:51 and 131–154 normalizes strings to NFC, as notes-errand-merge-release.md:260–261 acknowledges. src/scripts/review-gate/runtime/errand-act-closure.ts:50 and 255 uses checkActPullRequest. src/scripts/review-gate/host-merge-reading.ts:147–154 permits a failed check with a note when the host allows the merge and the branch names a required check.
+    rationale: >-
+      Qualify the digest guarantee by canonical equivalence, name the current pull-request reader and qualify the introduction's failed-check claim. The later condition task already recognizes the host exception.
+    fails: >-
+      Source-grounding accuracy. The intended implementation remains inferable from the more specific passages.
+
+withstood:
+  - The 70-row replay is reproducible from the supplied notes and Git history. I resolved every merge and recorded head and reproduced 37 passes, 24 path stops, two size stops and seven word stops. The Git range for #1586 contained 172 paths.
+  - The revised cost fixture distinguishes the in-memory archive scan from object reads, exercises dependency-bearing saves and a conflicting sync, and assigns the command-level measurements to phases where those commands exist.
+  - The temporary refusal in Task 4.1, the pre-release admission point in Task 4.2 and the revised treatment of failures first discovered after release fit the existing merge sequence. The pre-release host rereads are the separate issues reported above.
+  - The task list uses the prescribed segment modes, closing verifier positions, terminal verification phase and flat Success Criteria structure. The replay correction now has a revision-task route.
+
+verdict: "Andrew, no. The complete task list cannot be executed as written and in order to establish all eleven Success Criteria against 44fb5b0598d65d8ff3c4c9fc5f42561bccae98c9. Full task-audit depth, artifact-scope grounding of the task list and upstream chain. Runner independent. Session files loaded none."
