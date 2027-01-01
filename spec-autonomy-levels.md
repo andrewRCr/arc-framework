@@ -959,8 +959,10 @@ confirmation that lists each entry by ID, title and concern, and one answer gran
 - **The concern is the entry's text as approved.** The intent a session passes to the open labels the claim, and nothing
   of the grant is read from it. The entry's own version changes as it becomes the Errand's description
   (`entryForDestination`), so the start records the version it writes there, and later reads compare with that one.
-- **The open makes a raise's own checks,** protection and the ceiling. Where either forbids a grant, the Errand opens
-  with none and says why.
+- **An approval counts only while the protection and the ceiling allow a run** (A27). The open makes these two checks
+  as a raise does, and so does the offer of the next entry below. Where either forbids a run, an approved entry opens
+  with no grant and the result names that setting. It then shows no new confirmation, whatever else changed, since a
+  yes to one would be refused.
 - **When the entry or one of those terms does not match,** such as a base branch or the configured sources changed while
   the entry waited, the Errand opens with no grant. The result shows what changed since the approval, with a new
   confirmation, so one answer settles whether the grant still stands. Until then the Errand keeps today's stops.
@@ -976,19 +978,21 @@ confirmation that lists each entry by ID, title and concern, and one answer gran
 **At a close, the next approved entry starts with no further ask.** The offer comes from `arc errand close`, or from
 `arc errand next` after a merge, since the merge command closes the Errand and its result carries no offer (A4). Each
 gives the first entry in the queue that is ready to start, and reports each one it passed over
-(`selectQueueExecutionOffer`). Each now says whether a matching grant holds for that entry. If one does, the result's
-continuation is the open. If not, it is offered as today, and one whose approval no longer matches is offered with what
-changed and a new confirmation in the same question.
+(`selectQueueExecutionOffer`). Each now says whether a matching grant that counts holds for that entry. If one does,
+the result's continuation is the open. If not, it is offered as today. Where a setting forbids a run, the offer of an
+approved entry is a start without one, and it names the setting. Where both allow one, an entry whose approval no
+longer matches is offered with what changed and a new confirmation in the same question.
 
 That confirmation is the queued entry's (D3.4), since no Errand is open yet. A yes approves the entry as it now stands,
 and the start then finds a matching grant. Where the person wants it started without a run, its old approval is
 withdrawn first, so the Errand opens with no grant and nothing more to ask (A26).
 
 That open is today's start from an offer, which goes ahead only while the queue still offers that entry at the version
-shown (`readErrandStartRecords`, `judgeErrandStartEntry`). It also needs the matching grant, since the person was not
-asked again (A22). Otherwise it changes nothing, and the session reads the offer again. So an entry edited and approved
-again in between starts on the newer approval, with no ask. Run again after it started its entry, that open resumes the
-Errand it started and never goes on to the next entry in its place. An Errand the person names starts as today.
+shown (`readErrandStartRecords`, `judgeErrandStartEntry`). It also needs a matching grant that counts, since the person
+was not asked again (A22). Otherwise it changes nothing, and the session reads the offer again. So an entry edited and
+approved again in between starts on the newer approval, with no ask. Run again after it started its entry, that open
+resumes the Errand it started and never goes on to the next entry in its place. An Errand the person names starts as
+today.
 
 **Before any start the session checks the entry against the code,** as `run-errand` has it do today (A22). One that is
 already resolved opens no Errand. The session shows what resolved it and asks to remove it, and no grant answers that.
@@ -1263,13 +1267,17 @@ rewrite, and an inbox capture for that rewrite records the change.
     - § Merge authority: unchanged by this design. The merge given ahead's own change amends it.
 - **`AGENT-BRIEF.ARC`:** the "Interlock" entry moves the task and workflow interlocks out of the always-stop list;
   "Review increment" is replaced by "Autonomy level", "Autonomy span" and "Autonomy grant".
+- **Every ask of a run that no boundary makes** is logged by the workflow that makes it, with `arc autonomy note`
+  before the person sees it. The workflow shows it below what that returned, and logs the answer before it acts on it
+  (D2.5; A11, A27). Such asks include a push that a setting holds, in `run-errand`, `code-review` and
+  `session-handoff`; a findings ask, the author check's, the one for a pass the policy does not owe and the one where a
+  review source is unavailable, in `code-review`; and the recovery stop, in `session-recover`.
 - **`run-errand`:** the offer of a run with its plan, the three boundaries, the start with a grant, the overlap check
   before every start, the break-outs, and the close's next entry and its text for the person. It dispatches on typed
   results and holds no condition about levels. It is just inside the 39,000 bytes that `lint:arc:read-budget` allows,
   and other queued work edits it too, so the text it gains is paid for in full by text it loses (A3).
-- **`code-review`:** its rule that publication keeps its ask whatever a result prints gains a grant as its exception,
-  and an Errand's findings asks are logged with their answers (A11), each below what `arc autonomy note` returned for
-  it (D2.5). It is within a few bytes of the same limit, on the same terms.
+- **`code-review`:** its rule that publication keeps its ask whatever a result prints gains a grant as its exception.
+  It is within a few bytes of the same limit, on the same terms.
 - **`drain-inbox` and `choose-errands`,** the two workflows that set the queue (A22): once one has set it, it offers
   the approval of the queued entries as a decision of its own, and names each one it leaves out because its approach
   needs settling (D3.4).
@@ -1501,8 +1509,9 @@ and status on any other checkout do nothing new.
 - **Entry grants:** a matching start, an edited entry, a session intent that differs from the entry, a changed base
   branch or configured source, a dropped member, another identity, a start repeated, a start rolled back, an approval
   withdrawn between the start's read and its claim, an approval that gains a conflict there, a queue reordered or an
-  entry edited between a close and the start, a changed entry offered at a close, started with a run and without, and
-  an approved entry linked to an open Errand with a grant and to one with none.
+  entry edited between a close and the start, a changed entry offered at a close, started with a run and without, an
+  entry offered at a close under each setting that forbids a run, with its approval still matching and not, and an
+  approved entry linked to an open Errand with a grant and to one with none.
 - **The merge ask:** each review answer in D3.10, and review switched off after a look that still counts, with and
   without something riding; and the merge command run with no such ask, or on an answer for another change request, base
   branch, head or method.
@@ -1736,6 +1745,9 @@ None blocks the build. Each is implementation detail this design leaves open.
   verify-design-unit.
 - **A26** — 2026-12-31 — spec-depth: rules of a grant that had not reached a link, a saved request or a findings ask.
   _Supersedes:_ D2.3-D2.5; D3.4; D3.5; D4.5. _Trigger:_ pass 3 review. _Work:_ generate-tasks. _Revalidated:_ pending →
+  verify-design-unit.
+- **A27** — 2027-01-01 — spec-depth: an approval counts only where the settings allow a run, and one rule for every
+  ask. _Supersedes:_ D3.5; D4.2. _Trigger:_ pass 3 fix check review. _Work:_ generate-tasks. _Revalidated:_ pending →
   verify-design-unit.
 
 ---
