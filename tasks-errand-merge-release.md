@@ -104,24 +104,34 @@ cost test names every read that grows with finished logs.
 - _Goal:_ A test that stays in the suite shows what finished Errands with a log add to every command the project's cost
   rule names, and fails on any growing read that it does not name with its repair.
 
-- _Context:_ The step may not be switched on while the test names a read, but this change can land with one named. One
-  is known: an archive quarter's list is read again for each folder (`archivedFolders`, project inbox `3f4ee1e2`). By
-  reading, neither an append to a log nor an Errand's close reaches the two callers that still load whole archives
-  (`createRefWriteViews` with a listing or a lookup, and `cohort-coordinates.ts`). The test settles that.
+- _Context:_ The step may not be switched on while the test names a read, but this change can land with one named. Two
+  are known. An archive quarter's list is read again for each folder (`archivedFolders`, project inbox `3f4ee1e2`). And
+  a check before a write that looks another work item up by name loads every finished item's records
+  (`createRefWriteViews`), which `autonomy-levels`' Task 1.1 plans to repair. By reading, neither an append to a log nor
+  an Errand's close reaches that lookup or the other caller that loads whole archives (`cohort-coordinates.ts`). The
+  test settles that.
 
 - _Note:_ `autonomy-levels`' Task 1.1 measures the same commands for a grant and a log. Whichever lands second adds its
   record to this fixture instead of building another.
 
     - `[ ]` **1.4.a Seed finished Errands and measure each command**
         - The fixture sits beside `createProjectionTimingTemplates` and archives one set of Errands and twice as many,
-          each with a log that holds two endings, a word, an act entry and a close entry, and again with no log.
+          all in one archive quarter, each with a log that holds two endings, a word, an act entry and a close entry,
+          and again with no log. Task 1.1's module writes the entries.
         - Measure session start, `arc status`, `arc agenda`, `arc locus`, `arc inbox`, `arc save`, `arc sync`, a refresh
-          after one more close and a full rebuild. `store-cli-counts.e2e.test.ts` covers the first five.
+          after one more close, in the default view and in the `cohort` view, and a full rebuild.
+          `store-cli-counts.e2e.test.ts` covers the first five.
+        - The save is measured with an ordinary edit, with one that adds a dependency to a design unit's meta and with
+          one that pauses a unit until another ends. The last two look a name up (`checkMetaDependsOn`). Each of those
+          cases checks that the lookup ran.
         - The sync has two copies that each closed several Errands since the last one, as
-          `store-ref-archive-read-bounds.test.ts` prepares them.
-        - Measure the append of a word and of an act entry too, and a close that writes its close entry.
+          `store-ref-archive-read-bounds.test.ts` prepares them. It is measured again with an edit to merge that looks a
+          name up.
+        - Measure an append to a log through Task 1.1's write. Tasks 2.5 and 4.6 add the commands that write one, as
+          they are built.
         - Count the Git processes, and the objects and bytes read. `objectReadChannel` reports only how many objects a
-          batch read, so it gains each object's name and size.
+          batch read, so it gains each object's name and size. Count the list entries `archivedFolders` examines as
+          well, since that scan is in memory and no count of reads shows it.
         - A command that changes something runs on fresh state (`warmUp: false`), and its case checks that the write
           happened.
 
@@ -131,8 +141,8 @@ cost test names every read that grows with finished logs.
           listed one that no longer grows.
         - Two growths are accepted and not listed: one file name and one format entry for each finished Errand, and a
           sync that lists those names again (`readSyncHistoryQuarters`).
-        - Where a log write or the close turns out to load whole archives, name it here and say so in the completion
-          report, since its repair then joins what the switch waits for.
+        - Where a log write, or the close once Task 4.6 adds it, turns out to load whole archives, name it here and say
+          so in the completion report, since its repair then joins what the switch waits for.
 
 ## **Phase 2:** Giving a word and taking it back
 
@@ -172,9 +182,9 @@ same run writes no log.
 
     - `arc errand merge-word ask <slug> --at <change-gate | findings | author-check | other> --json` joins a new command
       group beside `arc errand merge`, with its input declaration, help text and a readable form without `--json`.
-    - `offered` returns `offerText` and the `give` step with its whole input: the claim, the base branch, the merge
-      method and the host's policy fingerprint, the terms digest, and the ID of every ending in the log, this ask's
-      included.
+    - `offered` returns `offerText` and the `give` step with its whole input: which ask it is, the claim, the base
+      branch, the merge method and the host's policy fingerprint, the terms digest, and the ID of every ending in the
+      log, this ask's included.
     - `offerText` says what D4 lists for each ask, and names `yes, and merge` as the answer that gives the merge.
     - The `give` step says when to run it: after the commit the answer released, and once any further review pass the
       same answer chose is stored. Where that pass can't be stored, it is not run.
@@ -182,6 +192,7 @@ same run writes no log.
       ending is stored.
     - Build `test-first` (one behavior at a time):
         - each of the three asks offers the word with its own text, and `other` never does
+        - a word that would be too long to store is not offered, and the answer gives that reason
         - an ask that cannot offer writes an ending where the log holds a word or an ending, and nothing where it is
           empty
         - once the log holds an entry, an ask still writes one with the step since turned off
@@ -194,7 +205,8 @@ same run writes no log.
   to a later commit.
 
     - `arc errand merge-word give <slug> <input | -> --json` adds the branch's current head and this clone's ID to the
-      printed input. It checks the log, then appends with an observation of the version it checked.
+      printed input, and titles the word with the ask that input names. It checks the log, then appends with an
+      observation of the version it checked.
     - Build `test-first` (one behavior at a time):
         - a word is written at the branch's head after the commit, and at the same head where nothing was committed
         - a second run at that head returns the first word, and one at a later head writes nothing and says why
@@ -223,6 +235,7 @@ same run writes no log.
       and reads the log after each.
     - A second runs the same steps with the step off, and shows that no log exists and that no fetch or host call was
       made (Success Criterion 9's half for these commands).
+    - `give` joins the cost test of Task 1.4, which names no further growing read for it.
     - It ends with `arc check segment`.
 
 ## **Phase 3:** The conditions
@@ -287,11 +300,15 @@ merges give the replay's verdicts, and the reviewed Errands give the same verdic
 
 - _Note:_ Needs `host-policy-evidence` on the branch, which changes this reader.
 
-    - The check read keeps, for each passing check, whether the host calls its result a success. The form is the
-      builder's. It stays out of every result that prints a check today, or is added there as an optional member.
+    - The check read keeps, for each passing check, whether the host calls its result a success. Only the rows that
+      count toward a check can show it. A row from a run started by hand, or from a run or attempt that a newer one
+      replaced, is left out before the rows are reduced (`countRow`, `reduceCheck`). The form is the builder's. It stays
+      out of every result that prints a check today, or is added there as an optional member.
     - Build `test-first` (one behavior at a time):
         - a skipped check and a neutral one still read as passed, and not as a success
-        - two rows of one name, one skipped and one successful, read as a success
+        - two counting rows of one name, one skipped and one successful, read as a success
+        - a check skipped by its current run is no success beside a successful row from a replaced run, a replaced
+          attempt or a run started by hand
         - a check's own run, read where the branch requires none, never stands in for a required one
 
 ### `[ ]` **3.4 Check every condition in one function that needs no word — D8, D12**
@@ -307,6 +324,10 @@ merges give the replay's verdicts, and the reviewed Errands give the same verdic
     - It uses what the merge command has already read: the final plan, the closure (`readActReviewClosure`), the
       resolved method and the check read. It adds the settings at the plan's base, the branch's required checks
       (`readGhRequiredStatusPolicy`), the host's review (`readHostReview`) and the overlap read.
+    - Three of those facts are dropped today, and have to be passed on. The final plan gains the name of the branch it
+      fetched, since two branches can sit at one commit (`composeErrandFinalPlan`). The resolved method keeps its policy
+      fingerprint (`resolveApprovedMethod`), and the check read is kept after the host has been asked
+      (`stopOnHostAnswer`).
     - **Checks go by ARC's own read, and never by the host's answer.** Where a branch names a required check and the
       host allows the merge, the merge command goes ahead with a note even where ARC reads that check as failed or
       unfinished (`weighUnsettledChecks`).
@@ -322,6 +343,8 @@ merges give the replay's verdicts, and the reviewed Errands give the same verdic
         - Checks fails where the branch requires none, where a required one failed and where all of them were skipped,
           and is unread while one is unfinished, each with the host allowing the merge
         - Host review fails for a missing review and for one that asks for changes
+        - through the merge's own reads, a fetched branch of another name at the same commit fails Settings, and a
+          changed policy with the method unchanged fails Method
 
 ### `[ ]` **3.5 Give the recorded merges the replay's verdicts — D8**
 
@@ -331,6 +354,8 @@ merges give the replay's verdicts, and the reviewed Errands give the same verdic
     - The committed table has one row for each merge: its merge commit; its asks in order, each with its kind, the head
       its answer left and whether that answer gave the word; and the verdict expected, with what stops it. It holds
       nothing anyone said.
+    - The rows come from the replay's own scripts and the recorded asks they read, which are kept with this unit's
+      evidence. They are written before the test first runs, and never rebuilt from the totals.
     - The test builds a log from a row's asks and reads the word through Task 1.2's rule, and the paths and size through
       Task 3.1's reads of the recorded commits. It uses this repository's list from the spec's Rollout.
     - It sits in the integration tier, whose jobs check out full history. The unit job does not.
@@ -348,9 +373,14 @@ merges give the replay's verdicts, and the reviewed Errands give the same verdic
       source and at least three with findings. The notes' § For the build lists them.
     - Run Word, Settings, Paths, Size and Review as Task 3.4 reads them. Where the closure reader cannot open an
       archived Errand, restore it in a disposable clone, never in this one.
-    - A fresh reader gets the same Errands, the spec's D6 and D8 and the records, and none of this run's answers.
-    - Record the set, both readings and each difference in the notes, and check each merge that passes for a later fault
-      traced to it. A difference that is the code's is fixed in the task that built it.
+    - No record holds a real word or the settings, so both readings take what the replay assumed: the step on, with this
+      repository's list from the spec's Rollout and 400 lines, and a word given at each ask that could give one, at the
+      head its answer left. The asks are read from the stored findings answers and the branch's commits.
+    - A fresh reader gets the same Errands, those assumptions, the spec's D6 and D8 and the records, and none of this
+      run's answers.
+    - Record the set, both readings and each difference in the notes, and check each merge that passes here or in Task
+      3.5 for a later fault traced to it. Where a difference is the code's, its fix gets a revision task of its own in
+      this phase, and the comparison is run again.
 
 ## **Phase 4:** Merging on a word
 
@@ -377,15 +407,27 @@ entry and one close entry, and a run with each condition failed or unread in tur
     - Whether the log was read whole goes by the store's own pull result, its states and each remote's outcome. The
       projected one drops them, and `consumePull` also says to proceed in cases D7 does not allow.
     - A clone with a read source is answered as an ask and never as a halt.
-    - The word's method and fingerprint complete the request, which then runs today's sequence.
+    - The word's method and fingerprint complete the request, which then runs today's sequence up to the point where
+      Task 4.2 puts the conditions. Until that task is built it stops there with `conditions-unread`, so this task alone
+      can send nothing.
+    - `approval-needed` and `conditions-unread` join the result schema for this request alone. Each names its
+      conditions, and the first names the rule that failed where no word stands. The first has `ask --at other` as its
+      step, and the second has this same request.
+    - Every step that runs the merge again prints the `given-ahead` request, and never the request as completed with the
+      word's method, which could merge with no word. That holds for `exactRetry`, for the close's own retry
+      (`closeMergedGeneration`) and for the command line in the step that puts the lock back (`lockAgainRemedy`). Only
+      the step that merges the base in carries the completed one.
     - Build `test-first` (one behavior at a time):
         - with no word in the log nothing is sent, and the result names which part of the rule failed
+        - with a standing word and no conditions built yet, the lock is not lifted and nothing is sent
+        - every result that repeats the merge prints this request with its kind and no method
         - a pull that failed, one with another state reported, one with a notice about this Errand, an open conflict, a
           malformed entry, an unknown one and a missing listed ending each halt with their repair
         - a clone with no publisher and no read source reads its log as whole
         - a clone with a read source is asked, with a publisher beside it or alone, even where its pull fails
-        - a landing already made is closed with no pull needed, and its result leaves the count of repeated approvals
-          out
+        - a landing already made is closed with no pull for a word and no word looked for, and its result leaves the
+          count of repeated approvals out. The close still makes its own pull, and where that fails the result reports
+          the landing with the close to finish, and no second merge is sent
         - an ending written in another clone and published is seen after the pull, and no merge is sent
         - today's request gives the same results as before, with a word in the log and without one
 
@@ -396,8 +438,10 @@ entry and one close entry, and a run with each condition failed or unread in tur
 
     - The conditions are checked after the last read of today's sequence and before `releaseLock`. The act entry
       follows, with an observation of the log version the word was read from.
-    - A base that moves while the merge is being sent ends the run, as today: the lock goes back on and the result is a
-      retry (`reobserveErrandAfterBaseMove`). The next run reads everything again and writes an act entry of its own.
+    - Where the host refuses the merge and the base has moved, the run sends nothing more, as today. The lock goes back
+      on and the command looks once more (`reobserveErrandAfterBaseMove`). It answers with what that look finds, such as
+      a landing or a base to merge in, and otherwise with a retry. The next run reads everything again and writes an act
+      entry of its own.
     - Build `test-first` (one behavior at a time):
         - with every condition passing, the log gains one act entry naming the word, with a member for each of the eight
           conditions, and then the lock is lifted and the merge sent
@@ -405,6 +449,7 @@ entry and one close entry, and a run with each condition failed or unread in tur
         - a log that changed between the pull and the act entry stops the merge, and the result says to run it again
         - a base that moves during the attempt gives a retry with the lock back on, and the next run checks the
           conditions at the new base and leaves a second act entry
+        - a moved base that has to be merged in first gives today's step for that, with the lock back on
         - an act entry the store refuses for any other reason sends nothing
 
 ### `[ ]` **4.3 Ask where a condition failed, and halt where one could not be read — D7**
@@ -412,15 +457,10 @@ entry and one close entry, and a run with each condition failed or unread in tur
 - _Goal:_ Where a word's merge cannot go ahead, the result alone tells the session whether to ask the person or to
   repair something and run the same step again.
 
-    - `approval-needed` and `conditions-unread` join the result schema for this request alone. Each names its
-      conditions. The first has `ask --at other` as its step, and the second has this same request.
     - Today's refusals are sorted by D8. A failed check, a missing review and one that asks for changes come back from
       `host-policy-evidence`'s path as `host-rules-unmet`, with a retry or a stop, and here each asks. So does each of
       them in the host's second answer, read once the lock is lifted (`stopOnHostAnswer`), and in the one read after the
       host refuses the merge (`describeRefusedErrandMerge`), with the lock put back first.
-    - Every step that runs the merge again prints the `given-ahead` request (`exactRetry`), and never the request as
-      completed with the word's method, which could merge with no word. Only the step that merges the base in carries
-      the completed one.
     - Every other state keeps its meaning. `review-closure-open`, `awaiting-checks` and `host-pending` are halts that
       repeat this request, and `invalidated` takes the ask step.
     - From the word on, `approvalAskedAgain` counts what no longer matches it, the policy fingerprint included, which
@@ -428,12 +468,12 @@ entry and one close entry, and a run with each condition failed or unread in tur
     - Build `test-first` (one behavior at a time):
         - each of the nine conditions failed alone gives an ask that names it, and a log not read whole is answered
           first
-        - a failure and an unread condition read together give the ask
+        - a failure and an unread condition read together give the ask, a path that fails beside a required check still
+          running that the host lets by included
         - a required check that ARC reads as failed while the host allows the merge gives the ask, and an unfinished one
           the halt
         - each D8 failure that first appears after the lock is lifted, or after the host refuses the merge, gives the
           ask, with the lock back on
-        - every result that repeats the merge prints this request with its kind and no method
         - open threads, a pending host and an open review closure leave the word standing and repeat this request
         - a base to merge in first prints today's step with the completed request, and that step cannot send a merge
         - each halt's request merges once its repair is made
@@ -463,7 +503,9 @@ entry and one close entry, and a run with each condition failed or unread in tur
 - _Goal:_ The log of an Errand that used the step ends with what landed, whichever command closed it.
 
     - `closeFullProtectionErrand` writes the entry where the log holds a word or an ending, in the same batch as the
-      retire (`companionWrites`), so neither lands alone. The log archives with the Errand and needs nothing more.
+      retire, so neither lands alone. It is prepared for the retiring write alone, after that write's own pull. A close
+      first marks the Errand as awaiting its merge, and writes handed to the whole close would go in with that one
+      (`retainCloseTarget`, `writeTransformAttempt`). The log archives with the Errand and needs nothing more.
     - The pull request's number joins `ConfirmedCloseLanding` from the approved target, and
       `ChangeRequestLifecycleEvidence` from the request `classifyExactCoordinates` matched. Nothing looks it up again.
     - Build `test-first` (one behavior at a time):
@@ -471,6 +513,8 @@ entry and one close entry, and a run with each condition failed or unread in tur
           entry, through `arc errand merge` or `arc errand close`
         - an Errand with no log gets none, and its close writes what it writes today
         - a close run again finds the entry and writes no second one
+        - a close that fails after the Errand is marked as awaiting its merge leaves no close entry, and the run that
+          finishes it leaves one
         - a refused write leaves the claim in place, and the landing is reported as `merged / retry`
         - an Errand closed with nothing changed writes none
         - the archived log holds the close entry
@@ -488,6 +532,7 @@ entry and one close entry, and a run with each condition failed or unread in tur
       released.
     - A third runs an Errand from gate to merge with the step off. It writes no log, and its fetches and host calls are
       the ones it makes without this change (Success Criterion 9).
+    - The merge, with its act entry, and the close that writes its entry join the cost test of Task 1.4.
     - Each new file is named `landing-review-*.e2e.test.ts`, so that the landing check runs it.
     - It ends with `arc check segment`.
 
@@ -509,8 +554,10 @@ within its limit with no limit raised, and the decision record reads Accepted.
     - It is ADR-055, which is reserved for this unit. Fetch and check that the number is still free when the file is
       written. `lint:adr -- next` skips the gap.
     - Its content is D14's, both ways to give a merge ahead included, with D11's limits and the cost it accepts.
-    - It builds on ADR-054, which says what a merge approval covers and when it ends. State the one difference: a word
-      also ends when the host's allowed methods change, since nobody has looked since it was given.
+    - It builds on ADR-054, which says what a merge approval covers and when it ends. State where a word differs. A
+      changed host policy, a failed check and a missing required review each bring the ask again, where an approval
+      given at the merge ask stays in force, since nobody has looked since the word was given. None of them ends the
+      word by itself: the ending stored before that ask does.
     - ADR-051 gains a dated annotation that points to it and names what it replaces for an Errand.
 
 ### `[ ]` **5.2 State the exception in the rules every session loads — D13, D14**
@@ -539,7 +586,8 @@ within its limit with no limit raised, and the decision record reads Accepted.
     - `[ ]` **5.3.a `run-errand.md`**
         - It gains the rule to run `ask` before any ask about the Errand and before showing a result that stops for the
           person, where the checkout's `merge.given_ahead` is `true` or this Errand has been offered the word. It names
-          the exception D7 gives for a stop whose own step merges the base in.
+          the exceptions: a stop that only holds a commit or a push for the person, which D4 leaves out, and a stop
+          whose own step merges the base in, which D7 leaves out.
         - It gains `act-ready / merge-given`, which goes past the interlock to the wait, and `approval-needed`.
         - That rule covers the findings ask and the author check's ask too. Each of the three shows `offerText`
           unchanged and takes `yes, and merge` as the answer that leads to `give`.
