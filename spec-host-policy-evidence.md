@@ -494,10 +494,10 @@ In the test it took about two seconds after a base move. If retries prove common
 ## Amendments
 
 - **A1** — 2026-12-28 — spec-depth: an Errand's open review is named before a clean base merge. _Supersedes:_ none.
-  _Trigger:_ door. _Work:_ generate-tasks. _Revalidated:_ pending → verify-design-unit.
+  _Trigger:_ door. _Work:_ generate-tasks. _Revalidated:_ verify-design-unit.
 - **A2** — 2026-12-28 — spec-depth: a merge result counts a new approval only where D7 ends one. _Supersedes:_ none.
-  _Trigger:_ door. _Work:_ generate-tasks. _Revalidated:_ pending → verify-design-unit.
+  _Trigger:_ door. _Work:_ generate-tasks. _Revalidated:_ verify-design-unit.
 - **A3** — 2026-12-28 — spec-depth: an undone change keeps an approval; a lock left off is reported. _Supersedes:_ none.
-  _Trigger:_ door. _Work:_ generate-tasks. _Revalidated:_ pending → verify-design-unit.
+  _Trigger:_ door. _Work:_ generate-tasks. _Revalidated:_ verify-design-unit.
 
 ---
