@@ -83,11 +83,30 @@ function composeParts({ level, log, span, waiting = [] }: StopFacts, finding?: S
       renderList("**Also waiting for your answer**", waiting.map(({ reason, recommendation }) =>
         `**Stopped:** ${recommendation === undefined ? asText(reason) : `${asSentence(reason)} Recommended: ${asText(recommendation)}`}`)),
       renderReversals(reversals, new Set(entries.map(({ id }) => id))),
-      renderList(`**Found along the way ${when}.** A route is taken only once a person agrees to it.`,
-        entries.flatMap(entry => entry.type === "deviation" && entry.kind === "concern" ? [`**${asSentence(entry.text)}** Proposed route: ${asText(entry.route)}`] : [])),
+      renderList(concernsTitle(when), renderConcerns(entries)),
     ],
     record: [renderDeviations(entries, when), renderRoutine(entries, when), renderRange(span), renderUncommitted(span.uncommitted)],
   };
+}
+
+/** the concerns a person may not have been shown, each as Markdown with its proposed route, and the heading they go under */
+export interface UnshownConcerns { readonly title: string; readonly items: readonly string[] }
+
+/**
+ * list the concerns that no ask is sure to have shown, for a run that ends with no report of its own. the same rule picks
+ * them as picks what a report shows
+ */
+export function listUnshownConcerns(log: string | null): UnshownConcerns {
+  const { entries: logged } = parseAutonomyLog(log), reading = readAutonomyLog(log);
+  const answered = new Set(logged.flatMap(entry => entry.type === "answer" ? [entry.to] : [])), last = logged.filter(({ type, id }) => type === "stop" && answered.has(id)).at(-1);
+  const { entries, when } = readLogged(log, last === undefined ? null : { by: "stop", stop: last.id }, reading.status === "whole" ? 0 : reading.unknown.length);
+  return { title: concernsTitle(when), items: renderConcerns(entries) };
+}
+
+const concernsTitle = (when: string): string => `**Found along the way ${when}.** A route is taken only once a person agrees to it.`;
+
+function renderConcerns(entries: readonly LoggedEntry[]): string[] {
+  return entries.flatMap(entry => entry.type === "deviation" && entry.kind === "concern" ? [`**${asSentence(entry.text)}** Proposed route: ${asText(entry.route)}`] : []);
 }
 
 /**
@@ -237,7 +256,7 @@ function showHidden(value: string): string {
 export function asText(value: string): string { return escapeReviewFindingDisplayText(showHidden(value.replace(/\s+/gu, " ").trim())); }
 
 /** the same, ended so that another sentence can follow */
-function asSentence(value: string): string {
+export function asSentence(value: string): string {
   const text = asText(value);
   return /[.!?]$/u.test(text) ? text : `${text}.`;
 }

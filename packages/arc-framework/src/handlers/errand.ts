@@ -18,7 +18,7 @@ import { caughtErrorMessage } from "../lib/errors.js";
 import { runStoreErrandOverlap } from "../lib/errand/store-overlap.js";
 import { resolveQueueExecutionOffer } from "../lib/inbox/offer.js";
 import { resolveCloseQueueOffer, type CloseQueueOffer } from "../lib/inbox/close-offer.js";
-import { formatErrandQueueReport, withCloseQueueReport } from "./errand-queue-report.js";
+import { formatErrandQueueReport, withCloseQueueReport, withRunEndNews } from "./errand-queue-report.js";
 import { ErrandOpenInputSchema, errandOfferInputRefusal, type ErrandOpenOptions } from "../lib/errand/open-input.js";
 import { prepareErrandEntryOperation, completePartialQueueDrop, planHandlerErrandReturn, settleStorePartialCapture, reportPriorErrand } from "./errand-entry-storage.js";
 import { ErrandLinkInputSchema, type ErrandLinkOptions } from "../lib/errand/link-input.js";
@@ -82,6 +82,7 @@ import type { GitExecInput } from "../lib/git/index.js";
 import type { Store } from "../lib/store/contract.js";
 import type { StoreRecord } from "../lib/store/read.js";
 import type { ConfirmedCloseLanding } from "../lib/errand/close-runtime.js";
+import type { RunEndNews } from "../lib/autonomy/run-end.js";
 import { abandonOrdinaryErrandAtRuntime } from "../lib/errand/abandon-runtime.js";
 import {
   completeErrandTerminalResult,
@@ -1322,12 +1323,12 @@ async function runErrandCloseHandler(
 export async function closeFullProtectionErrand(input: {
   cwd: string; base: string; identity: string; io: ReturnType<typeof createUserIOContext>; store: Store; execInput: GitExecInput;
   operand: string; selected: { slug: string; selectedRecord?: StoreRecord }; confirmForeignGeneration?: string;
-  landed?: ConfirmedCloseLanding; onNotice?: (notice: string) => void; sync?: StoreSyncPort;
+  landed?: ConfirmedCloseLanding; onNotice?: (notice: string) => void; onRunEnd?: (news: RunEndNews) => void; sync?: StoreSyncPort;
 }): Promise<ErrandTerminalResult> {
   const { cwd, base, identity, io, store, execInput, selected } = input;
   const projectionRemovalSlots = createProjectionRemovalSlots({ store, identity });
   const inboxContext = { store, identity, now: () => new Date() };
-  const queueReport: { value: CloseQueueOffer | null } = { value: null };
+  const queueReport: { value: CloseQueueOffer | null } = { value: null }, run: { news: RunEndNews | null } = { news: null };
   let result: TerminalOperationOutcome;
   let observedAuthority: ErrandTerminalAuthority | null = null;
   try {
@@ -1349,6 +1350,7 @@ export async function closeFullProtectionErrand(input: {
       ...(input.landed === undefined ? {} : { landed: input.landed }),
       ...(input.sync === undefined ? {} : { sync: input.sync }),
       ...(input.onNotice === undefined ? {} : { onNotice: input.onNotice }),
+      onRunEnd: (news) => { run.news = news; input.onRunEnd?.(news); },
       onAuthority: (authority) => { observedAuthority = authority; },
       ...(store.capabilities.stateOffBranch ? { prepareInbox: async (parentCheckoutPath: string | null, primary: StoreRecord | null, primaryCheckoutPath: string) => {
         const offer = await resolveCloseQueueOffer({ ...inboxContext, checkout: { root: primaryCheckoutPath, exec: io.exec, primary: true } },
@@ -1415,7 +1417,7 @@ export async function closeFullProtectionErrand(input: {
     },
   });
   const completed = completeErrandTerminalResult({ result, ...projection });
-  return withCloseQueueReport(completed, queueReport.value);
+  return withRunEndNews(withCloseQueueReport(completed, queueReport.value), run.news);
 }
 
 async function resolveCurrentExecutionNextOffer(options: {
@@ -1557,6 +1559,7 @@ async function runErrandAbandonHandler(
   const selected = await selectErrandTerminalSubject(store, input.slug, "errand-abandon");
   if (selected.kind === "stop") { emitErrandAbandonResult(selected.result, opts.json === true); return; }
   const returned: { planned: import("../lib/inbox/errand-return.js").ErrandReturn | null } = { planned: null };
+  const run: { news: RunEndNews | null } = { news: null };
   let result: TerminalOperationOutcome;
   let observedAuthority: ErrandTerminalAuthority | null = null;
   try {
@@ -1597,6 +1600,7 @@ async function runErrandAbandonHandler(
         planCompanions: planHandlerErrandReturn(selected.slug, { store, identity, now: () => new Date() },
           plan => { returned.planned = plan; }),
         provenanceVerb: "errand-abandon",
+        onRunEnd: (news) => { run.news = news; },
         slug: selected.slug,
         protection: "full",
         base,
@@ -1643,7 +1647,7 @@ async function runErrandAbandonHandler(
             : null,
         },
   });
-  emitErrandAbandonResult(completeErrandTerminalResult({ result, ...projection }), opts.json === true);
+  emitErrandAbandonResult(withRunEndNews(completeErrandTerminalResult({ result, ...projection }), run.news), opts.json === true);
 }
 
 export function formatErrandAbandonResult(

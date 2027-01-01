@@ -6,6 +6,7 @@ import type { OwnerIdentity } from "../store/identity.js";
 import { cleanTerminalErrandReview, type ErrandTerminalReviewOptions } from "./terminal-review.js";
 import { readRuntimeErrand, transitionRuntimeErrand, type ErrandRuntimeStorageOptions } from "../store/errand-runtime-transactions.js";
 
+import { retireRun, type ErrandEnd, type RetiredRun, type RunEndNews } from "../autonomy/run-end.js";
 import type { RawGitExec } from "../git/exec.js";
 import { readCloseLandingCommit } from "./close-store-landing.js";
 import { guardCloseSubjectBranch } from "./close-subject-branch.js";
@@ -18,6 +19,7 @@ import {
   createGhChangeRequestLifecyclePort,
   observeExactChangeRequest,
   resolveChangeRequestLifecycleConfiguration,
+  type ChangeRequestLifecycleEvidence,
 } from "./change-request-lifecycle.js";
 import {
   resolveOptionalCommit,
@@ -61,6 +63,8 @@ export interface CloseOrdinaryErrandRuntimeOptions extends ErrandRuntimeStorageO
   readonly onAuthority?: (authority: Awaited<ReturnType<typeof authorizeErrandTerminal>>) => void;
   /** what the close left for a person, apart from the prompt that also carries it */
   readonly onNotice?: (notice: string) => void;
+  /** what a person has to hear of the run that ended with the Errand. the prompt leaves it out, so that its caller can fit it in last. */
+  readonly onRunEnd?: (news: RunEndNews) => void;
   /** read-only inbox readiness after authority, before checkout or ref cleanup */
   readonly prepareInbox?: (parentCheckoutPath: string | null, primary: StoreRecord | null, primaryCheckoutPath: string) => Promise<
     { kind: "ready" } | Extract<CloseOccupancyResult, { entryRefusal: unknown }> | Extract<CloseInboxResult, { kind: "error" }>
@@ -96,6 +100,7 @@ export async function closeOrdinaryErrandAtRuntime(
   let removalNotice: string | undefined;
   let retiredOwner: OwnerIdentity | undefined;
   let lockNotice: string | undefined;
+  let run: RetiredRun | undefined;
   const occupancyIO = createTerminalOccupancyIO(exec, { restorePrimaryTo: options.base,
     onRemovalNotice: (text) => { removalNotice = text; } });
   const lifecyclePort = createGhChangeRequestLifecyclePort(exec, undefined, options.store?.capabilities.stateOffBranch);
@@ -108,7 +113,7 @@ export async function closeOrdinaryErrandAtRuntime(
     readLifecycle: async (target) => {
       if (target.kind !== "merged") throw new Error("An unchanged-base close has no change request lifecycle.");
       return options.landed === undefined ? lifecyclePort.read(target.changeRequest, target.changeRequest)
-        : confirmedMergedLifecycle(target.changeRequest, options.landed.mergeCommitSha);
+        : confirmedMergedLifecycle(target.changeRequest, options.landed);
     },
     readOccupancy: (target) => readCloseOccupancy(runtimeOptions, target, occupancyIO, (path) => { fallbackCwd = path; }),
     retainTarget: (target) => retainCloseTarget(identityIO, options.base, remote, target, options),
@@ -140,7 +145,9 @@ export async function closeOrdinaryErrandAtRuntime(
       }
       const landing = await readCloseLandingCommit({ ...options, exec }, target, lifecycle);
       if (landing.kind === "refused") return landing;
-      const result = await transitionRuntimeErrand({ ...options, onRetired: owner => { retiredOwner = owner; } },
+      if (options.store?.capabilities.stateOffBranch) run = retireRun(options.store, { end: describeClose(target, lifecycle), checkoutRoot: fallbackCwd,
+        identity: options.identity, verb: options.landed === undefined ? "arc errand close" : "arc errand merge" });
+      const result = await transitionRuntimeErrand({ ...options, planRetire: run?.planRetire, onRetired: owner => { retiredOwner = owner; } },
         identityIO, transition, `arc: finalize errand ${options.slug}`, remote, landing.capture);
       if (result.kind === "applied" || result.kind === "idempotent") {
         lockNotice = await recoverRetiredCloseHeadLock(exec, options.slug, target.record.claimId);
@@ -157,12 +164,22 @@ export async function closeOrdinaryErrandAtRuntime(
     protection: options.protection,
     dependencies,
   });
+  const news = result.outcome === "applied" || result.outcome === "idempotent" ? run?.news() ?? null : null;
+  if (news !== null) options.onRunEnd?.(news);
   const reviewNotice = await cleanTerminalErrandReview({ ...options, exec, outcome: result, operation: "close",
     primary: fallbackCwd, retiredOwner });
   const notices = [removalNotice, lockNotice, reviewNotice].filter((notice) => notice !== undefined);
   if (notices.length === 0) return result;
   options.onNotice?.(notices.join(" "));
   return { ...result, recommendedPromptText: [result.recommendedPromptText, ...notices].join(" ") };
+}
+
+/** say how a close ended the Errand, for the entry that closes its run's log */
+function describeClose(target: CloseTarget, lifecycle: ChangeRequestLifecycleEvidence | null): ErrandEnd {
+  if (target.kind === "unchanged-base") return { type: "close", end: "nothing-changed", proof: target.headSha };
+  const { pullRequest, mergeCommitSha } = lifecycle ?? {};
+  if (pullRequest === undefined || mergeCommitSha === undefined) throw new Error("The confirmed landing names no change request number or no merge commit.");
+  return { type: "close", landed: { repository: target.changeRequest.repositoryRef, pullRequest, head: target.changeRequest.headSha, mergeCommit: mergeCommitSha } };
 }
 
 /**
@@ -330,6 +347,8 @@ export interface ConfirmedCloseLanding {
   readonly baseRef: string;
   readonly headRef: string;
   readonly headSha: string;
+  /** the merged request's number on the host */
+  readonly pullRequest: number;
   readonly mergeCommitSha: string | null;
 }
 

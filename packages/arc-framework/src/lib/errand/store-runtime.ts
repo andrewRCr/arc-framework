@@ -21,8 +21,8 @@ import type { EntryRefusal, EntryVerdict } from "../inbox/left-entry.js";
 import { fillingListWarnings } from "../store/filling-lists.js";
 import type { IdentityTransactionOutcome } from "./identity-transaction.js";
 
-/** what a resume writes beside the Errand's record, or null where that record is all there is to write */
-export type PlanResume = (primary: StoreRecord) => Promise<ErrandEntryPlan | null>;
+/** what one transition writes beside the Errand's record and its entries, or null where that is all there is to write */
+export type PlanBeside = (primary: StoreRecord) => Promise<ErrandEntryPlan | null>;
 
 /** shared invocation ports; companions join the primary's atomic batch */
 export interface ErrandStoreOptions {
@@ -40,7 +40,11 @@ export interface ErrandStoreOptions {
   planCompanions?: (primary: StoreRecord | null) => Promise<EntryVerdict<ErrandEntryPlan>>;
   /** plan what else a resume writes in its own batch, from what this transaction reads. it is asked again on each attempt,
    * and null adds nothing. a resume takes no other companion, and no other transition asks this. */
-  planResume?: PlanResume;
+  planResume?: PlanBeside;
+  /** plan what else the write that retires the Errand holds, from what its transaction reads. it is asked again on each
+   * attempt, joins the companions, and null leaves them as they are. no other transition asks this, so a write before the
+   * retirement ends nothing. */
+  planRetire?: PlanBeside;
   landingCommit?: NonNullable<Links["landingCommit"]>;
   /** whether the read serves `arc errand open`, which may take a slug that only completed work items hold */
   opening?: boolean;
@@ -102,6 +106,7 @@ export async function transitionStoreErrand(options: ErrandStoreOptions, request
 type TransitionStorage = Omit<ErrandStoreOptions, "planCompanions"> & { promotionPull?: PromotionPull;
   planCompanions?: (primary: StoreRecord | null) => Promise<EntryVerdict<ErrandEntryPlan> | undefined> };
 function transitionStorage(options: ErrandStoreOptions, request: OrdinaryErrandTransition): TransitionStorage {
+  if (request.kind === "retire" && options.planRetire !== undefined) return { ...options, planCompanions: joinRetirePlan(options, options.planRetire) };
   if (request.kind !== "resume") return options;
   const { planResume } = options;
   return { ...options, companionWrites: [], planCompanions: planResume === undefined ? undefined : async primary => {
@@ -111,6 +116,17 @@ function transitionStorage(options: ErrandStoreOptions, request: OrdinaryErrandT
     ...(isPromotionReentryEvidence(request.authorization) ? {
       provenanceVerb: "errand-promote-reenter", promotionPull: request.authorization.pull,
     } : {}) };
+}
+/** add what a retirement alone writes to the companions, which a plan replaces and never joins */
+function joinRetirePlan({ planCompanions, companionWrites = [] }: ErrandStoreOptions, planRetire: PlanBeside): NonNullable<TransitionStorage["planCompanions"]> {
+  return async primary => {
+    const companions = await planCompanions?.(primary);
+    if (companions?.status === "refused") return companions;
+    const plan = primary === null ? null : await planRetire(primary);
+    if (plan === null) return companions;
+    return { status: "ok", result: { writes: [...companions?.result.writes ?? companionWrites, ...plan.writes],
+      observations: [...companions?.result.observations ?? [], ...plan.observations] } };
+  };
 }
 
 /** restore an exact prior generation after provisioning fails, with the same version-bound admission

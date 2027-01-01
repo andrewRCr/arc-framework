@@ -1,8 +1,10 @@
 /** the exact-generation close a landed Errand merge runs, through the close verb's own runtime */
+import { tellRunEnd, type RunEndNews } from "../lib/autonomy/run-end.js";
 import { readConfigSettings } from "../lib/config/status-reader.js";
 import type { InteractionContext } from "../lib/command-input/interaction-context.js";
 import type { ErrandTerminalResult } from "../lib/errand/terminal-result.js";
 import { createUserIOContext } from "../lib/io-context.js";
+import { MAX_LOCUS_OPAQUE_CHARS } from "../lib/locus/schema/limits.js";
 import type { ConfirmedErrandLanding, ErrandMergeDependencies, ErrandMergeRequest, ErrandMergeResult } from "../scripts/integration/errand-merge.js";
 import type { ReviewCheckoutReads, ReviewCommandReads } from "../scripts/review-gate/runtime/command-reads.js";
 import { readRuntimeErrand } from "../lib/store/errand-runtime-transactions.js";
@@ -71,12 +73,13 @@ export async function closeMergedErrandGeneration(reads: Pick<ReviewCheckoutRead
       : { outcome: selected.result.outcome === "error" ? "error" : "refused", detail: closeStopDetail(selected.result) };
   }
   const { closeFullProtectionErrand } = await import("./errand.js");
-  let notice: string | undefined;
+  let notice: string | undefined, news: RunEndNews | undefined;
   const closed = await closeFullProtectionErrand({ cwd, base: settings["branch.base"].trim(), identity, io, store: reads.store, sync: pullAfterLanding(reads),
     execInput: io.execInput, operand: generation.slug, selected, confirmForeignGeneration: generation.generation,
-    onNotice: text => { notice = text; }, landed: { repository: landed.target.repository, baseRef: landed.target.baseRef, headRef: landed.target.headRef,
-      headSha: landed.target.headSha, mergeCommitSha: landed.mergeCommitSha } });
+    onNotice: text => { notice = text; }, onRunEnd: told => { news = told; }, landed: { repository: landed.target.repository, baseRef: landed.target.baseRef, headRef: landed.target.headRef,
+      headSha: landed.target.headSha, pullRequest: landed.target.pullRequest, mergeCommitSha: landed.mergeCommitSha } });
   if (closed.outcome === "applied" || closed.outcome === "idempotent") {
+    if (news !== undefined) notice = tellRunEnd(notice ?? "", news, MAX_LOCUS_OPAQUE_CHARS);
     return { outcome: closed.outcome, ...(notice === undefined ? {} : { notice }), ...(closed.finished === undefined ? {} : { finished: closed.finished }) };
   }
   return { outcome: closed.outcome, detail: closeStopDetail(closed, notice) };

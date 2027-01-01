@@ -39,6 +39,8 @@ export interface ChangeRequestLifecycleEvidence {
   readonly kind: ChangeRequestLifecycleTruth;
   readonly changeRequest: LocusChangeRequestV1;
   readonly mergeCommitSha?: string;
+  /** the merged request's number on the host */
+  readonly pullRequest?: number;
 }
 
 /** closed host truth and a locally preserved cut for promotion-only re-entry */
@@ -328,7 +330,7 @@ function classifyExactCoordinates(
   if (exact.length !== 1) return evidence("ambiguous", changeRequest);
   const [current] = exact;
   if (current === undefined) return evidence("ambiguous", changeRequest);
-  if (current.state === "MERGED") return evidence("merged", changeRequest, current.mergeCommitSha);
+  if (current.state === "MERGED") return evidence("merged", changeRequest, { mergeCommitSha: current.mergeCommitSha, pullRequest: current.number });
   if (current.state === "OPEN") {
     return evidence(current.reviewDecision === "CHANGES_REQUESTED" ? "requested-work" : "open", changeRequest);
   }
@@ -411,17 +413,18 @@ function parseLifecyclePulls(stdout: string): GhPullRequestLifecycle[] {
  * the merged host truth a caller confirmed itself, such as the merge that just landed the request, so a close that
  * follows it does not observe the host again
  */
-export function confirmedMergedLifecycle(changeRequest: LocusChangeRequestV1, mergeCommitSha: string | null):
+export function confirmedMergedLifecycle(changeRequest: LocusChangeRequestV1, landed: { readonly mergeCommitSha: string | null; readonly pullRequest: number }):
 ChangeRequestLifecycleEvidence {
-  return evidence("merged", changeRequest, mergeCommitSha ?? undefined);
+  return evidence("merged", changeRequest, { mergeCommitSha: landed.mergeCommitSha ?? undefined, pullRequest: landed.pullRequest });
 }
 
 function evidence(
   kind: ChangeRequestLifecycleTruth,
   changeRequest: LocusChangeRequestV1,
-  mergeCommitSha?: string,
+  { mergeCommitSha, pullRequest }: { readonly mergeCommitSha?: string | undefined; readonly pullRequest?: number } = {},
 ): ChangeRequestLifecycleEvidence {
-  return { [lifecycleEvidenceBrand]: true, kind, changeRequest, ...(mergeCommitSha === undefined ? {} : { mergeCommitSha }) };
+  return { [lifecycleEvidenceBrand]: true, kind, changeRequest, ...(mergeCommitSha === undefined ? {} : { mergeCommitSha }),
+    ...(pullRequest === undefined ? {} : { pullRequest }) };
 }
 
 function sameChangeRequest(left: LocusChangeRequestV1, right: LocusChangeRequestV1): boolean {

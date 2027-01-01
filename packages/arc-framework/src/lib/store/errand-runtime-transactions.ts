@@ -22,6 +22,7 @@ export interface ErrandRuntimeStorageOptions {
   readonly companionWrites?: readonly Mutation[];
   readonly planCompanions?: ErrandStoreOptions["planCompanions"];
   readonly planResume?: ErrandStoreOptions["planResume"];
+  readonly planRetire?: ErrandStoreOptions["planRetire"];
   /** Owner UID of the Errand generation the command's plan was made against. */
   readonly plannedGeneration?: string;
   /** Whether the read serves `arc errand open`, which may take a slug that only completed work items hold. */

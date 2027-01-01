@@ -67,6 +67,15 @@ and the ID covers that approval's version. Taking back asks nothing, reads no se
 `raise.ts` and this file read the project's settings through `readRunSettings` and `readRun`, so a setting that refuses
 one refuses the other in the same words.
 
+`run-end.ts` plans what the end of an Errand writes of its run: the end of the grant that stands, then the `close`
+entry. The plan joins the batch that retires the claim, and no earlier write. A record this build can't read never holds
+an end up. It stays as it is, and the result says so. An Errand that never had a grant costs one read and gets nothing.
+`listUnshownConcerns` in `stop-report.ts` picks the concerns an end still has to give. Where the log can't show that an
+ask gave a concern, it is given again.
+
+A promotion is the one end that can be refused over the log, since a design unit never asks about the run again.
+`../errand/promote-owed.ts` names each thing owed with the command that settles it.
+
 `carry.ts` takes the grant of an Errand that was left to the clone that resumes it. The Errand's transaction plans it
 again on each attempt. A grant it can't take along stays as it is, a note says why, and the Errand resumes all the same.
 

@@ -310,7 +310,7 @@ async function finalizeAuthorizedClose(input: {
     identity: projectLocusIdentity(record),
     nextOffer: inbox.nextOffer,
     recommendedPromptText: (target.kind === "unchanged-base"
-      ? `Completed Errand '${slug}' without a tracked change and retired its identity.`
+      ? `Completed Errand '${slug}' without a tracked change, so nothing was published, and retired its identity.`
       : `Finalized merged Errand '${slug}' and retired its identity.`)
       + (displacedCheckout === undefined ? "" : ` ${describeDisplacedCheckout(displacedCheckout, record.branch, refs.deletedLocalHead)}`),
   });

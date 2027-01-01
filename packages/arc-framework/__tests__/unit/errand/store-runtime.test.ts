@@ -423,3 +423,28 @@ it("reads only the live Errand generation a plan named, and leaves a gone one to
     .toMatchObject({ kind: "applied" });
   expect(await readStoreErrand({ ...options, plannedGeneration: other, opening: true }, "fix-it")).toEqual({ kind: "ready", record: null });
 });
+
+describe("what a retirement writes beside the Errand's record", () => {
+  const OPTIONS = { identity: "alice", projectId: async () => Promise.resolve("repo") };
+  async function openErrand() {
+    const h = createLifecycleHarness(), created = await transitionStoreErrand({ ...OPTIONS, store: h.store }, { kind: "create", record: record() });
+    if (created.kind !== "applied" || created.value === null) throw new Error(`Expected an open Errand: ${JSON.stringify(created)}`);
+    const { owner } = lifecycleSuccess(await h.store.lookup({ kind: "slug", slug: SlugSchema.parse("fix-it") })).reference;
+    const beside = (name: string) => ({ writes: [{ action: "put" as const, reference: recordReferences["work-item/companion"](owner, name), expected: null, content: `${name}\n` }], observations: [] });
+    return { ...h, open: created.value, beside, batch: vi.spyOn(h.store, "batch") };
+  }
+
+  it("joins the companions in the one batch", async () => {
+    const h = await openErrand();
+    expect(await transitionStoreErrand({ ...OPTIONS, store: h.store, planRetire: async () => Promise.resolve(h.beside("run")), planCompanions: async () => Promise.resolve({ status: "ok", result: h.beside("entry") }) },
+      { kind: "retire", previous: h.open, reason: "abandon", authorization: "local" })).toMatchObject({ kind: "applied" });
+    expect(h.batch.mock.calls.map(([{ writes }]) => writes.map(({ reference: { kind, key } }) => [kind, key]))).toEqual([[["work-item/record", undefined], ["work-item/companion", "entry"], ["work-item/companion", "run"]]]);
+  });
+  it("is asked for by no write before the retirement", async () => {
+    const h = await openErrand(), planRetire = vi.fn(async () => Promise.resolve(h.beside("run")));
+    const changeRequest = { repositoryRef: "owner/repo", hostRef: "github.com", baseRef: "main", headRef: "chore/fix-it", headSha: "b".repeat(40) };
+    expect(await transitionStoreErrand({ ...OPTIONS, store: h.store, planRetire }, { kind: "await-merge", previous: h.open, changeRequest, configured: changeRequest, observed: changeRequest, updatedAt: "2026-10-18T00:00:00Z" })).toMatchObject({ kind: "applied" });
+    expect(planRetire).not.toHaveBeenCalled();
+    expect(h.batch.mock.calls.map(([{ writes }]) => writes.length)).toEqual([1]);
+  });
+});

@@ -3,6 +3,7 @@ import { caughtErrorMessage as errorMessage, writeDebugErrorStack } from "../err
 import { describeErrandBranchOccupant, findErrandBranchOccupant } from "./branch-occupancy.js";
 import { readRuntimeErrand, transitionRuntimeErrand, type ErrandRuntimeStorageOptions } from "../store/errand-runtime-transactions.js";
 
+import { retireRun, type RetiredRun, type RunEndNews } from "../autonomy/run-end.js";
 import type { ProjectionRemovalSlots } from "../git/worktree-removal.js";
 import type { GitExec, GitExecInput } from "../git/exec.js";
 import { normalizeGitRejection } from "../git/process-error.js";
@@ -38,6 +39,8 @@ export interface AbandonOrdinaryErrandRuntimeOptions extends ErrandRuntimeStorag
   readonly readFrame: () => Promise<DerivedLocusFrame>;
   readonly confirmForeignGeneration?: string;
   readonly onAuthority?: (authority: Awaited<ReturnType<typeof authorizeErrandTerminal>>) => void;
+  /** what a person has to hear of the run that ended with the Errand. the prompt leaves it out, so that its caller can fit it in last. */
+  readonly onRunEnd?: (news: RunEndNews) => void;
   readonly clearExecuteBound: (
     record: OrdinaryErrandRecord,
     settlementCheckoutPath: string,
@@ -63,6 +66,7 @@ export async function abandonOrdinaryErrandAtRuntime(
   let preservedHead: string | null = null;
   let removalNotice: string | undefined;
   let retiredOwner: OwnerIdentity | undefined;
+  let run: RetiredRun | undefined;
   const occupancyIO = createTerminalOccupancyIO(exec, { restorePrimaryTo: options.base,
     onRemovalNotice: (text) => { removalNotice = text; } });
   const result = await abandonOrdinaryErrand({
@@ -111,7 +115,9 @@ export async function abandonOrdinaryErrandAtRuntime(
         return options.clearExecuteBound(record, primaryCheckoutPath);
       },
       retire: async (record, lifecycle) => {
-        const result = await transitionRuntimeErrand({ ...options, onRetired: owner => { retiredOwner = owner; } }, identityIO, lifecycle === null
+        if (options.store?.capabilities.stateOffBranch) run = retireRun(options.store, { end: { type: "close", end: "abandoned" }, checkoutRoot: primaryCheckoutPath,
+          identity: options.identity, verb: "arc errand abandon" });
+        const result = await transitionRuntimeErrand({ ...options, planRetire: run?.planRetire, onRetired: owner => { retiredOwner = owner; } }, identityIO, lifecycle === null
           ? { kind: "retire", previous: record, reason: "abandon", authorization: "local" }
           : { kind: "retire", previous: record, reason: "abandon", lifecycle }, `arc: abandon errand ${options.slug}`, remote);
         if (result.kind === "applied" || result.kind === "idempotent") return { kind: result.kind };
@@ -125,6 +131,8 @@ export async function abandonOrdinaryErrandAtRuntime(
       ),
     },
   });
+  const news = result.outcome === "applied" || result.outcome === "idempotent" ? run?.news() ?? null : null;
+  if (news !== null) options.onRunEnd?.(news);
   const reviewNotice = await cleanTerminalErrandReview({ ...options, exec, outcome: result, operation: "abandon",
     primary: primaryCheckoutPath, retiredOwner });
   const notices = [removalNotice, reviewNotice].filter(notice => notice !== undefined);

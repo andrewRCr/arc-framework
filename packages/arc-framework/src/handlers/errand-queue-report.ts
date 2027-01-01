@@ -4,6 +4,8 @@ import type { QueueReference } from "../lib/inbox/queue-ranks.js";
 import type { CloseQueueOffer } from "../lib/inbox/close-offer.js";
 import { ErrandTerminalResultSchema, type ErrandTerminalResult } from "../lib/errand/terminal-result.js";
 import type { QueueOfferProblem } from "../lib/inbox/offer.js";
+import { tellRunEnd, type RunEndNews } from "../lib/autonomy/run-end.js";
+import { MAX_LOCUS_OPAQUE_CHARS } from "../lib/locus/schema/limits.js";
 
 /** say which queued entries ended with the Errand that held them */
 export function describeFinishedEntries(finished: readonly QueueReference[]): string[] {
@@ -36,4 +38,10 @@ export function withCloseQueueReport(result: ErrandTerminalResult, offer: CloseQ
   if (offer === null || (result.outcome !== "applied" && result.outcome !== "idempotent")) return result;
   const { leftOut, skipped, finished } = offer;
   return ErrandTerminalResultSchema.parse({ ...result, leftOut, skipped, ...(finished.length === 0 ? {} : { finished }) });
+}
+
+/** tell last what became of the Errand's run, in the room that everything else has left in the result */
+export function withRunEndNews(result: ErrandTerminalResult, news: RunEndNews | null): ErrandTerminalResult {
+  if (news === null || (result.outcome !== "applied" && result.outcome !== "idempotent")) return result;
+  return ErrandTerminalResultSchema.parse({ ...result, recommendedPromptText: tellRunEnd(result.recommendedPromptText, news, MAX_LOCUS_OPAQUE_CHARS) });
 }

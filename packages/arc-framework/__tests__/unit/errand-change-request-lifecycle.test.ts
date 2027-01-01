@@ -161,11 +161,11 @@ describe("transient change-request tail retirement", () => {
   });
 });
 
-it("retains the host's actual merge commit separately from the Errand head", async () => {
+it("retains the request's number and the host's actual merge commit, separately from the Errand head", async () => {
   const headSha = "a".repeat(40), mergeSha = "b".repeat(40);
-  const exec = async () => ({ stdout: JSON.stringify([{ number: 1, state: "MERGED", baseRefName: "main", headRefName: "chore/fix-it",
+  const exec = async () => ({ stdout: JSON.stringify([{ number: 42, state: "MERGED", baseRefName: "main", headRefName: "chore/fix-it",
     headRefOid: headSha, reviewDecision: null, mergeCommit: { oid: mergeSha } }]), stderr: "" });
   const lifecycle = await createGhChangeRequestLifecyclePort(exec, undefined, true).read({ repositoryRef: "org/repo", hostRef: "github.com", baseRef: "main" },
     { repositoryRef: "org/repo", hostRef: "github.com", baseRef: "main", headRef: "chore/fix-it", headSha });
-  expect(lifecycle).toMatchObject({ kind: "merged", mergeCommitSha: mergeSha });
+  expect(lifecycle).toMatchObject({ kind: "merged", mergeCommitSha: mergeSha, pullRequest: 42 });
 });
