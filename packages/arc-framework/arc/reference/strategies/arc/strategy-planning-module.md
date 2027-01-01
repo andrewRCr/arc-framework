@@ -98,25 +98,25 @@ lives in the project's document. Each person can keep an order of their own besi
 exists until its first item is written.
 
 ```markdown
-## Ready for outside eyes by the end of February
+## Orchard irrigation ready before summer
 
-- _Id:_ `4f0c2a91`
-- _Why here:_ The working deadline: it orders everything until then.
-- _By:_ `2027-02-28`
-- _Done when:_ the docs are current and CI on `main` is green
+- _Id:_ `c62e971a`
+- _Why here:_ The young trees need reliable water before the dry season.
+- _By:_ `2031-05-17`
+- _Done when:_ every row gets water in a full trial run
 
-### A shared project inbox, in use
+### Install drip lines along the west rows
 
-- _Id:_ `b81d7e30`
-- _Work:_ `shared-inbox`
-- _Why here:_ Captures worth doing sit where everyone can see them.
+- _Id:_ `e74ac3d2`
+- _Work:_ `west-row-irrigation`
+- _Why here:_ The west rows dry out first in afternoon sun.
 
 ## No outcome
 
-### Tidy the command help
+### Label the tool shed shelves
 
-- _Id:_ `09ac51fe`
-- _Why here:_ Small, and it keeps coming up.
+- _Id:_ `72f6e4b9`
+- _Why here:_ Volunteers lose time looking for pruning tools.
 ```
 
 - **An outcome** is a second-level heading that groups entries toward one goal. It can have a date (`_By:_`) and what
@@ -140,17 +140,19 @@ prints all of it, with each item's ID and version, and `arc direction --personal
 changes or moves one, and `arc entry remove` takes one out with a reason. In these commands `personal-direction` names
 your own document.
 
-**ARC changes it in three cases.** When a design unit ships, each entry whose named units have all shipped leaves. When
-a unit is renamed, its entries take the new name. When a unit is split, its entries take the units that hold its work
-now. Each of these changes the project's document and that of the person who acted, and its result says when it could
-not.
+**ARC changes it in three cases.** When a design unit ships, the landing removes each entry that names that unit,
+once every design unit named on the entry has shipped. A rename gives its entries the new name. A split gives its
+entries the units that hold its work now. Each of these changes the project's document and that of the person who
+acted, and its result says when it could not.
 
 **A person confirms the order.** `_Order confirmed:_` holds the day that somebody last stood behind the whole of it.
-Saving the file with an item added, moved or removed sets it, and so does `arc direction confirm`. A command that
-changes one item leaves it alone. When two copies changed the order in different ways, the merge keeps every item and
-marks the order `unconfirmed`. [Housekeeping][drain-inbox] asks about an order that is unconfirmed, has no date, or was
-confirmed 30 days ago or more. It also repairs names, clears what has shipped, and asks once about whatever else is
-wrong.
+Saving the file with an item added, moved or removed sets it unless it reads `unconfirmed`, which only a confirmation
+clears. `arc direction confirm` confirms the order. A command that changes one item leaves the date alone. A merge
+keeps each item that neither copy removed. An edit survives a removal, and a removal wins over a move alone. When
+two copies changed the order in different ways, the merge marks it `unconfirmed`. [Housekeeping][drain-inbox] asks
+about an order that is unconfirmed, has no date, or was confirmed 30 days ago or more. It also repairs names, runs
+`arc direction tidy` to remove each entry whose named design units have all shipped, and asks once about whatever
+else is wrong.
 
 A concern that nobody has decided about belongs in an inbox. A person's order of Errands is their Errand queue. Work
 held back by choice is paused, or stands where its reason says why.

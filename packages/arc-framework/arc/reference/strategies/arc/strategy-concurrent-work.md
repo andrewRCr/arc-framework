@@ -437,8 +437,9 @@ unit (reorder it freely) or with someone else's (coordinate with them) — see
 When you pick the next work to run alongside what's in flight, read the candidates for concurrency-safety — but
 read them **by hand, on contact, and conservatively.** This is a convention, not a computed field.
 
-Take the candidates in the project's order, which the Direction block at the top of `arc status --project` shows, and go
-on to the next when overlap holds one back. See [Planning Module][planning-module] § Direction.
+The Direction block at the top of `arc status --project` shows the project's order. If any group ends with
+`1 more entry` or `N more entries`, read `arc direction` before choosing. Take the candidates in order, and go on to
+the next when overlap holds one back. See [Planning Module][planning-module] § Direction.
 
 ROADMAP is the readiness and dependency view rendered from stored design-unit records by `arc status --project`. A
 design unit's readiness tells you whether its prerequisites are satisfied. Assess overlap separately because a

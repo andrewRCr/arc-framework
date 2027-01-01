@@ -1,5 +1,5 @@
 /** the insertion form of arc route for a direction document: one new outcome or entry, put where the command says */
-import { itemFields, maskComments, type ListEntry } from "../store/concurrency/entries.js";
+import { itemFields, type ListEntry } from "../store/concurrency/entries.js";
 import { insertEntryId } from "../store/concurrency/stamp.js";
 import { ENTRY_CONFIGS } from "../store/kinds/entry-configs.js";
 import { changeEntryFields, drawEntryId } from "../store/kinds/entry-fields.js";
@@ -59,7 +59,7 @@ function readNewItem(content: string, { list, taken, newline }: { list: Resolved
     `Give one outcome under a \`##\` heading or one entry under a \`###\` heading, then retry. ${seeTemplate(list.selector)}`);
   const around = parts.flatMap(part => part.kind === "entry" ? [] : [part.bytes]), open = [item.bytes, ...around].some(part => openCommentAt(part) !== null);
   if (open) return failure("invalid-text", `The text of ${JSON.stringify(item.title)} opens a comment and never closes it, which would hide what follows it.`, "Close the comment with `-->`, or take it out, then retry.");
-  if (around.some(part => maskComments(part).trim() !== "")) return failure("invalid-text", `The text has lines above ${JSON.stringify(item.title)}, which would not be kept.`,
+  if (around.some(part => part.trim() !== "")) return failure("invalid-text", `The text has lines above ${JSON.stringify(item.title)}, which would not be kept.`,
     "Leave them out, or put them under the item's heading, then retry. The options --before, --after and --under give its place.");
   const id = drawEntryId(new Set([...taken, ...item.id === undefined ? [] : [item.id]]), random);
   return { status: "ok", result: { id, role: item.item?.role ?? "entry", raw: withId(item, id, list) } };

@@ -15,7 +15,7 @@ import { projectionCommandBinding } from "./lib/store/projection/engine.js";
 
 import { fileURLToPath } from "node:url";
 
-import { Command, CommanderError, Option } from "commander";
+import { Command, CommanderError, Help, Option } from "commander";
 
 import { getFrameworkVersion } from "./lib/version.js";
 import { applyArcHelp, configureArcHelp } from "./lib/cli-help.js";
@@ -1664,7 +1664,7 @@ const direction = program
 /** refuse --personal for the tidy, the one subcommand that does both orders and so has no choice to take. the command above takes
  * that option wherever it stands, so the tidy would run as if it had not been given. */
 function refusePersonal(): void {
-  if (direction.opts<{ personal?: boolean }>().personal === true) program.error("error: unknown option '--personal'", { code: "commander.unknownOption" });
+  if (direction.opts<{ personal?: boolean }>().personal === true) program.error("error: unknown option '--personal': tidy covers both orders", { code: "commander.unknownOption" });
 }
 
 direction
@@ -1700,6 +1700,12 @@ direction
 
 direction
   .command("tidy")
+  .configureHelp({
+    ...direction.configureHelp(),
+    visibleGlobalOptions(this: Help, command) {
+      return Help.prototype.visibleGlobalOptions.call(this, command).filter(option => option.long !== "--personal");
+    },
+  })
   .description("Remove each entry whose every named design unit has shipped from the project's order and your own, and say why each other entry that names work stays")
   .option("--json", "Emit the typed result")
   // the command above has a --json of its own, which takes this one's wherever it stands
@@ -2505,6 +2511,8 @@ program.hook("postAction", async () => {
 });
 
 registerProjectionHooks(program, {
+  hidePersonalDirection: action => action.parent === program && action.name() === "status"
+    && action.opts<{ project?: boolean }>().project === true,
   mint: async input => (await import("./handlers/projection-stub.js")).mintProjectionStub(input),
   bindNativeStore: async (action, checkout) => {
     const path = formatCommandPath(action).slice(program.name().length + 1);

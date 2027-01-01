@@ -205,7 +205,7 @@ describe("arc direction --personal", () => {
   it("is refused by arc direction tidy, which does both documents", async () => {
     const f = await project(MANY), { stdout: before } = await f.exec("git", ["for-each-ref"]);
     for (const argv of [["direction", "tidy", "--personal"], ["direction", "--personal", "tidy"]]) {
-      await expect(readSessionCli(f.root, argv), argv.join(" ")).rejects.toMatchObject({ exitCode: 1, code: "commander.unknownOption", message: "error: unknown option '--personal'" });
+      await expect(readSessionCli(f.root, argv), argv.join(" ")).rejects.toMatchObject({ exitCode: 1, code: "commander.unknownOption", message: "error: unknown option '--personal': tidy covers both orders" });
     }
     expect((await f.exec("git", ["for-each-ref"])).stdout).toBe(before);
   });

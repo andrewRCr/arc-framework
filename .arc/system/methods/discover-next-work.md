@@ -27,10 +27,11 @@ When a seed names a backlog design unit, pre-focus it as the candidate and offer
 never automatic initialization. Resolve design-unit state by slug with `arc status <slug>`. Otherwise follow `pmMode`:
 
 - **`arc-in-git`:** Render the live project view with `arc status --project` and read the Direction block that opens it:
-  the project's order, with the reason for each place. Propose from it: the first entry with a design unit that can be
-  taken up now, with the entry's place and its reason. ARC ranks nothing, so when no direction is written, or nothing in
-  it can be taken up, say so and show the Ready tier for the person to choose from. Read the candidate's records with
-  `arc view <kind> --for <slug>` — PRDs, drafts and meta. Report what exists and its readiness; propose the next step,
+  the project's order, with the reason for each place. If any group ends with `1 more entry` or `N more entries`, read
+  `arc direction` before choosing. Propose the first entry with a design unit that can be taken up now, with the
+  entry's place and its reason. ARC ranks nothing, so when no direction is written, or nothing in it can be taken up,
+  say so and show the Ready tier for the person to choose from. Read the candidate's records with
+  `arc view <kind> --for <slug>` — PRDs, drafts and meta. Report what exists and its readiness. Propose the next step,
   typically `arc start` to initialize the chosen unit or continued drafting, and ask before acting.
 - **Any other mode:** Read the candidate's records with `arc view <kind> --for <slug>`. Report readiness: a draft PRD
   needs refinement, a complete PRD is ready for task generation, and a task list is ready for activation. Propose the

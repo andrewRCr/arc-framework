@@ -220,7 +220,8 @@ command still refuses with `tracked-state` while `HEAD` tracks ARC state, even a
 been deleted locally and the deletion staged. An installed root with no Git directory still binds and reports that
 directory missing. `report.ts` flushes new diagnostics and resolutions to stderr before the action and after
 completion, including corrective argv, unseen conflicts, pending saves, and retained aside copies with their
-original paths.
+original paths. For `arc status --project`, a diagnostic about a personal direction document gives its path and
+points to `arc save` for the reason.
 
 `status.ts` reads outstanding file marks, ownerless entries, unseen conflicts, aside copies, and the recent medians
 `timings.ts` finds over their bounds, without a lease or index write. It lists every withheld copy, and a recorded copy

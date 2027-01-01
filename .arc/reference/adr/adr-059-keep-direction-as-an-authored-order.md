@@ -82,10 +82,11 @@ Alternatives considered:
 6. **Anyone who can push ARC's state can change the project's order,** as they can the project inbox. The store's history
    is the record of who changed what, and a command shows it for the whole order or for one item. A personal document is
    its owner's alone to change, and nothing about it is written to a record that others read.
-7. **ARC changes the order by itself in three cases.** A design unit that lands takes out each entry whose every named
-   unit has shipped. A rename rewrites the name. A split adds the units that took the work. Each change comes after the
-   act is stored, in a write of its own, so no act waits for it or fails because of it. When it cannot be made, the act's
-   result says so and names the command that repairs it. In doubt ARC changes nothing.
+7. **ARC changes the order by itself in three cases.** When a design unit lands, the landing removes each entry that
+   names that unit once every design unit named on the entry has shipped. A rename rewrites the name. A split adds the
+   units that took the work. Each change comes after the act is stored, in a write of its own, so no act waits for it or
+   fails because of it. When it cannot be made, the act's result says so and names the command that repairs it.
+   `arc direction tidy` removes every entry whose named design units have all shipped. In doubt ARC changes nothing.
 8. **An item leaves when it is delivered or dropped, and the document keeps no log.** A removal by command records its kind
    and its reason in the store's history.
 
@@ -104,8 +105,7 @@ Alternatives considered:
 
 - One command shows what the project wants, in order, with where each piece of work stands. The start of a session says
   why the work in hand matters.
-- The order stays true with no upkeep. What ships leaves by itself, and what ARC can see is wrong is flagged where the
-  order is read.
+- A landing clears the entries it delivers, and what ARC can see is wrong is flagged where the order is read.
 - Two people can move different entries at once and both moves hold. An order that nobody chose is marked, not passed off
   as confirmed.
 - Older builds keep working beside the document and leave it alone.

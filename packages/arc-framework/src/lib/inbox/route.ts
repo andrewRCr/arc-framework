@@ -93,7 +93,7 @@ async function addItem({ to, content, options = {}, place = {}, section }: Route
 }
 
 async function moveEntry({ entryId, from, expectedVersion, homeVersion, to, section, options = {}, place = {} }: RouteEntryInput, context: InboxContext): Promise<RouteResult> {
-  const misplaced = refuseDirectionMove({ id: entryId, from, to, expectedVersion });
+  const misplaced = refuseDirectionMove({ id: entryId, from, to, section, expectedVersion });
   if (misplaced !== null) return routeRefusal(misplaced.refusal);
   if (from === undefined || expectedVersion === undefined || !/^[0-9a-f]{8}$/u.test(entryId ?? "")) return routeRefusal(failure("invalid-input", "A move requires an entry ID, --from, and --expected-version.", "List the source with arc inbox <list>, then pass the ID and version it reports.").refusal);
   const unplaced = refusePlace(to, place);

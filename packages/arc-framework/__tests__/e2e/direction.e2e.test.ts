@@ -1,4 +1,6 @@
 /** the built commands show the project's order for each way that its document can be stored, and stop for none of them */
+import { appendFile } from "node:fs/promises";
+import { join } from "node:path";
 import { expect, it } from "vitest";
 import { NameCheckResultSchema } from "../../src/lib/direction/name-check.js";
 import { ConfirmResultSchema } from "../../src/lib/direction/confirm.js";
@@ -8,6 +10,7 @@ import { ArchiveQuarterSchema, SlugSchema } from "../../src/lib/kernel/index.js"
 import { CONFLICT_VERB, directionConflict, directionReference, entryText, outcomeText, ownReference, plantDirectionFile } from "../helpers/direction-document.js";
 import { errandRepository, ERRAND_TIMEOUT_MS, resultJson, type ErrandRepository } from "../helpers/store-errand-fixture.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
+import { plantRef } from "../helpers/store/ref-plant.js";
 import { seedStore } from "../helpers/store/seed-store.js";
 import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/identity.js";
 import { localCalendarDate } from "../../src/lib/local-calendar-date.js";
@@ -90,6 +93,57 @@ it("prints and confirms a person's own order with --personal, which the command 
   const confirmed = await runArcNoTty(["direction", "confirm", "--expected-version", version, "--personal"], repo.root);
   expect(confirmed).toMatchObject({ exitCode: 0, stdout: `Your own order is confirmed as of ${localCalendarDate(new Date())}. The document is now at version ${(await repo.read(own)).version}.\n` });
   expect((await repo.read(directionReference)).content).toBe(CONTENT);
+}, ERRAND_TIMEOUT_MS);
+
+it("keeps a new personal item's title and malformed field out of both project status streams", async () => {
+  const repo = await repository(), path = ".arc/user/test-user/DIRECTION.USER.md";
+  await repo.put(ownReference("test-user"), entryText("b0000001", "Private order"));
+  expect((await runArcNoTty(["direction", "--personal"], repo.root)).exitCode).toBe(0);
+  const title = "Discuss a job offer", value = "planned-departure";
+  await appendFile(join(repo.root, path), `\n### ${title}\n\n- _Work:_ ${value}\n`);
+  for (const format of [[], ["--json"]]) {
+    const { exitCode, stdout, stderr } = await runArcNoTty(["status", "--project", ...format], repo.root);
+    expect(exitCode, stderr).toBe(0);
+    for (const stream of [stdout, stderr]) {
+      expect.soft(stream).not.toContain(title);
+      expect.soft(stream).not.toContain(value);
+    }
+    expect.soft(stderr).toContain(`projection: ${path}: Something in it needs a repair. Run arc save to see what.`);
+  }
+  for (const command of [["direction", "--personal"], ["save"]]) {
+    const { stderr } = await runArcNoTty(command, repo.root);
+    expect(stderr).toContain(title);
+    expect(stderr).toContain(value);
+  }
+}, ERRAND_TIMEOUT_MS);
+
+it("keeps a malformed stored personal direction out of project status during a rebuild", async () => {
+  const repo = await repository(), ref = "refs/arc/user/test-user/direction", stored = "DIRECTION.USER.md.test-user";
+  await repo.put(ownReference("test-user"), entryText("b0000001", "Private order"));
+  const tree = await repo.git(["ls-tree", "-r", ref]);
+  const held = [...tree.matchAll(/^100644 blob ([0-9a-f]+)\t(.+)$/gmu)].map(([, oid = "", path = ""]) => ({ path, oid, mode: "100644" as const }));
+  const title = "Private move across town";
+  await plantRef(repo.root, ref, [...held.filter(file => file.path !== stored), { path: stored, content: `### ${title}\n\n<!-- open\n` }],
+    { parents: [await repo.git(["rev-parse", ref])] });
+  const { exitCode, stdout, stderr } = await runArcNoTty(["--rebuild-projection", "status", "--project", "--json"], repo.root);
+  expect(exitCode, stderr).toBe(0);
+  expect.soft(stdout).not.toContain(title);
+  expect.soft(stderr).not.toContain(title);
+  expect.soft(stderr).toContain(".arc/user/test-user/DIRECTION.USER.md: Something in it needs a repair. Run arc save to see what.");
+  expect((await runArcNoTty(["--rebuild-projection", "save"], repo.root)).stderr).toContain(title);
+}, ERRAND_TIMEOUT_MS);
+
+it("shows both orders in tidy help and explains why tidy refuses --personal", async () => {
+  const repo = await repository();
+  const help = await runArcNoTty(["direction", "tidy", "--help"], repo.root);
+  expect(help.exitCode).toBe(0);
+  expect.soft(help.stdout).toMatch(/The project.s and your own/u);
+  expect.soft(help.stdout).toMatch(/takes no\s+--personal/u);
+  expect.soft(help.stdout).not.toMatch(/^\s+--personal\s{2,}/mu);
+  for (const args of [["tidy", "--personal"], ["--personal", "tidy"]]) {
+    const refused = await runArcNoTty(["direction", ...args], repo.root);
+    expect.soft(refused).toMatchObject({ exitCode: 1, stdout: "", stderr: expect.stringContaining("tidy covers both orders") as string });
+  }
 }, ERRAND_TIMEOUT_MS);
 
 it("checks one name with arc direction check, which takes its --json before or after the name", async () => {

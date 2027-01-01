@@ -13,7 +13,7 @@ import { resolveArcRoot } from "../../paths.js";
 import type { GitExec } from "../../git/exec.js";
 import { isGitProcessError } from "../../git/process-error.js";
 import { canonicalCheckout } from "./checkout-identity.js";
-import { createProjectionReporter } from "./report.js";
+import { createProjectionReporter, createSharedProjectionReporter } from "./report.js";
 import { projectionProcessState } from "./process-state.js";
 import { bindSpawnMaterialization } from "./spawn-materialization.js";
 
@@ -29,6 +29,7 @@ export interface ProjectionHookOptions {
   readonly bindNativeStore?: (action: Command, checkout: string) => Promise<{ store: ProjectionCommandInput["store"]; exec: GitExec } | undefined>;
   readonly mint?: ProjectionStubMintPort;
   readonly writeError?: (text: string) => void;
+  readonly hidePersonalDirection?: (action: Command) => boolean;
 }
 
 /** The `arc check` subcommands Git hooks run. */
@@ -44,7 +45,8 @@ export function registerProjectionHooks(program: Command, options: ProjectionHoo
     const trackedState = bound.store.capabilities.stateOffBranch ? await findTrackedState?.() ?? null : null;
     if (trackedState !== null && !runsFromGitHook(program, action)) throw new StoreRefusalError(trackedState, true);
     const saving = action.parent === program && action.name() === "save";
-    input = { ...bound, mint: bound.mint ?? options.mint, mode: saving ? "save" : "write-back", resolve: saving ? action.opts<{ resolve?: string }>().resolve : undefined,
+    const shared = options.hidePersonalDirection?.(action) === true ? createSharedProjectionReporter(bound.store, options.writeError) : undefined;
+    input = { ...bound, store: shared?.store ?? bound.store, mint: bound.mint ?? options.mint, mode: saving ? "save" : "write-back", resolve: saving ? action.opts<{ resolve?: string }>().resolve : undefined,
       skipProjection: program.opts<{ skipProjection?: boolean }>().skipProjection === true,
       rebuildProjection: program.opts<{ rebuildProjection?: boolean }>().rebuildProjection === true,
       ...(trackedState === null ? {} : { trackedState }) };
@@ -59,7 +61,7 @@ export function registerProjectionHooks(program: Command, options: ProjectionHoo
       }
     }
     bindSpawnMaterialization(input);
-    report = createProjectionReporter(input.store, options.writeError);
+    report = shared?.report ?? createProjectionReporter(input.store, options.writeError);
     report();
   });
   program.hook("postAction", async () => {

@@ -1,5 +1,7 @@
 /** the registered commands that do not take the project's order, nor a person's own, say what to use for it, whatever else they were asked */
 import { describe, expect, it } from "vitest";
+import { RouteResultSchema } from "../../src/lib/inbox/route.js";
+import { EntrySplitResultSchema } from "../../src/lib/inbox/split.js";
 import { CALL_LIMIT } from "../helpers/call-limit.js";
 import { BOTH_DOCUMENTS, directionItem, directionNow, directionText, idOf, orderIn, seedDirection } from "../helpers/direction-commands.js";
 import { entry } from "../helpers/inbox-harness.js";
@@ -25,17 +27,48 @@ describe.each(BOTH_DOCUMENTS)("for %s", (document, shows) => {
     }
   }, 15 * CALL_LIMIT);
 
-  it("arc entry split says how to put the parts there one by one, and doing so works", async () => {
-    const { arc, version, now, text } = await project(document), parts = "### One\n\n### Two\n";
-    for (const [id, at] of [[idOf("1"), await version("1")], ["no-id", "v1"]] as const) {
-      expect(await arc(["entry", "split", id, "--in", document, "--expected-version", at, "--file", "-", "--json"], parts)).toMatchObject({ exitCode: 1, result: { mode: "entry-split", state: "refused", code: "unsupported",
-        remedy: { text: expect.stringMatching(new RegExp(`\`arc entry edit ${id} --in ${document} --expected-version ${at} --text <file>\`.*\`arc route --to ${document} --after ${id}\``, "u")) as string } } });
-    }
+  it("arc entry split gives a continuation that puts three parts in order", async () => {
+    const { arc, version, now, text } = await project(document), parts = "### One\n\n### Two\n\n### Three\n";
+    const split = async (id: string, at: string) => {
+      const refused = await arc(["entry", "split", id, "--in", document, "--expected-version", at, "--file", "-", "--json"], parts);
+      expect(refused).toMatchObject({ exitCode: 1, result: { state: "refused", code: "unsupported" } });
+      const result = EntrySplitResultSchema.parse(refused.result);
+      if (result.state !== "refused") throw new Error(JSON.stringify(result));
+      expect(result.remedy.text).toContain(`arc entry edit ${id} --in ${document} --expected-version ${at} --text <file>`);
+      return result.remedy.text;
+    };
+    const first = idOf("1"), at = await version("1"), remedy = await split(first, at);
+    await split("no-id", "v1");
     expect(await now()).toBe(text);
-    expect(await arc(["entry", "edit", idOf("1"), "--in", document, "--expected-version", await version("1"), "--text", "-"], "The first part.")).toMatchObject({ exitCode: 0 });
-    expect(await arc(["route", "--to", document, "--after", idOf("1")], "### The second part")).toMatchObject({ exitCode: 0 });
-    expect(orderIn(await now())).toBe("a 1 The second part 2 | last 3");
-  }, 6 * CALL_LIMIT);
+    expect(await arc(["entry", "edit", first, "--in", document, "--expected-version", at, "--text", "-"], "The first part.")).toMatchObject({ exitCode: 0 });
+    const anchor = /`arc route --to [^ ]+ --after ([^`]+)`/u.exec(remedy)?.[1];
+    let previous = first;
+    for (const title of ["The second part", "The third part"]) {
+      const added = await arc(["route", "--to", document, "--after", anchor === "<previous-id>" ? previous : anchor ?? ""], `### ${title}`);
+      expect(added.exitCode, added.stdout + added.stderr).toBe(0);
+      const result = RouteResultSchema.parse(added.result);
+      if (result.state !== "routed") throw new Error(JSON.stringify(result));
+      previous = result.entryId;
+    }
+    expect(orderIn(await now())).toBe("a 1 The second part The third part 2 | last 3");
+    expect(remedy).toContain("the ID printed by the preceding insertion");
+  }, 7 * CALL_LIMIT);
+
+  it("arc route gives the requested personal inbox section or asks for one", async () => {
+    const { f, arc, version, now, text } = await project(document);
+    const args = ["route", idOf("1"), "--from", document, "--expected-version", await version("1"), "--to", "personal"];
+    const without = await arc(args);
+    expect.soft(without).toMatchObject({ exitCode: 1, result: { state: "refused", remedy: { text: expect.stringContaining("choose a destination section") as string } } });
+    const withSection = await arc([...args, "--section", "Errand"]);
+    const refused = RouteResultSchema.parse(withSection.result);
+    expect(withSection.exitCode).toBe(1);
+    if (refused.state !== "refused") throw new Error(JSON.stringify(refused));
+    const insert = /`arc (route --to personal[^`]*)`/u.exec(refused.remedy.text)?.[1] ?? "";
+    const argv = (insert.match(/"[^"]+"|\S+/gu) ?? []).map(arg => arg.replace(/^"|"$/gu, ""));
+    expect(await arc(argv, "### `[ ]` **Check the meter**\n\nRead the dial.")).toMatchObject({ exitCode: 0, result: { destination: { section: "Errand" } } });
+    expect((await listed(f.h.context, "personal")).map(({ title }) => title)).toContain("Check the meter");
+    expect(await now()).toBe(text);
+  }, 5 * CALL_LIMIT);
 
   it("arc route moves no entry in, no item out and none within, says for each how to do it, and doing so works", async () => {
     const { f, arc, version, now, text } = await project(document), [source] = await listed(f.h.context, "project"), at = source?.version ?? "", one = await version("1");

@@ -21,7 +21,7 @@ import { ArchiveQuarterSchema, SlugSchema } from "../../src/lib/kernel/index.js"
 import { localCalendarDate } from "../../src/lib/local-calendar-date.js";
 import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/identity.js";
 import { splitEntryText } from "../../src/lib/store/kinds/entry-fields.js";
-import { directionReference, entryText, outcomeText } from "../helpers/direction-document.js";
+import { CONFLICT_VERB, directionConflict, directionReference, entryText, outcomeText } from "../helpers/direction-document.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import {
   capture, ERRAND_TIMEOUT_MS, errandQueue, errandRepository, listCapture, personalInbox, projectInbox, resultJson,
@@ -1186,6 +1186,23 @@ async function readOrder(repo: WorkflowCheckout, step: string, own: string[]) {
     : result.direction.groups.flatMap(({ outcome, entries }) => [...outcome === null ? [] : [outcome], ...entries]) };
 }
 
+async function repairOrderNames(repo: WorkflowCheckout, step: string, { list, own }: { list: string; own: string[] }) {
+  const before = await readOrder(repo, step, own), repairs: { id: string | null; version: string; work: string }[] = [];
+  const check = own.length === 0 ? /`arc (direction check <name> --json)`/u : /`arc (direction check <name> --personal --json)`/u;
+  for (const { about } of before.items.flatMap(({ flags }) => flags)) {
+    if (about.kind !== "name") continue;
+    const checked = NameCheckResultSchema.parse(resultJson(await run(repo, command(step, check, { "<name>": about.name }))));
+    if (checked.state !== "answered" || checked.order.kind !== "readable") throw new Error(JSON.stringify(checked));
+    for (const { id, version, work, conflict } of checked.order.entries) {
+      if (work.after === null || conflict !== null) continue;
+      repairs.push({ id, version, work: work.after.replace(/^- _Work:_ /u, "") });
+    }
+  }
+  if (repairs.length === 0) return null;
+  const edits = repairs.map(({ id, version, work }) => (JSON.parse(request(step, "work", { "<id>": id, "<version>": version, "<names>": work })) as { entries: [object] }).entries[0]);
+  return EntryEditResultSchema.parse(resultJson(await run(repo, entryWrite(step, "edit"), batch(edits.map(edit => ({ ...edit, in: list }))))));
+}
+
 const metaOf = (name: string) => recordReferences["work-item/meta"](OwnerIdentitySchema.parse({ type: "work-item", name }));
 const shipped = (name: string) => ({ content: makeMetaFixture(name, { state: "Shipped", currentWorkflow: null, owner: "test-user" }),
   placement: { kind: "completed" as const, quarter: ArchiveQuarterSchema.parse("2026-q4") } });
@@ -1214,22 +1231,12 @@ it.each(orders)("repairs and clears $list without asking, then confirms it as sh
   if (other === undefined) throw new Error("Expected a second document");
   await repo.put(other.reference, entryText("c0000001", "Delivered elsewhere", ["first-part"]));
 
-  // the names that the records settle, in one request
-  const before = await readOrder(repo, step, own), repairs: { id: string | null; version: string; work: string }[] = [];
-  const check = own.length === 0 ? /`arc (direction check <name> --json)`/u : /`arc (direction check <name> --personal --json)`/u;
-  for (const { about } of before.items.flatMap(({ flags }) => flags)) {
-    if (about.kind !== "name") continue;
-    const checked = NameCheckResultSchema.parse(resultJson(await run(repo, command(step, check, { "<name>": about.name }))));
-    if (checked.state !== "answered" || checked.order.kind !== "readable") throw new Error(JSON.stringify(checked));
-    for (const { id, version, work } of checked.order.entries) {
-      if (checked.answer.repair !== null) repairs.push({ id, version, work: work.after?.split("_Work:_ ")[1] ?? "" });
-    }
-  }
-  expect(repairs).toMatchObject([{ id: "a0000001", work: "`later-name`, `in-hand`" }, { id: "a0000002", work: "`new-part`" }]);
+  expect(await repairOrderNames(repo, step, { list, own })).toMatchObject({ entries: [{ outcome: "edited" }, { outcome: "edited" }] });
+  const repaired = (await repo.read(reference)).content;
+  expect(repaired).toContain("- _Work:_ `later-name`, `in-hand`");
+  expect(repaired).toContain("- _Work:_ `new-part`");
   const example = JSON.parse(request(step, "work", { "<id>": "", "<version>": "", "<names>": "" })) as { entries: [{ in: string }] };
   expect([example.entries[0].in, step]).toEqual(["project-direction", expect.stringContaining("`personal-direction`")]);
-  const edits = repairs.map(({ id, version, work }) => (JSON.parse(request(step, "work", { "<id>": id, "<version>": version, "<names>": work })) as { entries: [object] }).entries[0]);
-  expect(resultJson(await run(repo, entryWrite(step, "edit"), batch(edits.map(edit => ({ ...edit, in: list })))))).toMatchObject({ entries: [{ outcome: "edited" }, { outcome: "edited" }] });
 
   // what has shipped, also under the name that the repair put in
   const tidied = TidyResultSchema.parse(resultJson(await run(repo, command(step, /`arc (direction tidy --json)`/u))));
@@ -1280,4 +1287,41 @@ it.each(orders)("repairs and clears $list without asking, then confirms it as sh
   const after = await readOrder(repo, step, own);
   expect(after).toMatchObject({ confirmation: { due: false }, direction: { flags: [], orderConfirmed: localCalendarDate(new Date()) } });
   expect(after.items.map(({ title, flags }) => [title, flags])).toEqual(["Ready by spring", "Unknown name", "In between", "Renamed work", "Follow up"].map(title => [title, []]));
+}, ERRAND_TIMEOUT_MS);
+
+it("repairs a clean entry beside a conflict and checks the surviving names before tidying again", async () => {
+  const repo = await errandRepository(), step = await orderStep(repo), user = SlugSchema.parse("test-user");
+  const order = { list: "project-direction", own: [] };
+  await stub(repo, await workflow(repo, drain), "old-meter");
+  const renamed = await run(repo, ["rename", "old-meter", "new-meter"]);
+  expect(renamed.exitCode, renamed.stdout + renamed.stderr).toBe(0);
+  const unit = await repo.read(metaOf("new-meter"));
+  await seedStore(repo.root, user, [{ reference: unit.reference, expected: unit.version, ...shipped("new-meter") }]);
+  await repo.put(directionReference, entryText(first, "Disputed meter", ["old-meter"]) + entryText(second, "Clean meter", ["old-meter"]));
+  const { reference } = await repo.read(directionReference);
+  await seedStore(repo.root, user, [directionConflict("one", first, reference)], CONFLICT_VERB);
+  const tidy = async (exit: number) => TidyResultSchema.parse(resultJson(await run(repo, command(step, /`arc (direction tidy --json)`/u)), exit));
+
+  expect(await repairOrderNames(repo, step, order)).toMatchObject({ entries: [{ id: second, outcome: "edited" }] });
+  const left = await readOrder(repo, step, order.own);
+  expect(left.items).toMatchObject([{ id: first, fields: { Work: "`old-meter`" },
+    flags: expect.arrayContaining([expect.objectContaining({ code: "conflict" })]) }, { id: second, fields: { Work: "`new-meter`" } }]);
+  expect(await tidy(1)).toMatchObject({ documents: [{ document: order.list, state: "not-updated", code: "record-conflicted" }, { document: "personal-direction", state: "tidied" }] });
+  expect(step.replace(/\s+/gu, " ")).toMatch(/Leave each entry with `work.after: null` or a conflict out of the request and include it in the ask/u);
+
+  const viewConflict = left.items[0]?.flags.find(({ code }) => code === "conflict")?.remedy.argv;
+  const token = viewConflict?.at(-1);
+  if (viewConflict === undefined || token === undefined) throw new Error("Expected a command to view the conflict");
+  const shown = await run(repo, viewConflict.slice(1));
+  expect(shown.exitCode, shown.stdout + shown.stderr).toBe(0);
+  const path = join(repo.root, ".arc/backlog/DIRECTION.PROJECT.md"), { content } = await repo.read(directionReference);
+  await writeFile(path, content.replace("Disputed meter", "Settled meter"));
+  for (const argv of [["save", "--resolve", token], ["sync"]]) {
+    const result = await run(repo, argv);
+    expect(result.exitCode, result.stdout + result.stderr).toBe(0);
+  }
+  expect(step.replace(/\s+/gu, " ")).toMatch(/Settle a conflict.*check the names still flagged on that document.*repair.*run `arc direction tidy --json` again/u);
+  expect(await repairOrderNames(repo, step, order)).toMatchObject({ entries: [{ id: first, outcome: "edited" }] });
+  expect(await tidy(0)).toMatchObject({ documents: [{ document: order.list, state: "tidied", removed: [{ id: first }, { id: second }] }, { document: "personal-direction", state: "tidied" }] });
+  expect(await readOrder(repo, step, order.own)).toMatchObject({ direction: { kind: "absent" } });
 }, ERRAND_TIMEOUT_MS);

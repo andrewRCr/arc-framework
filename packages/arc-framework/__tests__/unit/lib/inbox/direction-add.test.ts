@@ -162,6 +162,15 @@ describe("standard input that is refused", () => {
     expect(await directionNow(h)).toBe(text);
   });
 
+  it("refuses a comment above the heading and keeps it when moved under the heading", async () => {
+    const { h, text, add } = await direction("a 1"), comment = "<!-- Keep this rationale. -->";
+    expect(await add(`${comment}\n\n${ENTRY}`)).toMatchObject({ state: "refused", code: "invalid-text",
+      remedy: { text: expect.stringContaining("put them under the item's heading") } });
+    expect(await directionNow(h)).toBe(text);
+    expect(await add(`${ENTRY}\n${comment}\n`)).toMatchObject({ state: "routed" });
+    expect(await directionNow(h)).toContain(comment);
+  });
+
   it("gives an item that brings an ID one of its own", async () => {
     const { h, add } = await direction("a 1"), id = addedId(await add(`${itemText("1")}\n`));
     expect(id).not.toBe(idOf("1"));

@@ -62,7 +62,7 @@
     },
     "reference/strategies/arc/strategy-concurrent-work.md": {
       "classification": "Framework",
-      "pristine_hash": "7296f011954b624c408504a892c511c20bbf5228783fb698521cc30540f4782b"
+      "pristine_hash": "f1caacf7d71929c5a65b7523af9e38eba99c96d62c73a1cfc1dde8f98245af54"
     },
     "reference/strategies/arc/strategy-configurability-architecture.md": {
       "classification": "Framework",
@@ -82,7 +82,7 @@
     },
     "reference/strategies/arc/strategy-planning-module.md": {
       "classification": "Framework",
-      "pristine_hash": "5cdbc4365da6136c8ba16d03fdcb2254840c25b8ef72decd69394c58ae35c112"
+      "pristine_hash": "5f81af9dc6ba5b42315a9cba94d70fb1bee523d8761559471071173311c60d8b"
     },
     "reference/strategies/arc/strategy-quality-gates.md": {
       "classification": "Framework",
@@ -402,7 +402,7 @@
     },
     "system/methods/discover-next-work.md": {
       "classification": "Configurable",
-      "pristine_hash": "fb01f42b39ced8954730ac2f3c9dbb8393c91525e12a718f1ae9ecee2e2f20ff"
+      "pristine_hash": "07de276951e263578ed2b89a58236f65f61667e8a3ea5d4fbed99b1c38c5ea51"
     },
     "system/methods/disposition-report.md": {
       "classification": "Configurable",
@@ -614,7 +614,7 @@
     },
     "system/workflows/arc/supplemental/drain-inbox.md": {
       "classification": "Framework",
-      "pristine_hash": "3648758558f2dd77c9789284478ba1fc5c37ebfdf89d264577b42db7d2015840"
+      "pristine_hash": "ac708177c8438fd463f4e511c4e5ca9ea42108a94a16a44cdc050d279c64abe8"
     },
     "system/workflows/arc/supplemental/integrate-external-content.md": {
       "classification": "Framework",

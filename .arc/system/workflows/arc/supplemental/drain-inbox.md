@@ -238,9 +238,10 @@ step passes over a document whose `kind` is `absent`. When a read is refused, su
 
 **Repair the names that the records settle,** without asking. For each name that a flag is about, run
 `arc direction check <name> --json` for the project's order, and `arc direction check <name> --personal --json` for the
-person's own. When its `answer` has a `repair`, `order.entries` gives the edit: each entry that holds the name, with its
-`Work` line as it has to read under `work.after`. An entry with several such names gets one line with all their repairs.
-Send each entry once, in one request for each document, by `arc entry edit --file <file | -> --json`:
+person's own. When its `answer` has a `repair`, `order.entries` gives each entry that holds the name and its new `Work`
+line under `work.after`. Leave each entry with `work.after: null` or a conflict out of the request and include it in the
+ask. An entry with several such names gets one line with all their repairs. If there are edits, send each entry once,
+in one request for each document, by `arc entry edit --file <file | -> --json`:
 
 ```json
 {"schemaVersion":1,"entries":[
@@ -252,7 +253,8 @@ document is `personal-direction`. § 4 says what to do about a refusal or an ent
 
 **Then clear what has shipped,** without asking. Run `arc direction tidy --json` once: it goes through both documents
 and takes out each entry whose named design units have all shipped. When it exits 1, a document or an entry in it was
-not updated: take the remedy given there the same way, and run it again once that is done.
+not updated. Include a conflict that blocks tidy in the ask below. Handle other remedies as above, and run tidy again
+once they are done.
 
 **Ask once about the rest.** Read both documents again. When no flag is left and no `confirmation.due` is true, go on to
 § 7. Otherwise recommend an answer for each flag:
@@ -290,7 +292,8 @@ Carry out the answers in this order:
   document, with `as` and the person's reason. `decided` has no use here.
 - **Add** an entry with `arc route --to <direction> --under <outcome>`, the entry on stdin.
   `arc route --to <direction> --template` prints its shape, and `--before <id>` or `--after <id>` gives another place.
-- **Settle a conflict** in the document's file, as its remedy says.
+- **Settle a conflict** in the document's file, as its remedy says. Then check the names still flagged on that
+  document again, repair the entries that now have replacements as above, and run `arc direction tidy --json` again.
 - **Leave what they do not answer.** It comes up at the next housekeeping.
 
 The person's own order belongs to them. Show it to them, and unless they ask, put nothing from it in the project's

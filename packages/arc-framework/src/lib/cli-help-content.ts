@@ -262,7 +262,7 @@ export const COMMAND_HELP: Readonly<Record<string, HelpPage>> = {
       ["arc direction tidy --json", "Read the result as JSON"],
     ],
     notes: [
-      ["Which orders:", "The project's and your own, each in a write and with a result of its own, so one that cannot be updated does not hold up the other. Nobody else's order is read."],
+      ["Which orders:", "The project's and your own. Tidy takes no --personal. Each has a write and a result of its own, so one that cannot be updated does not hold up the other. Nobody else's order is read."],
       ["What goes:", "An entry goes when every design unit it names has shipped. Its removal is recorded as done with those names, and arc entry removals finds it later. "
         + "An outcome never leaves this way, nor does an entry that names no unit."],
       ["What stays:", "Every other entry that names work, each with the reason: a unit that has not shipped, or a name that is in doubt because it fits no unit, fits more than one, or belongs to a record that cannot be read. "
