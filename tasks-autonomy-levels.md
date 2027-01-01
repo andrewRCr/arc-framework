@@ -71,21 +71,13 @@ answers for each state D2.3 names.
 - _Goal:_ A grant holds every term the person's answer covers, and a build that cannot read one whole treats it as
   releasing nothing.
 
-- _Shape:_ One list of the terms, in `lib/autonomy/`, drives the confirmation's text and ID (Task 2.2), the comparison
-  (Task 1.6) and the start (Task 5.2). For each term it says what a change to it does, as D2.2 does. So no term is
-  compared without being shown, and none is shown with that left unsaid.
-
-    - The parser goes in `lib/store/kinds/autonomy/` and registers through `defineKindRegistration`. The fields are
-      D2.2's.
-    - `acts` admits `publish` and `review`. Task 5.5 adds `merge`.
-    - `store-ref-autonomy-records.test.ts` stores grants that hold only a level. This task gives the work item's a whole
-      one and Task 1.4 the entry's, and each short one stays as a write that is refused.
-    - Build `test-first` (one behavior at a time):
-        - a grant round-trips with every field, and its subject names the UID and the claim ID
-        - a missing field, an unknown member or a newer format version reads as unreadable and says to update, and never
-          throws
-        - a write at a version that has moved on re-reads, reports what it found and applies nothing
-        - no checkout has a file for it after a refresh or a full rebuild
+- _Outcome:_ `kinds/autonomy/` holds the grant's strict schema, its codec and its version-checked access. A read gives
+  the whole grant, or an unreadable one that says to update ARC, and never throws. A write that lost a race applies
+  nothing and returns the grant that stands. `GRANT_TERMS` (`lib/autonomy/terms.ts`) is the one list of terms, and a
+  test holds every stored member to it or to the list of members that are no term. Two terms stand outside
+  `coordinates`, since neither suspends: `passCeiling`, and `chosenReviewSource`, which is never compared. The concern
+  keeps each entry of the description with its version, since a description can hold several. A refresh did not settle
+  over a grant that only a newer build can read, and Task 1.1 repairs that.
 
 ### `[ ]` **1.3 Keep the autonomy log, and read from it what is owed — D2.1, D2.5**
 
@@ -223,6 +215,8 @@ _Mode:_ `slice` through Phase 4 — closes on one open Errand run under a grant 
         - The text is built from Task 1.2's list of terms and covers each point D2.8 names. The ID is a digest of the
           text, the terms and the current generation. Nothing pending is stored.
         - Titles, concerns and plans are quoted as data.
+        - A review source the person chose for this Errand is an input of the raise, since no record holds the choice. The
+          grant keeps it as `chosenReviewSource`.
         - Build `test-first` (one behavior at a time):
             - the text shows every term, and the reads the pass ceiling does not count
             - with review switched off it says in words that nobody will review the change
@@ -593,6 +587,9 @@ stops and goes on again after a review with findings, a suspension and a compact
     - `arc errand promote` refuses until every owed decision has its answer and the log says what was done about each
       reversal (Task 1.3). The promotion's batch (`writeReplacement`) also ends the grant and closes the log, which
       stays with the work item's UID under its new name.
+    - A rename, a decompose and a reconcile read every record of the work item, and refuse where one cannot be read
+      (`acquireLifecycleRecords`). A grant that only a newer build can read must not hold them up once the promotion has
+      ended it.
     - Build `test-first` (one behavior at a time):
         - a promotion refused with a decision owed, then made after its answer
         - one answer that reverses a decision and asks for the promotion gives no promotion, also where that session
