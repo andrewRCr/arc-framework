@@ -5195,8 +5195,8 @@ independent reader saw, depending on what happened first.
 - _Observation:_ where a stop names a fix, several checks each decide whether a criteria read is still owed, and they
   disagree. Each case was run end to end on a published singleton design unit.
     - A stop accepted after a criteria finding's fix was launched is recorded as `owner-accepted`, but
-      `arc review pre-publication` keeps the `criteria-read-unfinished` and `criteria-fix-read-owed` blockers. Accepted before the
-      launch, the same stop ends the read.
+      `arc review pre-publication` keeps the `criteria-read-unfinished` and `criteria-fix-read-owed` blockers.
+      Accepted before the launch, the same stop ends the read.
     - The design changed after publication, and the author marked it again alone, because the head had moved. A stop
       that names a finding's fix then ends the read the design owes, and the push is allowed. A check added at the
       launch misses the case where no launch follows the stop: `criteriaMarksBlockers` in `review-closure.ts` counts
