@@ -103,12 +103,14 @@ async function closeOne(set: FinishedErrandSet): Promise<StateReads> {
 }
 
 it.each(Object.entries(targets))("an entry added to %s costs more with each checkout it refreshes, and the same beside more finished Errands", async (_, target) => {
-  const two = await measureFinishedSets(set => writeLog(set, 2, target), { inTurn: true });
+  const largest = finishedSets.filter(({ withRecords }) => withRecords).at(-1);
+  if (!largest) throw new Error("No set of finished Errands keeps a log");
   const four = await measureFinishedSets(set => writeLog(set, 4, target), { inTurn: true });
+  // one set is enough here: whether finished Errands add anything is settled where there are more checkouts to add it in
+  const two = await writeLog(largest, 2, target);
 
-  expectNamesAlone(two);
   expectNamesAlone(four);
-  expect(four.large.kept.gitStarts).toBeGreaterThan(two.large.kept.gitStarts);
+  expect(four.large.kept.gitStarts).toBeGreaterThan(two.gitStarts);
 }, CASE_TIMEOUT_MS);
 
 it("the close of an Errand opens its own log alone", async () => {

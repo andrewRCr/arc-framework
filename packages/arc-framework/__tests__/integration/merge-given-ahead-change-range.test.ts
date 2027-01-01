@@ -107,11 +107,11 @@ it("lists a deleted file, and counts the lines it held", async () => {
   expect(await read(await commit("delete"))).toEqual({ kind: "read", paths: ["named/removed.ts"], size: known(7, 1) });
 });
 
-// each is the whole of Git's output, so a trim at either end of it would show. the index takes them on every platform,
-// where a file system may not.
+// each is the whole of Git's output, so a trim at either end of it would show. a file system may not take them, and Git
+// on Windows keeps such a name out of the index too unless told to, though a fetched commit can hold one.
 it.each([" leading.ts", "trailing.ts ", "\uFEFFmarked.ts"])("reads the path %j as it is", async path => {
   const { git, commit, read } = await repository();
-  await git("update-index", "--add", "--cacheinfo", `100644,${await git("rev-parse", "HEAD:root.txt")},${path}`);
+  await git("-c", "core.protectNTFS=false", "update-index", "--add", "--cacheinfo", `100644,${await git("rev-parse", "HEAD:root.txt")},${path}`);
   expect(await read(await commit("add"))).toMatchObject({ kind: "read", paths: [path] });
 });
 
