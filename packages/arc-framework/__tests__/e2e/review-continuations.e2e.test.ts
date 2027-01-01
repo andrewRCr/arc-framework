@@ -73,6 +73,7 @@ const SINGLETON_WALKED = [
 
 /** the continued arms a clean landing does not reach, by what it would take to reach them */
 const NOT_WALKED: Record<string, string[]> = {
+  "an approval given ahead, which the Errand's merge act walks in its own suite": ["review resolve act-ready / merge-given"],
   "a read that reports findings, and the response, approval and fix that follow": [
     "review local resume respond-to-findings / respond", "review reduce findings / respond",
     "review respond awaiting-approval / obtain-approval", "review respond ready-to-fix / apply-fix", "review respond settled / reduce",

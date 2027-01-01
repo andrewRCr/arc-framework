@@ -1,10 +1,15 @@
 /** what an Errand's merge act takes from the merge command, and what its result adds to its reading */
 import { readConfigSettings } from "../lib/config/status-reader.js";
 import { resolveIdentity } from "../lib/git/identity.js";
+import { readErrandLog } from "../lib/merge-word/errand-log-read.js";
+import { findStandingWord } from "../lib/merge-word/standing-word.js";
+import type { OwnerIdentity } from "../lib/store/index.js";
 import {
   describeBlockedErrandPlan, errandBaseReconcileCommand, finalPlanIsExact, type ErrandMergeFinalPlan,
 } from "../scripts/integration/errand-merge.js";
 import { createErrandMergeDependencies } from "../scripts/integration/errand-merge-composition.js";
+import { mergeAgain } from "../scripts/integration/errand-merge-host.js";
+import { GivenAheadMergeRequestSchema } from "../scripts/integration/errand-merge-word.js";
 import { describeCheckpointReconciliation } from "../scripts/integration/checkpoint-reconciliation-detail.js";
 import { IntegrationBindingChangedError } from "../scripts/integration/merge.js";
 import { hostAdmissionRefusalCorrection } from "../scripts/review-gate/change-request.js";
@@ -14,6 +19,7 @@ import { observeGhVehicleChecks } from "../scripts/review-gate/hosts/github/publ
 import type { ErrandMergeActReads, ErrandMergeDraft, ErrandMergePlan } from "../scripts/review-gate/runtime/errand-merge-act.js";
 import type { ReviewInvocationContext, ReviewInvocationInput } from "../scripts/review-gate/runtime/invocation.js";
 import { commandLine, type ReadingFacts } from "./command-result-reading.js";
+import { createErrandMergeWordReads } from "./errand-merge-word-reads.js";
 
 type AvailablePlan = Extract<ErrandMergeFinalPlan, { status: "available" }>;
 
@@ -58,9 +64,31 @@ function describeBlockedPlan({ baseOid, observation }: AvailablePlan, plan: Extr
   }
 }
 
-/** bind the merge command's plan and base merge, and the host's reads, to one checkout */
-export function createErrandMergeActReads(input: ReviewInvocationInput & ReviewInvocationContext,
-  runner: HostedProcessRunner = hostedGhRunner): ErrandMergeActReads {
+type ActCheckout = ReviewInvocationInput & ReviewInvocationContext;
+
+/**
+ * whether the Errand's log, as this clone holds it, may have an approval given ahead for this merge. a log that can't be
+ * read whole still says yes where nothing it shows rules the approval out, since the merge command then names the repair.
+ */
+async function mayGoByApproval({ cwd, exec, store, reads }: ActCheckout, { identity: errand, approvedTarget: target }: ErrandMergeDraft,
+  workItem: OwnerIdentity): Promise<boolean> {
+  try {
+    const identity = await (reads?.identity() ?? resolveIdentity({ exec }));
+    if (identity === null) return false;
+    // the command's own store pulls an ended item's history to read it, and the live one never does
+    const { log } = createErrandMergeWordReads({ cwd, exec, identity, store: reads?.live ?? store });
+    const { clone, content, observed } = await log({ ...errand, workItem });
+    const answer = findStandingWord({ log: readErrandLog(content), conflicted: (observed.expected?.conflicts ?? []).length > 0, clone,
+      merge: { head: target.headSha, branch: target.headRef, base: target.baseRef } });
+    return answer.status === "stands" || answer.status === "no-verdict" && answer.possible !== null;
+  } catch {
+    // the person can always be asked, so a log that can't be reached never holds up the act
+    return false;
+  }
+}
+
+/** bind the merge command's plan, its base merge and its merge by an approval given ahead, and the host's reads, to one checkout */
+export function createErrandMergeActReads(input: ActCheckout, runner: HostedProcessRunner = hostedGhRunner): ErrandMergeActReads {
   const { cwd, exec, store, reads, projectId } = input;
   return {
     readPlan: async ({ identity: { slug }, approvedTarget }) => {
@@ -80,6 +108,8 @@ export function createErrandMergeActReads(input: ReviewInvocationInput & ReviewI
     readChecks: target => observeGhVehicleChecks({ target, runner, delivery: false,
       readSettings: async () => (await readConfigSettings(cwd)).settings }),
     openHostPorts: publishedHead => createGhHostHoldPorts(runner, publishedHead),
+    mergeGivenAhead: async (draft, workItem) => await mayGoByApproval(input, draft, workItem)
+      ? mergeAgain({ submitted: GivenAheadMergeRequestSchema.parse({ ...draft, kind: "given-ahead" }) }) : null,
   };
 }
 

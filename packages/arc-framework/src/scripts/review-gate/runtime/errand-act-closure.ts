@@ -5,7 +5,6 @@ import { readConfigSettings } from "../../../lib/config/status-reader.js";
 import type { OwnerIdentity } from "../../../lib/store/identity.js";
 import type { GitExec } from "../../../lib/git/exec.js";
 import { ReviewOwnerSelectionError } from "../../../lib/store/kinds/review/errors.js";
-import { reviewContinuation } from "../core/review-continuation.js";
 import { MergeMethodSchema } from "../merge-method.js";
 import { changeRequestOpenContinuation, resolveChangeRequest, type ChangeRequestResolutionPort } from "../change-request.js";
 import { createGhChangeRequestResolutionPort } from "../hosts/github/change-request.js";
@@ -22,7 +21,7 @@ import { readReviewLaunchHead } from "./review-launch-source.js";
 import type { ReviewInvocationContext, ReviewInvocationInput } from "./invocation.js";
 import { StaleReviewTargetError } from "./review-policy-remedy.js";
 import { createReviewCompositionContext } from "./composition-context.js";
-import { answerErrandMergeAct, mergeMethodSupply, type ErrandMergeActReads, type ErrandMergeDraft } from "./errand-merge-act.js";
+import { answerErrandMergeAct, type ErrandMergeActReads, type ErrandMergeDraft } from "./errand-merge-act.js";
 import { projectLaterReviewStatus } from "../status-driver-refusal.js";
 import type { StandardReviewObligationProjection } from "../policy/standard-review-projection-schema.js";
 import type { ReviewStatusPolicyJudgment } from "../status-judgment.js";
@@ -131,13 +130,6 @@ export async function readErrandDifferenceRoute(input: Invocation & Pick<ReviewS
   const route = projectLaterReviewStatus({ ...input, target: { ...target, pullRequest }, published,
     sources, laterRead: "difference", route: { kind: "target", target } });
   return "reason" in route ? route : { ...route, comparison };
-}
-
-/** the Owner-approved merge of the Errand's exact head, with the method the merge-method resolver validates */
-function errandMergeContinuation(draft: ErrandMergeDraft) {
-  return reviewContinuation({ invariant: "Review is closed for the merge of this head, and the host allows it.",
-    correction: "With the Owner's approval, merge it", argv: ["arc", "errand", "merge", draft.identity.slug, "-", "--json"],
-    stdin: draft, supply: mergeMethodSupply(draft.approvedTarget.baseRef, ["mergeMethod"]) });
 }
 
 /**
@@ -250,13 +242,13 @@ export async function resolveErrandPushAct(input: Invocation, requested: Request
 /** answer a merge from everything its merge command reads before it would send it */
 export async function resolveErrandMergeAct(input: Invocation, requested: Request, reads: ErrandMergeActReads) {
   const opened = await openErrandAct(input, requested);
-  const { request, branch, headSha, settings, errand: { slug, claimId }, port } = opened;
+  const { request, branch, headSha, settings, owner, errand: { slug, claimId }, port } = opened;
   const baseRef = settings["branch.base"];
   const pullRequest = await checkActPullRequest(port, request, branch, baseRef);
   const draft: ErrandMergeDraft = { schemaVersion: 1,
     identity: { slug, claimId, branch, generation: `errand-v1/${slug}/${claimId}` },
     approvedTarget: { repository: request.target.repository, pullRequest, baseRef, headRef: branch, headSha }, lane: "reviewed" };
-  const answer = await answerErrandMergeAct({ request, draft, treeRoot: input.cwd,
+  const answer = await answerErrandMergeAct({ request, draft, workItem: owner, treeRoot: input.cwd,
     method: MergeMethodSchema.parse(settings["merge.strategy"]), mergeLock: settings["merge.lock"] === "draft" ? "draft" : "none" },
   reads, baseTipSha => readActClosure(opened, "merge", baseTipSha, { first: false, later: false }));
   if (answer.state === "target-moved") {
@@ -264,7 +256,5 @@ export async function resolveErrandMergeAct(input: Invocation, requested: Reques
     throw answer.headSha === headSha ? wrongErrand(answer.detail) : new StaleReviewTargetError(request.target, answer.headSha);
   }
   const facts = { ...actFacts(opened, "merge"), ...answer };
-  if (answer.state === "closure-open") return { ...facts, ...openClosureResult(answer.closure, opened) };
-  if (answer.state === "act-ready") return { ...facts, nextAction: "request-approval", continuation: errandMergeContinuation(draft) };
-  return facts;
+  return answer.state === "closure-open" ? { ...facts, ...openClosureResult(answer.closure, opened) } : facts;
 }

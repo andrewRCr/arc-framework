@@ -258,6 +258,17 @@ describe("the review continuation inventory", () => {
     expect(StandardReviewPolicyCommandRequestSchema.safeParse({ reviewTerms: terms }).success).toBe(false);
   });
 
+  it("names the merge itself where an approval given ahead may stand, with no part of it left to the caller", () => {
+    const [given, ...others] = commandResultArms(ReviewResolvePrintedEnvelopeSchema)
+      .filter(arm => armKey("arc review resolve", arm) === "arc review resolve act-ready / merge-given");
+    expect(given === undefined ? undefined : classify(given)).toBe("continued");
+    expect(others).toEqual([]);
+    const step = { invariant: "An approval was given ahead.", text: "Merge it.", argv: ["arc", "errand", "merge", "example", "-", "--json"], stdin: {} };
+    const continuation = given?.shape.continuation as z.ZodType;
+    expect(continuation.safeParse(step).success).toBe(true);
+    expect(continuation.safeParse({ ...step, supply: [{ path: ["mergeMethod"], detail: "The method." }] }).success).toBe(false);
+  });
+
   it("names the opening verb for a policy reservation and for each change-request resolution that needs one", () => {
     const continued = (command: string, schema: z.ZodType) => commandResultArms(schema)
       .filter(arm => names(arm, "continuation")).map(arm => armKey(command, arm));

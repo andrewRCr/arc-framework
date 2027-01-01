@@ -1,7 +1,10 @@
 /** ask to merge an Errand through the built CLI with a scripted GitHub, and run each command the answer prints */
-import { writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
+import { recordReferences } from "../../src/lib/store/identity.js";
+import { getOrCreateMachineId } from "../../src/lib/store/machine-id.js";
+import { errandLog, foreignEntry, MERGE_ENTRIES, withLogged } from "../fixtures/merge-word-log.js";
 import {
   approval, errand, merge, resolveArgv, reviewedPath, reviewRequest, scenarioTimeout, standardReview, type Fixture,
 } from "../helpers/errand-review-closure-e2e.js";
@@ -10,6 +13,7 @@ import type { MergeHold } from "../helpers/github-branch-rules.js";
 import { suppliedInput, type Continuation } from "../helpers/review-continuation-walk.js";
 import { additionalRead, attestRead, landOnBase, moveReviewBase, prepareRead, readResult } from "../helpers/review-closure-e2e.js";
 import { expectReading, withResultJson } from "../helpers/review-result-reading.js";
+import { readStoreRecord, seedStore } from "../helpers/store/seed-store.js";
 
 const sent = ["arc", ...resolveArgv];
 
@@ -261,4 +265,54 @@ it("prints the base merge for a reviewed head with two merge bases, once no othe
     overlappingReconcile: { plan: { rule: "ambiguous-merge-base", movement: "unknown" } } });
   await f.git("push", "origin", "HEAD");
   expect(await ask(f, merged.actualHead)).toMatchObject({ state: "act-ready", closure: { comparison: { kind: "carries" }, blockers: [] } });
+}, scenarioTimeout);
+
+/** keep logs for the Errand under this clone's own ID, each in place of the one before */
+async function errandLogs(f: Fixture) {
+  const clone = await getOrCreateMachineId({ commonGitDir: join(f.primary, ".git"), identity, fs: { readFile: path => readFile(path, "utf8") } });
+  const reference = recordReferences["work-item/autonomy-log"](f.owner), ending = { ...MERGE_ENTRIES.ending, clone };
+  const standing = errandLog(["1a2b3c4d", ending], ["4d5e6f70", { ...MERGE_ENTRIES.word, clone, head: f.head, branch: f.branch, endings: ["1a2b3c4d"] }]);
+  let stored = false;
+  const keep = async (content: string) => {
+    const expected = stored ? (await readStoreRecord(f.cwd, identity, reference)).version : null;
+    await seedStore(f.cwd, identity, [{ reference, content, expected }]);
+    stored = true;
+  };
+  return { ending, standing, keep };
+}
+
+it("hands over the merge that an approval given ahead covers, until the person is asked something else", async () => {
+  const f = await readyErrand(), log = await errandLogs(f);
+  const draft: MergeHold = { pull: { mergeable_state: "blocked", draft: true } };
+  const asked = await ask(f, f.head);
+  expect(asked, JSON.stringify(asked)).toMatchObject({ state: "act-ready", nextAction: "request-approval",
+    continuation: { supply: [{ path: ["mergeMethod"] }] } });
+  await f.host.hold(draft);
+  const held = await ask(f, f.head);
+  await f.host.hold({});
+
+  await log.keep(log.standing);
+  const given = await ask(f, f.head), request = { ...asked.continuation.stdin, kind: "given-ahead" };
+  expect(given, JSON.stringify(given)).toEqual({ ...asked, nextAction: "merge-given", continuation: {
+    invariant: expect.stringContaining("an approval given ahead"), text: expect.stringContaining("checks everything again"),
+    argv: asked.continuation.argv, stdin: request } });
+  expectReading(await f.cli(resolveArgv, askInput(f.head)), given, 0, "a merge given ahead");
+  const merging = await follow(f, given.continuation);
+  expect(merging, JSON.stringify(merging)).toMatchObject({ mode: "errand-merge", approvedTarget: request.approvedTarget });
+  // the request was taken and its approval found, so nothing the merge still names is about the approval
+  expect(merging.conditions.map(({ condition }: { condition: string }) => condition)).not.toContain("word");
+  await f.host.hold(draft);
+  expect(await ask(f, f.head)).toEqual(held);
+  await f.host.hold({});
+
+  // an entry a newer build wrote could stop the approval, so the merge command is the one to halt on it
+  await log.keep(`${log.standing}\n${foreignEntry("5e6f7081", '{"type":"stop","kind":"design"}')}`);
+  const unsure = await ask(f, f.head);
+  expect(unsure).toEqual(given);
+  expect(await follow(f, unsure.continuation)).toMatchObject({ state: "conditions-unread", nextAction: "retry",
+    conditions: [{ condition: "word", reason: "unknown-entry", repair: expect.any(String) }], continuation: { remedy: { stdin: request } } });
+
+  await log.keep(withLogged(log.standing, "5e6f7081", log.ending));
+  expect(await ask(f, f.head)).toEqual(asked);
+  expect(await f.host.merges()).toEqual([]);
 }, scenarioTimeout);

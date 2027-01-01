@@ -2,6 +2,7 @@
 import type { z } from "zod";
 import type { BaseMovement } from "../../../lib/git/base-drift-types.js";
 import type { Slug } from "../../../lib/kernel/schema/slug.js";
+import type { OwnerIdentity } from "../../../lib/store/identity.js";
 import { checksAwaitArgv } from "../change-request-continuations.js";
 import type { RequiredChecksObservationResult } from "../checks-await.js";
 import { reviewContinuation, type ReviewContinuation } from "../core/review-continuation.js";
@@ -45,12 +46,19 @@ export interface ErrandMergeActReads {
   baseMergeCommand(draft: ErrandMergeDraft, merge: ErrandBaseMerge): { argv: readonly string[]; stdin: object };
   readChecks(target: RequiredChecksObservationInput): Promise<RequiredChecksObservationResult>;
   openHostPorts(publishedHead: string): HostHoldPorts;
+  /**
+   * the merge by an approval given ahead, where the Errand's log may hold one for it, and null where a person has to be
+   * asked. it reads the log as this clone holds it, and a log it can't read is one of those cases and never a failure.
+   */
+  mergeGivenAhead(draft: ErrandMergeDraft, workItem: OwnerIdentity): Promise<{ argv: readonly string[]; stdin: object } | null>;
 }
 
 /** one merge act: the request to ask again, and the merge it asks about */
 export interface ErrandMergeAct {
   request: z.infer<typeof StandardReviewPolicyCommandRequestSchema>;
   draft: ErrandMergeDraft;
+  /** the Errand as the store names it, whose log is read */
+  workItem: OwnerIdentity;
   /** the Errand's checkout, which a release of the lock reads its readiness from */
   treeRoot: string;
   method: MergeMethod;
@@ -62,15 +70,20 @@ type MergeNotReady = Without<z.infer<typeof ErrandMergeNotReadySchema>,
   "schemaVersion" | "mode" | "diagnostics" | "errandAct" | "headSha" | "reviewTerms" | "closure"> & { closure?: ReviewClosure };
 type ClosedReview = { baseTipSha: string; closure: ReviewClosure };
 
-/** what the act answers, before the caller adds the Errand's own facts */
-export type ErrandMergeActAnswer =
+/** an answer that lets no merge through yet */
+type HeldMerge =
   | MergeNotReady
   | { state: "target-moved"; headSha: string; detail: string }
-  | ({ state: "closure-open" } & ClosedReview)
-  | ({ state: "act-ready"; verdict: HostMergeVerdict; note?: string } & ClosedReview);
+  | ({ state: "closure-open" } & ClosedReview);
+type ReadyMerge = { state: "act-ready"; verdict: HostMergeVerdict; note?: string } & ClosedReview;
+/** how a merge that nothing holds goes on: by an approval given ahead, or by the one to ask for */
+type MergeStep = { nextAction: "merge-given" | "request-approval"; continuation: ReviewContinuation };
+
+/** what the act answers, before the caller adds the Errand's own facts */
+export type ErrandMergeActAnswer = HeldMerge | (ReadyMerge & MergeStep);
 
 /** what the caller adds to a printed merge request before running it */
-export function mergeMethodSupply(baseRef: string, path: readonly string[]) {
+function mergeMethodSupply(baseRef: string, path: readonly string[]) {
   const resolver = mergeMethodResolveArgv("non-delivery", baseRef).map(renderRemedyArgument).join(" ");
   return [{ path: [...path], detail: `The method and policyFingerprint that \`${resolver}\` returns as validated.` }];
 }
@@ -140,7 +153,7 @@ type HostEvidence = Pick<HostStop, "verdict" | "findings" | "unread" | "otherRul
 
 /** the answer of the host, which was asked last */
 function answerHost(act: ErrandMergeAct, reads: ErrandMergeActReads, movement: BaseMovement, closed: ClosedReview,
-  outcome: HostMergeOutcome): ErrandMergeActAnswer {
+  outcome: HostMergeOutcome): HeldMerge | ReadyMerge {
   const state = "merge-not-ready";
   const { approvedTarget: target } = act.draft;
   if (outcome.outcome === "target-moved") {
@@ -167,6 +180,20 @@ function answerHost(act: ErrandMergeAct, reads: ErrandMergeActReads, movement: B
     case "retry": return { state, nextAction: "retry", reason: "host-pending", detail, ...evidence, continuation: recheck(act, detail) };
     case "stop": return answerStop(act, outcome, evidence);
   }
+}
+
+/** name the merge of this exact head. an approval given ahead is looked for only here, so no other answer pays for the read. */
+async function nameMerge({ draft, workItem }: ErrandMergeAct, reads: ErrandMergeActReads): Promise<MergeStep> {
+  const given = await reads.mergeGivenAhead(draft, workItem);
+  if (given !== null) {
+    return { nextAction: "merge-given", continuation: reviewContinuation({ ...given,
+      invariant: "Review is closed for the merge of this head, the host allows it, and the Errand's log holds an approval given ahead for it.",
+      correction: "The merge command pulls and checks everything again first. Run it" }) };
+  }
+  return { nextAction: "request-approval", continuation: reviewContinuation({
+    invariant: "Review is closed for the merge of this head, and the host allows it.",
+    correction: "With the Owner's approval, merge it", argv: ["arc", "errand", "merge", draft.identity.slug, "-", "--json"],
+    stdin: draft, supply: mergeMethodSupply(draft.approvedTarget.baseRef, ["mergeMethod"]) }) };
 }
 
 async function readHost({ draft, method, mergeLock }: ErrandMergeAct, headContainsBase: boolean | null,
@@ -208,5 +235,6 @@ export async function answerErrandMergeAct(act: ErrandMergeAct, reads: ErrandMer
   const open = openBeforeBaseMerge(closure);
   if (open !== undefined) return { state: "closure-open", baseTipSha, closure: open };
   if (plan.state !== "proceed") return { ...answerPlan(act, reads, plan), closure };
-  return answerHost(act, reads, plan.movement, { baseTipSha, closure }, await readHost(act, plan.headContainsBase, reads));
+  const answered = answerHost(act, reads, plan.movement, { baseTipSha, closure }, await readHost(act, plan.headContainsBase, reads));
+  return answered.state === "act-ready" ? { ...answered, ...await nameMerge(act, reads) } : answered;
 }

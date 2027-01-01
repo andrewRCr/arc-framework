@@ -3,8 +3,10 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { describeErrandMergePlan } from "../../../../../src/handlers/errand-merge-act.js";
+import { readCommandResult } from "../../../../../src/handlers/command-result-reading.js";
+import { describeErrandMergePlan, errandMergeActFacts } from "../../../../../src/handlers/errand-merge-act.js";
 import { SlugSchema } from "../../../../../src/lib/kernel/schema/slug.js";
+import { OwnerIdentitySchema } from "../../../../../src/lib/store/identity.js";
 import { ErrandBaseReconcileInputSchema, runErrandBaseReconcile } from "../../../../../src/scripts/integration/errand-base-reconcile.js";
 import { composeErrandFinalPlan } from "../../../../../src/scripts/integration/errand-merge-composition.js";
 import {
@@ -15,11 +17,11 @@ import { observeRequiredChecks, type RequiredCheck } from "../../../../../src/sc
 import type { HostHoldPorts } from "../../../../../src/scripts/review-gate/host-hold.js";
 import type { HostMergeReading } from "../../../../../src/scripts/review-gate/host-merge-verdict.js";
 import type { ReviewClosure } from "../../../../../src/scripts/review-gate/review-closure-schema.js";
-import { ErrandMergeNotReadySchema } from "../../../../../src/scripts/review-gate/review-resolve-envelope.js";
+import { ErrandMergeNotReadySchema, ReviewResolveCommandEnvelopeSchema } from "../../../../../src/scripts/review-gate/review-resolve-envelope.js";
 import {
   answerErrandMergeAct, type ErrandMergeAct, type ErrandMergeActAnswer, type ErrandMergeActReads, type ErrandMergeDraft,
 } from "../../../../../src/scripts/review-gate/runtime/errand-merge-act.js";
-import { assertSchemaAccepts } from "../../../../helpers/schema-assertion.js";
+import { assertSchemaAccepts, assertSchemaRefuses } from "../../../../helpers/schema-assertion.js";
 
 import { createReviewHarness } from "../../../../helpers/store/review-harness.js";
 import { scriptGitExec } from "../../../../helpers/git-exec-fake.js";
@@ -42,8 +44,10 @@ const request: ErrandMergeAct["request"] = {
     rubricVersion: "standard-review/v1", rubricDigest: `sha256:${"f".repeat(64)}` },
   target: { repository: "owner/repo", pullRequest: 42, headSha }, localCodeReaderUnavailable: true,
 };
-const act: ErrandMergeAct = { request, draft, treeRoot: "/checkout", method: "merge", mergeLock: "none" };
+const workItem = OwnerIdentitySchema.parse({ type: "work-item", name: "example" });
+const act: ErrandMergeAct = { request, draft, workItem, treeRoot: "/checkout", method: "merge", mergeLock: "none" };
 const again = { argv: ["arc", "review", "resolve", "-"], stdin: request };
+const mergeArgv = ["arc", "errand", "merge", "example", "-", "--json"];
 const settledReview: ReviewClosure = { blockers: [], retired: [], comparison: { kind: "carries" } };
 /** a head nothing was read at, which is settled only where review is off */
 const reviewOff: ReviewClosure = { blockers: [], retired: [], comparison: { kind: "none" } };
@@ -118,16 +122,22 @@ async function answer(scene: Scene = {}, changes: Partial<ErrandMergeAct> = {}, 
     readChecks: async target => observeRequiredChecks(target,
       { port: hostPorts(scene).checks, signal: new AbortController().signal, waitForFirstReport: async () => {} }),
     openHostPorts: () => hostPorts(scene),
+    mergeGivenAhead: async () => null,
     ...reads,
   }, async base => { bases.push(base); return scene.closure ?? settledReview; });
   return { answered, bases };
 }
 
-/** the same answer as the command prints it, with the facts every act result carries */
-function printed(answered: ErrandMergeActAnswer) {
-  return assertSchemaAccepts(ErrandMergeNotReadySchema, { schemaVersion: 1, mode: "review-resolve", diagnostics: [], errandAct: "merge", headSha,
+/** an answer with the facts every act result carries */
+function withFacts(answered: object) {
+  return { schemaVersion: 1, mode: "review-resolve", diagnostics: [], errandAct: "merge", headSha,
     reviewTerms: { sources: ["delegated-agent"], standardReview: { obligation: "required", count: 1, retrigger: "full-final" },
-      reads: { criteria: false, code: true }, afterApprovedFix: { read: "fresh", source: "read-source-rule" } }, ...answered });
+      reads: { criteria: false, code: true }, afterApprovedFix: { read: "fresh", source: "read-source-rule" } }, ...answered };
+}
+
+/** the same answer as the command prints it */
+function printed(answered: ErrandMergeActAnswer) {
+  return assertSchemaAccepts(ErrandMergeNotReadySchema, withFacts(answered));
 }
 
 /** a printed base merge's input, with the merge method its caller supplies */
@@ -361,7 +371,15 @@ describe("review, read at the plan's base", () => {
 
 describe("the host, asked last", () => {
   it("lets the ask through with the host's verdict", async () => {
-    expect((await answer()).answered).toEqual({ state: "act-ready", baseTipSha: baseOid, closure: settledReview, verdict: "allowed" });
+    const { answered } = await answer();
+    expect(answered).toEqual({ state: "act-ready", baseTipSha: baseOid, closure: settledReview, verdict: "allowed",
+      nextAction: "request-approval", continuation: {
+        invariant: "Review is closed for the merge of this head, and the host allows it.",
+        text: "Review is closed for the merge of this head, and the host allows it. With the Owner's approval, merge it with the carried stdin request, "
+          + "adding mergeMethod: `arc errand merge example - --json`.",
+        argv: mergeArgv, stdin: draft, supply: [{ path: ["mergeMethod"],
+          detail: "The method and policyFingerprint that `arc review merge-method resolve --base main` returns as validated." }] } });
+    assertSchemaAccepts(ReviewResolveCommandEnvelopeSchema, withFacts(answered));
   });
 
   it("lets the ask through for a draft the host allows only under the project's own draft lock", async () => {
@@ -469,6 +487,51 @@ describe("the host, asked last", () => {
   ] as const)("reports a moved target where the host answers about $name", async ({ actual, difference, head }) => {
     const reading = { state: "target-mismatch", difference, actual: { pullRequest: 42, headSha, baseRef: "main", ...actual } } as const;
     expect((await answer({ reading })).answered).toEqual({ state: "target-moved", headSha: head, detail: expect.any(String) });
+  });
+});
+
+describe("an approval given ahead", () => {
+  const given = { argv: mergeArgv, stdin: { ...draft, kind: "given-ahead" } };
+  const held: Partial<ErrandMergeActReads> = { mergeGivenAhead: async () => given };
+
+  const holds = "Review is closed for the merge of this head, the host allows it, and the Errand's log holds an approval given ahead for it.";
+  const checksAgain = "The merge command pulls and checks everything again first.";
+
+  it("hands the merge over whole, and says where it says what to do that the merge checks again", async () => {
+    const { answered } = await answer({ checks: [] }, {}, held);
+    expect(answered).toEqual({ state: "act-ready", baseTipSha: baseOid, closure: settledReview, verdict: "allowed", note: expect.any(String),
+      nextAction: "merge-given", continuation: { ...given, invariant: holds,
+        text: `${holds} ${checksAgain} Run it with the carried stdin request: \`arc errand merge example - --json\`.` } });
+    const result = assertSchemaAccepts(ReviewResolveCommandEnvelopeSchema, withFacts(answered));
+    const { stream, text } = readCommandResult(result, errandMergeActFacts);
+    expect(stream).toBe("stdout");
+    expect(text.split("\n")).toEqual([`act-ready: ${holds}`, "Host verdict: allowed", expect.stringMatching(/^Note: /u), "Next: merge-given",
+      `Remedy: ${checksAgain} Run it.`, `Run: printf '%s\\n' '${JSON.stringify(given.stdin)}' | arc errand merge example - --json`]);
+  });
+
+  it("leaves the session nothing to supply and nobody to ask", async () => {
+    const { answered } = await answer({}, {}, held), result = withFacts(answered);
+    const { continuation } = answered as Extract<ErrandMergeActAnswer, { state: "act-ready" }>;
+    for (const owed of [{ supply: [{ path: ["mergeMethod"], detail: "The method." }] }, { choiceCondition: "If the approver agrees." }]) {
+      assertSchemaRefuses(ReviewResolveCommandEnvelopeSchema, { ...result, continuation: { ...continuation, ...owed } });
+    }
+  });
+
+  it.each<{ name: string; scene: Scene; state: string }>([
+    { name: "a plan that can't be read", scene: { final: unavailablePlan }, state: "merge-not-ready" },
+    { name: "a base to merge in", scene: { final: overlapping }, state: "merge-not-ready" },
+    { name: "a conflict with the base", scene: { final: conflicting }, state: "merge-not-ready" },
+    { name: "an open review", scene: { closure: openReview }, state: "closure-open" },
+    { name: "a host that holds the merge", scene: { reading: verdicts.held, rules: { otherRules: ["required signatures"] } }, state: "merge-not-ready" },
+    { name: "a host still waiting for a check", scene: { reading: verdicts.held, checks: [running] }, state: "merge-not-ready" },
+    { name: "a host that wants the base in first", scene: { reading: verdicts.behind }, state: "merge-not-ready" },
+    { name: "a missing required review", scene: { reading: verdicts.held, review: "approval-required" }, state: "merge-not-ready" },
+    { name: "a pull request that moved", scene: { reading: { state: "target-mismatch", difference: "head",
+      actual: { pullRequest: 42, headSha: otherHead, baseRef: "main" } } }, state: "target-moved" },
+  ])("is not looked for beside $name, which is answered as it is without one", async ({ scene, state }) => {
+    const { answered } = await answer(scene, {}, { mergeGivenAhead: unasked("an approval given ahead") });
+    expect(answered).toMatchObject({ state });
+    expect(answered).toEqual((await answer(scene)).answered);
   });
 });
 

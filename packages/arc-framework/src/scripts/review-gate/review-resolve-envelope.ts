@@ -64,6 +64,11 @@ const MergeNotReadyShape = {
   continuation: ReviewContinuationSchema,
 };
 
+const HostAllowsShape = {
+  verdict: HostMergeVerdictSchema,
+  note: TextSchema.optional().describe("Where ARC's own check reading differs from the host's answer, or found no report"),
+};
+
 /** a merge its command would not send now, with what to do first */
 export const ErrandMergeNotReadySchema = z.discriminatedUnion("nextAction", [
   z.strictObject({
@@ -106,10 +111,14 @@ export const ReviewResolveCommandEnvelopeSchema = z.union([
   }),
   z.strictObject({
     ...ErrandActResultShape,
-    errandAct: z.literal("merge"), state: z.literal("act-ready"), nextAction: z.literal("request-approval"),
-    verdict: HostMergeVerdictSchema,
-    note: TextSchema.optional().describe("Where ARC's own check reading differs from the host's answer, or found no report"),
+    errandAct: z.literal("merge"), state: z.literal("act-ready"), nextAction: z.literal("request-approval"), ...HostAllowsShape,
     continuation: ReviewContinuationSchema.describe("The Owner-approved merge of this head"),
+  }),
+  z.strictObject({
+    ...ErrandActResultShape,
+    errandAct: z.literal("merge"), state: z.literal("act-ready"), nextAction: z.literal("merge-given"), ...HostAllowsShape,
+    // a plain remedy has no member the caller could be asked to add
+    continuation: SpineRemedySchema.describe("The merge of this head by an approval given ahead, which needs no ask"),
   }),
   ...ErrandMergeNotReadySchema.options,
   z.strictObject({
