@@ -34,21 +34,11 @@ cost test names every read that grows with finished logs.
 - _Goal:_ One rule, over a log and the merge being considered, says whether a word stands and, where none does, which
   part of the rule failed.
 
-    - It takes the parsed log, this clone's ID (`getOrCreateMachineId`) and the head, branch and base branch, and reads
-      nothing itself. `give`, the merge act and the merge command all go by it.
-    - It has a second answer for the merge act: whether the log holds a word for this head that nothing readable rules
-      out, where the log cannot be read whole.
-    - An entry that shows a grant is unknown to this build, so a log that holds one is never read whole. The check that
-      a log shows a grant is `autonomy-levels`' (its Task 4.2).
-    - Build `test-first` (one behavior at a time):
-        - a word stands where its clone, head, branch and base branch match and it lists every ending
-        - an ending it does not list stops it, whether that ending was written before it or after
-        - a word or an ending of another clone stops every word, and so does one of a second identity in the same
-          directory
-        - two words, where a later ask gave the second, leave only the second standing
-        - each way to fail is named on its own, and two at once are both named
-        - a log with an unknown entry, a malformed one or a listed ending that is missing gives no verdict, and says
-          whether a word for this head is still possible
+- _Outcome:_ `findStandingWord` in `src/lib/merge-word/standing-word.ts` gives the word that stands, every part of the
+  rule that failed, or no verdict with each cause and the word still possible. With several words it names what the
+  one nearest to standing failed. An ending that is missing counts only where a word that nothing else rules out lists
+  it, so an old word cannot hold up its log for good. Another clone's ending beside no word is named as well as the
+  missing word.
 
 ### `[x]` **1.3 Read the three settings from the base branch's copy — D2**
 
