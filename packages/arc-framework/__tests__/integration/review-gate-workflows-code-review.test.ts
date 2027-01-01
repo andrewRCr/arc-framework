@@ -210,7 +210,27 @@ describe("shared code-review workflow contracts", () => {
     expect(packaged).toMatch(softWrappedPattern(/Never\s+reconstruct\s+it\s+from\s+prose[\s\S]*invent\s+design-unit\s+state/iu));
     const settlement = packaged.slice(finalHead, integrationInterlock);
     expect(settlement).toMatch(softWrappedProse("Ask only on `act-ready / request-approval`. It prints the merge request"));
-    expect(settlement).toMatch(softWrappedProse("Fill in its `mergeMethod`"));
+    expect(settlement).toMatch(softWrappedProse("On `act-ready / merge-given`, the person approved this head ahead: take its request past the interlock"));
+  });
+
+  it("offers an Errand's merge ahead with each ask about it, and takes only an answer in words for one", async () => {
+    const [errand, review] = await Promise.all([
+      readRepositoryFile("packages/arc-framework/arc/system/workflows/arc/supplemental/run-errand.md"),
+      readRepositoryFile("packages/arc-framework/arc/system/methods/code-review.md"),
+    ]);
+    const ahead = sectionBetween(errand, "**A merge approved ahead.**", "**Extended errand");
+    expect(ahead).toMatch(softWrappedProse("is `true`, or this Errand was ever offered one"));
+    expect(ahead).toContain("arc errand merge-word ask <slug> --at <change-gate | findings | author-check | other> --json");
+    expect(ahead).toMatch(softWrappedProse("before any ask about the Errand, [code-review][code-findings-round]'s included, or result that stops for the person"));
+    expect(ahead).toMatch(softWrappedProse("Skip it for a stop that only holds a commit or push, one whose own step merges the base in, and a wait that ends `pending / await`"));
+    expect(ahead).toMatch(softWrappedProse("show `offerText` unchanged with the ask; on a failure, repair that first"));
+    expect(ahead).toMatch(softWrappedProse("Only an answer that gives the merge in words, as `yes, and merge` does, leads to the printed `give` step"));
+    expect(ahead).toContain("arc errand merge-word withdraw <slug> --json");
+
+    const terminal = sectionBetween(errand, "6. **Run the approved terminal operation.**", "7. **Leave");
+    expect(terminal).toMatch(softWrappedProse("A `given-ahead` request's `request-approval` takes its printed step instead, then Step 5's ask"));
+    const steps = sectionBetween(review, "### Following a printed step", "### ");
+    expect(steps).toMatch(softWrappedProse("Publication and the merge keep their asks whatever a result prints, but for a printed `merge-given`"));
   });
 
   it("surfaces exact-head CI failures while a hosted review remains pending", async () => {

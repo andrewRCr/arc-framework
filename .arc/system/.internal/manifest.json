@@ -386,7 +386,7 @@
     },
     "system/methods/code-review.md": {
       "classification": "Configurable",
-      "pristine_hash": "a49c709201818f2164f527d6c137593c7705d642b9dfbfedbe1991ee8e5ac40c"
+      "pristine_hash": "a5a7e65c70635157ac2d1b7b9d22595899b0aba3ee0df5ede0d3e62caafb3ee4"
     },
     "system/methods/commit-footer.md": {
       "classification": "Configurable",
@@ -630,7 +630,7 @@
     },
     "system/workflows/arc/supplemental/run-errand.md": {
       "classification": "Framework",
-      "pristine_hash": "41d380500d0df3086c2f706530afe2ab51323dc77fe52b59cedd569744fde5d6"
+      "pristine_hash": "c71823e8805e65938e371b395802f062005a79f3d24ff3b7f5092e7239d0ac0a"
     },
     "system/workflows/arc/supplemental/setup-release-wrapper.md": {
       "classification": "Framework",

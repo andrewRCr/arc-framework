@@ -127,6 +127,14 @@ session at that checkout and stop before execution.
 Honor the [Review-Increment Invariant][dev-rules-arc]: each review increment's change **accumulates uncommitted**, is
 **reviewed once at its gate**, and is committed only **after** approval.
 
+**A merge approved ahead.** Where this checkout's `merge.given_ahead` is `true`, or this Errand was ever offered one,
+run `arc errand merge-word ask <slug> --at <change-gate | findings | author-check | other> --json` before any ask about
+the Errand, [code-review][code-findings-round]'s included, or result that stops for the person. Skip it for a stop that
+only holds a commit or push, one whose own step merges the base in, and a wait that ends `pending / await`. On
+`offered`, show `offerText` unchanged with the ask; on a failure, repair that first. Only an answer that gives the merge
+in words, as `yes, and merge` does, leads to the printed `give` step, run when its text says. To take it back, run
+`arc errand merge-word withdraw <slug> --json`.
+
 **Extended errand (the exception).** A _determinate_ concern too large to review in one window may be staged into a
 **bounded few in-session passes** — but only when it crosses **neither floor** (no design to author, no durable
 cross-session plan). Propose the split and get approval first; then run each pass as its own increment, tracked
@@ -349,19 +357,16 @@ pass for the same content counts. Save each result as it arrives, for [the landi
 
 5. **Settle the final head.** First run `arc review merge-method resolve --base <branch>` for the target branch. On
    `blocked / stop`, show the approver the printed instructions and stop. Only a person adds a pull request to a merge
-   queue or marks it ready on GitHub, here and below. On `validated / use-method`, keep the `method` and
-   `policyFingerprint`. Send the request with `"errandAct": "merge"` to `arc review resolve - --json`.
+   queue or marks it ready on GitHub, here and below. Otherwise send the request with `"errandAct": "merge"` to
+   `arc review resolve - --json`.
 
    An Errand is exempt from design-unit composition products. **Never infer that exemption from absent or malformed
    design-unit state** · `[invariant]`; a missing or contradictory Errand identity stops.
 
-   On `closure-open / finish-review`, follow Step 3's review instructions.
-
    On `merge-not-ready`, follow its action.
 
-   - `reconcile-base`, `reconcile-regenerable`, or `stop` with a base-merge command: fill in `mergeMethod` as its
-     `supply` directs, using the resolved method and fingerprint. Run the printed command without a merge approval.
-     Follow Step 6's base-merge results. A hand-resolved conflict takes Step 3's interlock before its commit.
+   - `reconcile-base`, `reconcile-regenerable`, or `stop` with a base-merge command: run the printed command without a
+     merge approval. Follow Step 6's base-merge results.
    - `await`: run the printed `--for-merge` wait, then send the merge act again using its `retry`. If the wait ends
      with a check still unfinished, show the approver its printed instructions and stop.
    - `retry`: send the merge act again using its continuation.
@@ -372,25 +377,23 @@ pass for the same content counts. Save each result as it arrives, for [the landi
    Inspect the pull request's unresolved conversations before the ask. Obtain Owner direction before dismissing a review
    that requested changes, requesting another from its author, or settling a thread outside ARC's own review. To dismiss
    a review service's review, pass `{ "schemaVersion": 1, "target": <target>, "review": <blocking review> }` to
-   `arc review hosted dismiss - --json`. Use the exact `{ repository, pullRequest, headSha }` target and the entry from
-   the finding's `blockingReviews` unchanged. The command refuses a person's review or one whose service still has an
-   unresolved thread.
+   `arc review hosted dismiss - --json`. Use the exact target and the finding's `blockingReviews` entry unchanged. The
+   command refuses a person's review or one whose service still has an unresolved thread.
 
-   Ask only on `act-ready / request-approval`. It prints the merge request for the exact claim, pull request, and head.
-   It reports the last observed base as `baseTipSha`. After any wait, retry or cleared stop, resolve the merge method
-   again first. Fill in its `mergeMethod` as its `supply` directs.
+   On `act-ready / merge-given`, the person approved this head ahead: take its request past the interlock to Step 6. Ask
+   only on `act-ready / request-approval`. It prints the merge request for the exact claim, pull request, and head. It
+   reports the last observed base as `baseTipSha`.
 
 > [!IMPORTANT]
 > `integration-interlock`: Stop after the exact Errand merge request is settled. Surface the request, exact head,
 > verification, approved responses already performed, proposed final dispositions, and base freshness. Show
-> the act's verdict and any note. Name the last observed base OID as freshness evidence and describe any overlap from
-> the base merge. Required checks cover the approved head unless the host supplies a stronger currency guarantee. The
-> base can still move during the host's merge call. State that completed responses are not re-approved at this gate. Say
-> what review covered: a clean result, review off, or the risk the Owner accepted, which is never a clean result. Under
-> an accepted stop, later findings stay outside ARC's review. Approval covers the exact request and its bounded wait. It
-> applies remaining dispositions and channel settlement, releases the draft lock, and authorizes the exact-head merge. A
-> redirect may select another complete review pass or release-only for asynchronous host review or later manual merge.
-> Close with `Approve (or redirect)?`.
+> the act's verdict and any note. Name the last observed base OID as freshness evidence; it can still move. Describe any
+> overlap from the base merge. State that completed responses are not re-approved at this gate. Say what review covered:
+> a clean result, review off, or the risk the Owner accepted, which is never a clean result. Under an accepted stop,
+> later findings stay outside ARC's review. Approval covers the exact request and its bounded wait. It applies remaining
+> dispositions and channel settlement, releases the draft lock, and authorizes the exact-head merge. A redirect may
+> select another complete review pass or release-only for asynchronous host review or later manual merge. Close with
+> `Approve (or redirect)?`.
 
 **Another complete pass** is recorded with
 `arc review status --target <targetRef> --additional-pass '<authorization>' --json`. Pass
@@ -406,9 +409,9 @@ composes `releaseRequest` with `schemaVersion: 1`, the absolute checkout path as
 `target: { repository, pullRequest, headSha }`, and the strict Errand identity as
 `vehicle: { kind: "errand", slug }`. Pass `releaseRequest` as JSON stdin to `arc merge lock release -` and stop after
 `released / proceed` or `no-lock / none`; `blocked / stop` renders its typed reason and stops.
-This separate operation authorizes no merge. Otherwise, continue to the terminal operation.
+This separate operation authorizes no merge.
 
-6. **Run the approved terminal operation.** Use the project's bounded wait defaults.
+6. **Run the approved terminal operation.**
 
    ```bash
    arc review checks await \
@@ -427,11 +430,10 @@ This separate operation authorizes no merge. Otherwise, continue to the terminal
 
    - `merged / complete` enters Complete.
    - A merge `retry` keeps the approval. Clear the reported condition and run the printed command. For
-     `review-closure-open`, finish the review by Step 2 or 4 first. For `merged / retry`, the continuation closes
-     the landed Errand. If the printed command restores the draft lock, run the merge again with the same request
-     after it, even if the lock command refuses.
+     `review-closure-open`, finish the review by Step 2 or 4 first.
    - `invalidated / request-approval` ends the approval. If the change it names is undone, such as a target branch put
      back, send the same request again. Otherwise return to Step 5 for a fresh request and approval.
+   - A `given-ahead` request's `request-approval` takes its printed step instead, then Step 5's ask.
    - `reconcile-base`, `reconcile-regenerable`, and `conflict / stop` with a `continuation` of kind `remedy` invoke
      the supplied remedy to merge the base locally. Take the merged head back to Step 5 for fresh approval.
    - Other stops surface their explanation and end the attempt.

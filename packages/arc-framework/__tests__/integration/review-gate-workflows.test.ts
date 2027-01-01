@@ -625,8 +625,7 @@ describe("trusted review-gate workflows", () => {
     expect(terminal).toMatch(softWrappedPattern(/merge-method resolve --base[\s\S]*blocked \/ stop[\s\S]*merge\s+queue[\s\S]*"errandAct": "merge"/u));
     expect(terminal).toMatch(softWrappedProse("show the approver the printed instructions and stop"));
     expect(terminal).toMatch(softWrappedProse("Only a person adds a pull request to a merge queue or marks it ready on GitHub"));
-    expect(terminal).toMatch(softWrappedProse("After any wait, retry or cleared stop, resolve the merge method again first"));
-    expect(terminal).toMatch(softWrappedProse("Run the printed command without a merge approval"));
+    expect(terminal).toMatch(softWrappedProse("run the printed command without a merge approval"));
     expect(terminal).toMatch(softWrappedProse("run the printed `--for-merge` wait, then send the merge act again"));
     expect(terminal).toMatch(softWrappedProse("Run it only on the approver's direction"));
     expect(terminal).toMatch(softWrappedProse("Approval covers the exact request and its bounded wait"));
@@ -634,7 +633,6 @@ describe("trusted review-gate workflows", () => {
     expect(terminal).toMatch(softWrappedProse("Otherwise keep the approved request"));
     expect(terminal).toMatch(softWrappedProse("Step 5's merge act can offer to lift the draft lock"));
     expect(terminal).toMatch(softWrappedProse("A merge `retry` keeps the approval"));
-    expect(terminal).toMatch(softWrappedProse("after it, even if the lock command refuses"));
     expect(terminal).toMatch(/reconcile-base[\s\S]*reconcile-regenerable[\s\S]*supplied\s+remedy/iu);
     expect(terminal).toMatch(softWrappedPattern(
       /invalidated\s+\/\s+request-approval[\s\S]*is\s+undone[\s\S]*same\s+request\s+again[\s\S]*fresh\s+request\s+and\s+approval/iu,

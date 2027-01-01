@@ -60,13 +60,14 @@ the flag.
 
 - `continuation` is the step, and `remedy` a refusal's or a blocked result's step. Run its `argv` with its whole
   `stdin`.
-- `supply` lists what only you can add. Set each member at its `path` and change nothing else.
-- `awaits` names the Owner's decision the step records. Obtain it first.
+- `supply` lists what only you can add. Set each at its `path`, and change nothing else.
+- `awaits` names the Owner's decision the step records. Get it first.
 - `reference` names the ask or fix round the step answers, and its `lifetime` says what ends it.
 - `retry` is the return once the step is done. Where its text offers another choice instead, the Owner picks.
 - `findingsRemedy` replaces `remedy` when the criteria read that returned has findings.
-- **A step that names its own command** has a condition to meet first. Do what its text says, then run it.
-- **No `awaits` is no approval.** Publication and the merge keep their asks whatever a result prints.
+- **A step that names its own command** has a condition: meet it, then run it.
+- **No `awaits` is no approval.** Publication and the merge keep their asks whatever a result prints, but for a printed
+  `merge-given`.
 - **A hosted request or await,** printed or in a status `action`, goes whole by [hosted await and
   settlement][hosted-await]. Where a result names a held pass and no request, take one from `arc review status` or
   `arc review resolve`. Await a request already sent by its handle.

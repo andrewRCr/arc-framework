@@ -136,8 +136,7 @@ describe("evidence applicability workflow fire-points", () => {
     expect(occurrences(terminal, "arc merge lock release -")).toBe(1);
     expect(terminal).not.toContain("applicability");
     expect(terminal).toMatch(softWrappedPattern(/`baseTipSha`[\s\S]*last\s+observed\s+base\s+OID/iu));
-    expect(terminal).toMatch(softWrappedPattern(/required\s+checks\s+cover\s+the\s+approved\s+head[\s\S]*base\s+can\s+still\s+move/iu));
-    expect(terminal).toMatch(softWrappedProse("Name the last observed base OID as freshness evidence"));
+    expect(terminal).toMatch(softWrappedProse("Name the last observed base OID as freshness evidence; it can still move"));
   });
 
   it("dispatches the coordinate-bound currentness remedy returned by terminal integration", async () => {
