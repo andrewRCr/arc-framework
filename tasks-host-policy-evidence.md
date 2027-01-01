@@ -408,11 +408,13 @@ repository and for one that can merge.
   version, so an earlier edit would call for another launch and new marks. Name this in the verification report, since
   `validate-criteria.md` closes the rows when verification succeeds.
 
-- _Quality gates:_ At `44fb5b0598`, the merge gate passed: 11 checks passed and 12 were reused. Seven CI-only checks were
-  not selected and run on the pull request. The 10 end-to-end files this change edits passed (263 tests), and so did its
-  10 integration files (215 tests). Two complete code reviews ran, `independent`, and found 8 and then 5 major problems.
-  All 13 were fixed. Each round of fixes was then read, and the two reads of the later fixes left nothing above minor.
-  Review ended on an accepted stop, without a third complete review.
+- _Quality gates:_ At `44fb5b0598`, the merge gate passed: 11 checks passed and 12 were reused. Six CI-only checks run on
+  the pull request instead, and one more was not selected because its inputs are unchanged. The 10 end-to-end files this
+  change edits passed (263 tests), and so did its 10 integration files (215 tests). Two complete code reviews ran,
+  `independent`, and found 8 and then 5 major problems, counting findings that share a cause once. All 13 were fixed.
+  The second complete review read the first round's fixes, and two more `independent` reads covered the later ones. The
+  first of those, with its criteria read, graded six findings major. Each was verified at source as minor, and the last
+  read found one minor point. Review ended on an accepted stop, without a third complete review.
 
 - _Success criteria:_ 19 criteria, all met, three with a deviation. The author marked them at `44fb5b0598`. The
   `independent` criteria reads disagreed on the first and the fourth:
