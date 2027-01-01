@@ -33,19 +33,16 @@ export function optionalReviewStatusJudgment(
 }
 
 /** a settled review's detail, which says who did it when the caller named another source */
-export function settledReviewDetail(detail: string, settledBy: string | undefined, namedSource: string | undefined,
-  inStack = false): string {
-  if (namedSource === undefined || settledBy === undefined || settledBy === namedSource) return detail;
-  const note = `${detail} \`${settledBy}\` did this review, and naming \`${namedSource}\` does not reopen it.`;
-  // a stack refuses an extra review by a source listed ahead of the one that did it, so none is suggested there
-  return inStack ? note : `${note} For an extra review, add \`--additional-pass\`.`;
+export function settledReviewDetail(detail: string, settledBy: string | undefined, namedSource: string | undefined): string {
+  return namedSource === undefined || settledBy === undefined || settledBy === namedSource ? detail
+    : `${detail} \`${settledBy}\` did this review, and naming \`${namedSource}\` does not reopen it.`;
 }
 
-/** a settled stack's detail, which lists the pull requests that the named source did not review */
+/** a settled stack's detail, which lists the pull requests whose review a source other than the named one settled */
 export function settledStackDetail(detail: string, reviews: readonly { readonly pullRequest: number; readonly settledBy?: string }[],
   namedSource: string | undefined): string {
   const others = reviews.filter(({ settledBy }) => settledBy !== undefined && settledBy !== namedSource);
   return namedSource === undefined || others.length === 0 ? detail
-    : `${detail} \`${namedSource}\` did not review ${others.map(({ pullRequest }) => `#${pullRequest}`).join(", ")}, `
-      + "and naming it does not reopen a settled review.";
+    : `${detail} Another source settled the review of ${others.map(({ pullRequest }) => `#${pullRequest}`).join(", ")}, `
+      + `and naming \`${namedSource}\` does not reopen it.`;
 }

@@ -23,7 +23,7 @@ import type { HostedReservationDischarge, HostedReservationDischargeReader } fro
 import { createSingletonStandardReviewReservation, type StandardReviewReservationV1 } from "./policy/integration-boundary-locus.js";
 import { isOwedCompletePassBlocker, readOwedCompletePass, type OwedCompletePass } from "./runtime/owed-complete-pass.js";
 import { composeSingletonReviewObligation, type RoutedReviewObligation } from "./status.js";
-import type { ReviewStatusPolicyJudgment } from "./status-judgment.js";
+import { settledReviewDetail, type ReviewStatusPolicyJudgment } from "./status-judgment.js";
 import { readHeldAdditionalPass } from "../../lib/store/kinds/review/decision/held-additional-pass.js";
 import { composeNativePublishedStatusGrants } from "./runtime/native-published-status-grants.js";
 import { projectAcceptedStopStatus, readAcceptedStopComparison } from "./runtime/accepted-stop-policy.js";
@@ -145,7 +145,6 @@ export async function composePublishedSingletonReview(options: PublishedSingleto
   if (coverageRefusal !== null) return coverageRefusal;
   return composeSingletonReviewObligation({
     statusRoute: input.statusRoute,
-    namedSource: input.judgment?.sourceId,
     discharge,
     applicabilityContext,
     ...(request === undefined ? {} : { request }),
@@ -164,6 +163,8 @@ async function readSingletonStatusDischarge(options: PublishedSingletonInput) {
     approvedHead: target.headSha,
     changeRequest: { repository: target.repository, pullRequest: target.pullRequest },
     candidate: input.record,
+    ...(input.judgment?.sourceId === undefined ? {}
+      : { invocation: { mode: "force" as const, sourceId: input.judgment.sourceId } }),
   };
   const discharge = await readDischarge(dischargeInput);
   input.judgment = await composeNativePublishedStatusGrants({ ...input, requestedCoverage: discharge.requestCoverage });
@@ -275,7 +276,8 @@ export async function readHeadBoundSingletonStatus(input: ReviewInvocationInput 
   const reservation = boundary.reservation ?? reserveOwedPass(input, heldPass ?? owedPass);
   if (reservation === null) {
     return await readSingletonClosureIntervention(input, blocker)
-      ?? projectStatusClosure(blocker, { state: "settled", detail: "No hosted review was reserved across publication." }, "singleton");
+      ?? projectStatusClosure(blocker, { state: "settled", detail: settledReviewDetail("No hosted review was reserved across publication.",
+        closureStatus.creditedSource, input.judgment?.sourceId) }, "singleton");
   }
   return readReservedHeadStatus(input, reservation, closureStatus);
 }
@@ -406,7 +408,8 @@ async function readSingletonLaterStatus(input: Parameters<typeof readHeadBoundSi
     const coordinates = { cwd: input.cwd, store: bound.store, owner: input.workItem, closure, headSha };
     const owedPass = await readOwedCompletePass(coordinates);
     const heldPass = input.boundary.reservation === null ? await readHeldSingletonPass(coordinates) : undefined;
-    return { owedPass, heldPass, blocker: blocker ?? closure.blockers[0], owedRead: closure.owedOnPullRequest,
+    return { creditedSource: closure.creditedLook?.sourceId, owedPass, heldPass, blocker: blocker ?? closure.blockers[0],
+      owedRead: closure.owedOnPullRequest,
       owesLaterRead: !otherwiseBlocked && owesLaterReadOnPullRequest(closure, headSha) };
   }
   const passes = await createReviewCompositionContext(input).family.ports.inFlight.nativeFacts?.readLaunchedPassProgress?.();
@@ -417,6 +420,7 @@ async function readSingletonLaterStatus(input: Parameters<typeof readHeadBoundSi
 }
 
 type SingletonLaterStatus = {
+  creditedSource?: string;
   later?: RoutedReviewObligation; owedRead?: OwedPullRequestRead; owesLaterRead?: boolean; owedPass?: OwedCompletePass;
   heldPass?: OwedCompletePass; blocker?: ReviewClosure["blockers"][number];
 };

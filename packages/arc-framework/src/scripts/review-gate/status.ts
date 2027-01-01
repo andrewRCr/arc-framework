@@ -859,7 +859,7 @@ export function composeDeliveryReviewObligation(input: {
       vehicle: target.vehicle,
       state: discharge.discharged ? "discharged" as const : "outstanding" as const,
       detail: discharge.discharged
-        ? settledReviewDetail(discharge.detail, discharge.settledBy, input.requestInvocation?.sourceId, true) : discharge.detail,
+        ? settledReviewDetail(discharge.detail, discharge.settledBy, input.requestInvocation?.sourceId) : discharge.detail,
       progress: {
         completedPasses: discharge.completedPasses,
         completePasses: discharge.completePasses,

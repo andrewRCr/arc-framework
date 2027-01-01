@@ -577,7 +577,7 @@ function outstandingReadBasis(closure?: ReviewClosure): "fix" | "difference" | u
 
 function creditedClosureLook(comparison: NonNullable<ReviewClosure["comparison"]>, outcome?: ReviewOutcome): ReviewClosure["creditedLook"] {
   return comparison.kind === "carries" && outcome !== undefined
-    ? { producerId: outcome.attemptId, headSha: outcome.target.headSha } : undefined;
+    ? { producerId: outcome.attemptId, headSha: outcome.target.headSha, sourceId: outcome.source.sourceId } : undefined;
 }
 
 function hostedReviewOwedAfterPublication(input: ClosureInput, headSha: string, sources: readonly string[]): boolean {
