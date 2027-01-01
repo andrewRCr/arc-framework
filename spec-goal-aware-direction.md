@@ -725,8 +725,8 @@ A person writes these documents. ARC changes one by itself in three cases and no
 - **The act comes first.** ARC changes a document after the landing, the rename or the split has been stored, in a write
   of its own to that document's ref. It is never part of the act's own batch, because a batch gives one provenance to
   every ref it changes (`prepareRefCommits`) and fails as one.
-- **It lands only while the records it was decided from still stand** (A6). ARC reads the document as it stands then, and
-  what the change rests on beside it: which units are open, and what a name means. The write names the state of the
+- **It lands only while the records it was decided from still stand** (A6). ARC reads the document as it stands then,
+  and what the change rests on beside it: which units are open, and what a name means. The write names the state of the
   store at that moment. The store compares it under its own lock and refuses the write when the document or any other
   record has changed since. ARC then looks and decides again, three times in all (`runDecision`). Looking again reads
   open units only (`openWork`), and by its UID a unit that was open before, so it never grows with finished work.
