@@ -6,6 +6,7 @@ import { unreadRecordRemedy } from "../store/unread-record-remedy.js";
 import { approvesCommit, type LineCommit } from "./commit-approval.js";
 import { decideAutonomyRelease, type LevelRuleFacts, type RELEASE_COMMANDS_ALWAYS_ON, type SettingHold } from "./level-rule.js";
 import type { AutonomyLogFacts } from "./log-reading.js";
+import { findMergeHold, type MergeHold } from "./merge-release.js";
 import { BRING_THE_RUN_HERE } from "./run-refusal.js";
 import type { AutonomyStanding } from "./standing.js";
 
@@ -40,7 +41,7 @@ export interface ActRequest<Act extends AutonomyAct = AutonomyAct> {
 }
 
 /** why an act can't go ahead. a store's own refusal keeps its code */
-export type ActRefusalReason = "log-unreadable" | "stop-unanswered" | "approval-not-taken" | "decision-owed" | "change-gate-owed" | "no-grant" | "other-clone" | "grant-suspended"
+export type ActRefusalReason = "log-unreadable" | "stop-unanswered" | "approval-not-taken" | MergeHold["reason"] | "change-gate-owed" | "no-grant" | "other-clone" | "grant-suspended"
   | "grant-in-conflict" | "grant-unreadable" | "generation-missing" | "generation-not-in-force" | "act-not-listed" | "held" | "never-released"
   | "records-changed" | "entry-refused" | StoreRefusal["code"];
 
@@ -94,7 +95,7 @@ export function settleAct(request: ActRequest, evidence: ActEvidence, alwaysOn: 
     + `that this version of ARC does not know: ${owed.unknown.map(({ id }) => id ?? "one with no ID").join(", ")}.`, { text: unreadRecordRemedy("the autonomy log") });
   const stops = settleStops(request, evidence.log, owed, alwaysOn);
   if ("outcome" in stops) return stops;
-  return (act.kind === "merge" ? settleMerge(act, owed) : null) ?? settleStanding(request, evidence, stops.approval);
+  return (act.kind === "merge" ? settleMerge(act, evidence) : null) ?? settleStanding(request, evidence, stops.approval);
 }
 
 /** refuse while a stop has no answer, apart from a commit's own stop whose approval came with the call */
@@ -119,11 +120,11 @@ function findOwnStops(log: string | null, act: AutonomyAct): LoggedEntry<Autonom
 /**
  * settle what only a merge owes, whatever has become of the grant. no level releases a merge, so whatever does release one
  * belongs here, before any grant is asked about
- * @returns the refusal, or null where nothing here decides the merge
+ * @returns the refusal, or null where nothing here holds the merge
  */
-function settleMerge(act: AutonomyAct, { owedDecisions: owed }: AutonomyLogFacts): SettledAct | null {
-  return owed.length === 0 ? null : refuseAct(act, "decision-owed", `${owed.length === 1 ? "A provisional decision has" : `${owed.length} provisional decisions have`} no answer: ${owed.map(({ id }) => id).join(", ")}.`,
-    { text: `Log the person's word on ${owed.length === 1 ? "it" : "each"} with arc autonomy answer, then retry.` });
+function settleMerge(act: Extract<AutonomyAct, { readonly kind: "merge" }>, { grant, log }: ActEvidence): ActRefusal | null {
+  const hold = findMergeHold(log, act.target, grant.status !== "none");
+  return hold === null ? null : refuseAct(act, hold.reason, hold.condition, hold.remedy);
 }
 
 const NO_GRANT = { "no-record": "This Errand has no grant", ended: "This Errand's grant has ended", "claim-not-live": "No open Errand has the claim that the grant was given for" } as const;
@@ -168,7 +169,8 @@ export function refuseByGrant({ act }: ActRequest, { grant, approval }: Extract<
   if (listed !== undefined && !grant.acts.includes(listed)) return refuseAct(act, "act-not-listed", `The grant hands over ${grant.acts.join(" and ")}, and not ${listed}.`,
     { text: "Ask the boundary. Only a new grant, whose text lists the act, hands it over." });
   const decision = decideAutonomyRelease(act.kind, { ...settings, level: grant.level }, alwaysOn);
-  if (decision.state === "released") return null;
+  // a merge that got this far has its own logged approval, which is all that ever releases one
+  if (decision.state === "released" || act.kind === "merge") return null;
   if (decision.state === "never") return refuseAct(act, "never-released", `No level releases a ${act.kind}.`, { text: "Ask the boundary, which asks the person for it." });
   if (decision.by === "level") return refuseAct(act, "held", `The level ${decision.level} holds this ${act.kind}.`, { text: "Ask the boundary, which asks the person for it." });
   const approved = decision.setting !== "autonomy.ceiling" && (approval !== null || isApproved(log, act, line));

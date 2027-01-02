@@ -150,7 +150,7 @@ function renderOverlap(overlap: NonNullable<StopFinding["overlap"]>): Part {
 }
 
 /** whether the log shows one clone alone at work: only the clone a grant names can add to the log, until the grant moves or ends */
-function oneCloneWrote(entries: readonly LoggedEntry[]): boolean {
+export function oneCloneWrote(entries: readonly LoggedEntry[]): boolean {
   const changes = entries.flatMap(entry => entry.type === "change" ? [entry.kind] : []);
   return changes.filter(kind => kind === "given").length === 1 && !changes.includes("moved") && !changes.includes("ended")
     && !entries.some(entry => entry.type === "answer" && entry.choice === "end");

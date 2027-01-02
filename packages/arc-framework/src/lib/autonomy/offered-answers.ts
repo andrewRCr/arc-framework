@@ -29,7 +29,8 @@ export function offeredChoices(entry: AnswerableEntry): readonly AnswerChoice[] 
   // a decision is no stop, so its own answer never ends the run
   if (entry.type === "deviation") return ["confirm", "reverse"];
   // a person can turn down every fix and still have the work go on
-  return isFixAsk(entry) ? ["approve", "go-on", "end"] : [stopChoice(entry), "end"];
+  // and a reply to a merge ask can want something else first. it answers the ask then, and gives no merge
+  return isFixAsk(entry) || entry.kind === "merge" ? ["approve", "go-on", "end"] : [stopChoice(entry), "end"];
 }
 
 /** whether a stop is an ask that its session composed, and a yes to it releases the fixes it names */
@@ -38,9 +39,11 @@ export function isFixAsk(stop: AutonomyStop): boolean { return "releasesFixes" i
 /** tell a session which of a fix ask's answers is the yes */
 export const FIX_ASK_ANSWERS = "Record approve where they approve fixes that the ask names, and go-on where none of them is made.";
 
+/** tell a session which of a merge ask's answers a reply is */
+export const MERGE_ASK_ANSWERS = "Record approve only where they approve this exact merge as it is. Where they reverse a decision, or want another pass of review first or only the draft lock lifted, record go-on, which gives no merge.";
+
 function stopChoice({ kind, boundary }: AutonomyStop): AnswerChoice {
   if (kind === "suspension") return "resume";
-  if (kind === "merge") return "approve";
   // what was decided in an ask that no boundary made stays in that ask's own record, so there is no act here to approve
   return kind === "break-out" || boundary === null ? "go-on" : "approve";
 }

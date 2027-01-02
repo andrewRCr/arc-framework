@@ -38,6 +38,8 @@ const named = ({ kind }: AutonomyAct): string => kind;
 
 interface Case { grant?: StoredAutonomyGrant; log?: string | null; live?: LiveErrand | null; cloneId?: string; settings?: Settings; alwaysOn?: typeof TODAY;
   generation?: string | null; approval?: CommitApproval | null }
+/** a log whose person approved the merge that `MERGE` is, with what else it holds */
+const approvedMerge = (...entries: readonly (readonly [id: string, entry: AutonomyEntry])[]): string => logOf(["aaaaaaaa", ENTRIES.mergeAsk], ["bbbbbbbb", answerTo("aaaaaaaa", "approve")], ...entries);
 /** ask for one act under a grant that is in force here and that nothing holds, apart from what is given */
 function ask(act: AutonomyAct, asked: Case = {}): ActRefusal | { outcome: "by-person" | "released"; approval: CommitApproval | null } {
   const { grant = stored(), log = null, settings = OPEN, alwaysOn = TODAY } = asked;
@@ -65,8 +67,9 @@ describe("an act under a grant that is in force here", () => {
   });
   it("is refused without the generation, and with any but the one in force", () => {
     for (const act of ACTS) {
-      expect(ask(act, { generation: null })).toMatchObject(refused("generation-missing"));
-      expect(ask(act, { generation: "ffffffff" })).toMatchObject(refused("generation-not-in-force", holding("ffffffff")));
+      const log = act === MERGE ? approvedMerge() : null;
+      expect(ask(act, { log, generation: null })).toMatchObject(refused("generation-missing"));
+      expect(ask(act, { log, generation: "ffffffff" })).toMatchObject(refused("generation-not-in-force", holding("ffffffff")));
     }
   });
   it("is refused where the grant does not list it, whatever its level releases, and only an act that a grant lists is", () => {
@@ -84,31 +87,42 @@ describe("an act under a grant that is in force here", () => {
       .toMatchObject(refused("held", holding("arc.commitInterlock is set but empty")));
     for (const act of [REVIEW, BASE_MERGE]) expect(ask(act, { settings: HELD })).toEqual(RELEASED);
   });
-  it("is refused for a merge, which no level releases", () => {
-    expect(ask(MERGE)).toMatchObject(refused("never-released"));
+  it("is refused for a merge, which no level releases, until the person has approved that very one", () => {
+    for (const each of [generation, null]) expect(ask(MERGE, { generation: each })).toMatchObject(refused("merge-not-approved", holding("change request #42")));
+    expect(ask({ ...MERGE, target: { ...ENTRIES.mergeAsk.request, head: commit("f") } }, { log: approvedMerge() })).toMatchObject(refused("merge-not-approved"));
+    expect(ask(MERGE, { log: approvedMerge() })).toEqual(RELEASED);
+    // the approval is of the act alone, and the run's generation still has to come with it
+    expect(ask(MERGE, { log: approvedMerge(), generation: null })).toMatchObject(refused("generation-missing"));
   });
 });
 
 describe("an act where no grant in force releases it", () => {
   it("is left to the person's own approval where no grant stands and no generation came with it", () => {
+    const ended = [[FIRST, ENTRIES.given], [SECOND, ENTRIES.ended]] as const;
+    for (const act of BELOW_MERGE) for (const asked of [{ grant: NONE }, { log: logOf(...ended) }, { live: null }]) expect(ask(act, { ...asked, generation: null })).toEqual(BY_PERSON);
+    expect(ask(MERGE, { grant: NONE, generation: null })).toEqual(BY_PERSON);
+    for (const asked of [{ grant: NONE, log: approvedMerge(...ended) }, { log: approvedMerge(...ended) }, { log: approvedMerge(), live: null }]) expect(ask(MERGE, { ...asked, generation: null })).toEqual(BY_PERSON);
+  });
+  it("is still refused for a merge that had a grant once, until the person has approved that very one", () => {
     const ended = logOf([FIRST, ENTRIES.given], [SECOND, ENTRIES.ended]);
-    for (const act of ACTS) for (const asked of [{ grant: NONE }, { log: ended }, { live: null }]) expect(ask(act, { ...asked, generation: null })).toEqual(BY_PERSON);
+    for (const asked of [{ grant: NONE, log: ended }, { log: ended }, { live: null }]) expect(ask(MERGE, { ...asked, generation: null })).toMatchObject(refused("merge-not-approved"));
   });
   it("is refused with a generation where no grant stands, saying why none does", () => {
     for (const act of ACTS) {
+      const logged = act === MERGE ? approvedMerge : logOf;
       expect(ask(act, { grant: NONE })).toMatchObject(refused("no-grant", holding("has no grant")));
-      expect(ask(act, { log: logOf([FIRST, ENTRIES.ended]) })).toMatchObject(refused("no-grant", holding("has ended")));
-      expect(ask(act, { live: null })).toMatchObject(refused("no-grant", holding("claim")));
+      expect(ask(act, { log: logged([FIRST, ENTRIES.ended]) })).toMatchObject(refused("no-grant", holding("has ended")));
+      expect(ask(act, { log: logged(), live: null })).toMatchObject(refused("no-grant", holding("claim")));
     }
   });
-  it.each<[string, Case, string, string]>([
+  it.each<[string, Omit<Case, "log"> & { entries?: [string, AutonomyEntry][] }, string, string]>([
     ["suspended by what changed", { live: { ...live, protection: "partial", owner: "sam" } }, "grant-suspended", "owner, protection"],
-    ["suspended in the log alone", { log: logOf([FIRST, ENTRIES.suspended]) }, "grant-suspended", FIRST],
+    ["suspended in the log alone", { entries: [[FIRST, ENTRIES.suspended]] }, "grant-suspended", FIRST],
     ["in conflict", { grant: CLASHING }, "grant-in-conflict", "Two versions"],
     ["unreadable", { grant: NEWER }, "grant-unreadable", ""],
     ["run by another clone", { cloneId: "00000000-0000-4000-8000-00000000000b" }, "other-clone", clone],
-  ])("is refused under a grant that is %s, with its generation or none", (_what, asked, reason, words) => {
-    for (const act of ACTS) for (const each of [generation, null]) expect(ask(act, { ...asked, generation: each })).toMatchObject(refused(reason, holding(words)));
+  ])("is refused under a grant that is %s, with its generation or none", (_what, { entries = [], ...asked }, reason, words) => {
+    for (const act of ACTS) for (const each of [generation, null]) expect(ask(act, { ...asked, log: act === MERGE ? approvedMerge(...entries) : logOf(...entries), generation: each })).toMatchObject(refused(reason, holding(words)));
   });
   it("names the commands that put each right, as those commands themselves print them", () => {
     const remedyOf = (asked: Case): string => { const answer = ask(COMMIT, asked); return answer.outcome === "refused" ? answer.remedy.text : ""; };
@@ -137,11 +151,17 @@ describe("what the log owes", () => {
     }
   });
   it("refuses a merge while a provisional decision has no answer, and no other act", () => {
-    const log = logOf([FIRST, ENTRIES.provisional]), none = { grant: NONE, generation: null };
+    const log = approvedMerge([FIRST, ENTRIES.provisional]), none = { grant: NONE, generation: null };
     expect(ask(MERGE, { ...none, log })).toMatchObject(refused("decision-owed", holding(FIRST)));
     expect(ask(MERGE, { log })).toMatchObject(refused("decision-owed"));
-    for (const choice of ["confirm", "reverse"] as const) expect(ask(MERGE, { ...none, log: withEntry(log, SECOND, answerTo(FIRST, choice)) })).toEqual(BY_PERSON);
+    expect(ask(MERGE, { log: withEntry(log, SECOND, answerTo(FIRST, "confirm")) })).toEqual(RELEASED);
     for (const act of BELOW_MERGE) expect(ask(act, { log })).toEqual(RELEASED);
+  });
+  it("refuses a merge over a reversed decision, for its correction first and then for the approval its answer took away, and no other act", () => {
+    const reversed = approvedMerge([FIRST, ENTRIES.given], [SECOND, ENTRIES.provisional], [THIRD, answerTo(SECOND, "reverse")]), corrected = withEntry(reversed, "44444444", { ...ENTRIES.reversalMade, reverses: SECOND });
+    expect(ask(MERGE, { log: reversed })).toMatchObject(refused("correction-owed", holding(SECOND)));
+    expect(ask(MERGE, { log: corrected })).toMatchObject(refused("merge-not-approved"));
+    for (const act of BELOW_MERGE) for (const log of [reversed, corrected]) expect(ask(act, { log })).toEqual(RELEASED);
   });
 });
 

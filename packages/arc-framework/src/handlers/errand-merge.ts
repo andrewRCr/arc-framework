@@ -15,6 +15,7 @@ import type { CommandInputRegistration } from "../lib/command-input/registry.js"
 import { resolveIdentity } from "../lib/git/index.js";
 import { requireUnreplacedGitObjects } from "../lib/git/replacement-refs.js";
 import { ReviewCommandReads } from "../scripts/review-gate/runtime/command-reads.js";
+import { AutonomyGenerationShape } from "../scripts/review-gate/core/run-fields.js";
 import { createGitExec } from "../lib/io-context.js";
 import { SlugSchema } from "../lib/kernel/schema/slug.js";
 import { resolveArcRoot } from "../lib/paths.js";
@@ -28,6 +29,7 @@ import {
   type ErrandMergeResult,
 } from "../scripts/integration/errand-merge.js";
 import { createErrandMergeDependencies } from "../scripts/integration/errand-merge-composition.js";
+import { createErrandMergeRun } from "../scripts/integration/errand-merge-run.js";
 import { settleErrandMerge } from "../scripts/integration/errand-run.js";
 import { closeMergedErrandGeneration, keepErrandLanding, readErrandGenerationClosed } from "./errand-merge-close.js";
 import { readCommandResult, type ReadingFacts } from "./command-result-reading.js";
@@ -114,7 +116,7 @@ export interface ErrandMergeHandlerDependencies {
   readonly readText: (source: string) => Promise<string>;
   readonly resolveRoot: () => string | null;
   readonly resolveIdentity: () => Promise<string | null>;
-  readonly merge: (root: string, identity: string, request: ErrandMergeRequest) => Promise<ErrandMergeResult>;
+  readonly merge: (root: string, identity: string, request: ErrandMergeRequest, generation: string | undefined) => Promise<ErrandMergeResult>;
   readonly reconcile: (root: string, identity: string, input: ErrandBaseReconcileInput) => Promise<ErrandBaseReconcileResult>;
   readonly write: (text: string, stream: "stdout" | "stderr") => void;
   readonly setExitCode: (code: number) => void;
@@ -174,11 +176,12 @@ function defaultDependencies(
       const root = resolveArcRoot();
       return root === null ? resolveIdentity({ exec }) : command.forCheckout(root).identity();
     },
-    merge: (root, identity, request) => keepErrandLanding(command, async () => {
+    merge: (root, identity, request, generation) => keepErrandLanding(command, async () => {
       await requireUnreplacedGitObjects(exec, root, "Errand merge");
       const reads = command.forCheckout(root, { readIdentity: () => Promise.resolve(SlugSchema.parse(identity)) });
       const bound = { cwd: root, exec: reads.exec, store: reads.store, reads };
-      const result = await mergeErrand(request, { ...createErrandMergeDependencies({ ...bound, identity, slug: request.identity.slug }),
+      const run = createErrandMergeRun({ store: reads.store, checkoutRoot: root, exec: reads.exec, identity: SlugSchema.parse(identity), now: () => new Date(), random: Math.random }, generation);
+      const result = await mergeErrand(request, { ...createErrandMergeDependencies({ ...bound, identity, slug: request.identity.slug }), run,
         readGenerationClosed: generation => readErrandGenerationClosed(reads, identity, generation, interaction),
         closeGeneration: (generation, landed) => closeMergedErrandGeneration(reads, root, identity, generation, landed, interaction) });
       return settleErrandMerge(result, bound);
@@ -246,16 +249,20 @@ export function formatErrandMergeResult(
   return { ...readStop(readCommandResult(result, errandMergeFacts), result), exitCode };
 }
 
+/** the approved merge as its command takes it, with the generation of a run beside it */
+const ErrandMergeInputSchema = ErrandMergeRequestSchema.safeExtend(AutonomyGenerationShape);
+
 function parseMergeSubmission(decoded: unknown, slug: string) {
   const reconcile = ErrandBaseReconcileInputSchema.safeParse(decoded);
-  const request = ErrandMergeRequestSchema.safeParse(reconcile.success ? reconcile.data.request : decoded);
+  const request = ErrandMergeInputSchema.safeParse(reconcile.success ? reconcile.data.request : decoded);
   if (!request.success) {
     return { kind: "refused" as const, detail: request.error.issues.map(({ message }) => message).join("; ") };
   }
   if (request.data.identity.slug !== slug) {
     return { kind: "refused" as const, detail: "The command slug does not match the request identity." };
   }
-  return { kind: "parsed" as const, request: request.data, reconcile: reconcile.data };
+  const { autonomyGeneration: generation, ...approved } = request.data;
+  return { kind: "parsed" as const, request: approved, generation, reconcile: reconcile.data };
 }
 
 /** Validate and execute one exact Errand merge request. */
@@ -289,7 +296,7 @@ export async function handleErrandMerge(
     emit(inputRefusal(submission.detail));
     return;
   }
-  const { request, reconcile } = submission;
+  const { request, generation, reconcile } = submission;
   // a base merge may come before any approval, so its failure repeats that merge and never the Errand's
   const refuse = (detail: string): void => {
     emit(reconcile === undefined ? errandMergeOperationRefusal(request, detail) : blockedErrandBaseReconcile(reconcile, detail));
@@ -311,7 +318,7 @@ export async function handleErrandMerge(
     return;
   }
   try {
-    emit(reconcile === undefined ? ErrandMergeResultSchema.parse(await dependencies.merge(root, identity, request))
+    emit(reconcile === undefined ? ErrandMergeResultSchema.parse(await dependencies.merge(root, identity, request, generation))
       : await dependencies.reconcile(root, identity, reconcile));
   } catch (error) {
     refuse(stableFailureDetail(error));

@@ -37,7 +37,7 @@ export async function readMergeAskFacts({ run: { standing, text: log }, input, a
     readAutonomySpan({ exec, checkoutRoot, log: null, spanStart: grant.status === "whole" ? grant.grant.spanStart : null, baseBranch }),
     readLocalReviewBaseTip({ exec, cwd: checkoutRoot, baseRef: baseBranch.trim() }).catch(() => null), readRunOverlap({ store, exec: anywhere, checkoutRoot, identity, baseBranch, head })]);
   const [merges, older] = await Promise.all([listMerges(exec, span), countOlder(exec, span, baseTip)]);
-  return { level, log, span, review, baseTip, unsettled, merges, older };
+  return { state: standing.state, level, log, span, review, baseTip, unsettled, merges, older };
 }
 
 /** list each merge the branch itself made since the run started, the oldest first */

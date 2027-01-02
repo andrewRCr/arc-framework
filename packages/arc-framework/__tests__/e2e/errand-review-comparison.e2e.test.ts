@@ -86,7 +86,7 @@ const print = value => console.log(JSON.stringify(value));
 const fs = require("node:fs");
 const mergedFile = ${JSON.stringify(join(bin, "merged"))};
 const merged = fs.existsSync(mergedFile);
-if (command === "pr list") print(process.env.ARC_TEST_NO_PR === "1" ? [] : ${JSON.stringify([candidate])});
+if (command === "pr list") print(process.env.ARC_TEST_NO_PR === "1" ? [] : [{ ...${JSON.stringify(candidate)}, ...(args.at(-1).includes("isCrossRepository") ? { isCrossRepository: false } : {}) }]);
 else if (command === "pr view") print(${JSON.stringify({ ...candidate, isCrossRepository: false })});
 else if (command === "repo view") print({ nameWithOwner: ${JSON.stringify(repository)}, defaultBranchRef: { name: "main" } });
 else if (command === "api user") print({ id: 123 });

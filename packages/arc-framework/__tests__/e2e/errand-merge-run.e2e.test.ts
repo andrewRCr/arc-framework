@@ -1,8 +1,8 @@
-/** the merge of a granted run, through the built CLI and with a scripted host: the ask its boundary gives for what review and the host answered */
+/** the merge of a granted run, through the built CLI and with a scripted host: the ask its boundary gives for what review and the host answered, and the merge that only its answer releases */
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
-import { after, grantedErrand, runReads } from "../helpers/granted-errand.js";
+import { after, answer, askBoundary, grantedErrand, runReads } from "../helpers/granted-errand.js";
 import type { Printed } from "../helpers/landing-driver.js";
 import { errandPath, errandPull, errandRepository, errandSlug, errandStandardReview, type ErrandFixture, type ErrandSession, type LaneProgress } from "../helpers/landing-errand.js";
 import { follow } from "../helpers/landing-reads.js";
@@ -15,10 +15,15 @@ const testTimeout = 240_000;
 const interlocks = { commit: "on-workflow", push: "on-workflow" };
 interface BoundaryResult { state?: string; outcome: string; reason?: string; report: string; stop: { entry: string; kind: string } | null; continuation: { text: string; command: string[] | null; stdin?: Record<string, unknown>; grantGeneration: string | null }; remedy?: { text: string } }
 
-/** ask the merge boundary with what review printed, with the merge method filled in as its own command gives it */
+/** the merge method as its own command gives it, in the form a merge request has it */
+async function resolveMethod(d: ErrandSession): Promise<{ mergeMethod: object }> {
+  const resolved = await d.cli(["review", "merge-method", "resolve"]), { method, policyFingerprint } = JSON.parse(resolved.stdout) as Record<string, string>;
+  return { mergeMethod: { method, policyFingerprint } };
+}
+
+/** ask the merge boundary with what review printed, with the merge method filled in */
 async function askMerge(d: ErrandSession, printed: Printed): Promise<BoundaryResult> {
-  const resolved = await d.cli(["review", "merge-method", "resolve"]), { method, policyFingerprint } = JSON.parse(resolved.stdout) as Record<string, string>, { continuation } = printed;
-  const result = printed.state !== "act-ready" ? printed : { ...printed, continuation: { ...continuation, stdin: { ...continuation?.stdin as object, mergeMethod: { method, policyFingerprint } } } };
+  const method = await resolveMethod(d), { continuation } = printed, result = printed.state !== "act-ready" ? printed : { ...printed, continuation: { ...continuation, stdin: { ...continuation?.stdin as object, ...method } } };
   const ran = await d.cli(["autonomy", "boundary", "merge", "-", "--json"], { schemaVersion: 1, changed: "- The fix is in.", result });
   return JSON.parse(ran.stdout) as BoundaryResult;
 }
@@ -31,7 +36,7 @@ async function openForMerge(d: ErrandSession, { progress = after(1), review = tr
   return follow(d, await d.act("merge", progress), { values, before: until("act-ready") });
 }
 
-it("asks for the merge that review printed for the run, and gives its command once that is approved", async () => {
+it("asks for the merge that review printed for the run, and makes it once that is approved and not before", async () => {
   const { f, d, generation, log } = await grantedErrand({ interlocks }), ready = await openForMerge(d), head = await f.head();
   expect(ready).toMatchObject({ state: "act-ready", autonomyGeneration: generation });
   const asked = await askMerge(d, ready);
@@ -39,9 +44,24 @@ it("asks for the merge that review printed for the run, and gives its command on
   expect(asked.report).toContain(`- Pass 1 by \`delegated-agent\` at \`${head.slice(0, 12)}\`, complete: clean.\n- **It is settled** at this head`);
   expect(asked.report).toContain("**What changed, in the session's words**\n\n- The fix is in.");
   expect((await log.stops()).at(-1)).toMatchObject({ kind: "merge", head, request: { repository: errandRepository, pullRequest: errandPull, base: "main", head, method: "merge" } });
-  const said = await d.cli(["autonomy", "answer", asked.stop?.entry ?? "", "approve", "--words", "Merge it.", "--json"]);
-  expect(said.exitCode, said.stdout + said.stderr).toBe(0);
-  expect(await askMerge(d, ready)).toMatchObject({ state: "continue", report: "", continuation: { command: ready.continuation?.argv, grantGeneration: generation } });
+  const command = ["errand", "merge", errandSlug, "-", "--json"], { mergeMethod } = await resolveMethod(d), approved = { ...ready.continuation?.stdin as object, mergeMethod };
+  expect(approved).toMatchObject({ autonomyGeneration: generation });
+  const early = await d.cli(command, approved), refused = JSON.parse(early.stdout) as Printed;
+  expect(early.exitCode, early.stdout + early.stderr).toBe(1);
+  expect(refused).toMatchObject({ state: "operation-failed", reason: "autonomy-refused", diagnostics: [{ code: "autonomy-stop-unanswered" }], continuation: { kind: "remedy", remedy: { argv: ["arc", "autonomy", "boundary", "merge"] } } });
+  expect(await f.host.merges()).toEqual([]);
+  await answer(d, asked.stop?.entry ?? "", "approve", "Merge it.");
+  const given = await askMerge(d, ready);
+  expect(given).toMatchObject({ state: "continue", report: "", continuation: { command: ready.continuation?.argv, grantGeneration: generation, stdin: { autonomyGeneration: generation } } });
+  const merged = await d.cli(given.continuation.command?.slice(1) ?? [], given.continuation.stdin), { autonomyGeneration, ...request } = given.continuation.stdin ?? {};
+  expect(JSON.parse(merged.stdout), merged.stdout + merged.stderr).toMatchObject({ state: "merged", nextAction: "complete", close: { state: "closed" } });
+  expect(await f.host.merges()).toHaveLength(1);
+  expect((await log.entries()).slice(-3)).toMatchObject([{ type: "act", kind: "merge", generation: autonomyGeneration, namedBy: "arc autonomy boundary merge", target: { head } }, { type: "change", kind: "ended" }, { type: "close", landed: { head } }]);
+  // run again it finds the landing, and needs neither the generation nor the answer
+  const before = await log.read(), again = await d.cli(command, request);
+  expect(JSON.parse(again.stdout), again.stdout + again.stderr).toMatchObject({ state: "merged" });
+  expect(await f.host.merges()).toHaveLength(1);
+  expect(await log.read()).toBe(before);
 }, testTimeout);
 
 it("asks for nothing while review owes a read, though the session calls the change exempt or its result a settled one, and changes nothing of a look still out", async () => {
@@ -65,6 +85,38 @@ it("asks for nothing while review owes a read, though the session calls the chan
   expect(await askMerge(d, claimed)).toMatchObject({ outcome: "refused", reason: "review-open" });
   expect(await looks()).toBe(before);
   expect(await log.stops()).toEqual([]);
+}, testTimeout);
+
+it("has a decision corrected, read and pushed on the reply that reversed it and ended the run, and asks for the merge again with what was done", async () => {
+  const { f, d, log } = await grantedErrand({ interlocks }), ready = await openForMerge(d), head = await f.head(), stops = async () => (await log.stops()).map(({ id }) => id);
+  const note = async (request: object): Promise<string> => {
+    const noted = await d.cli(["autonomy", "note", "-", "--json"], { schemaVersion: 1, ...request });
+    expect(noted.exitCode, noted.stdout + noted.stderr).toBe(0);
+    return (JSON.parse(noted.stdout) as { recorded: { entries: { id: string }[] } }).recorded.entries[0]?.id ?? "";
+  };
+  const decision = await note({ kind: "provisional", text: "The default was open.", undecided: "What an export gives.", chosen: "True.", setAside: "Two.", commit: head });
+  const asked = await askMerge(d, ready), entry = asked.stop?.entry ?? "";
+  expect(asked.report, JSON.stringify(asked)).toContain(`If you end the run with it, that reply releases one commit of the correction on top of \`${head.slice(0, 12)}\``);
+  await answer(d, decision, "reverse", "Give two.");
+  expect(JSON.stringify(await answer(d, entry, "end", "Give two."))).toContain(`Make the correction in one commit on top of ${head}.`);
+
+  expect(await askBoundary(d, "commit")).toMatchObject({ state: "continue", recorded: null });
+  await writeFile(join(f.cwd, errandPath), "export const landed = 2;\n");
+  await f.git("add", errandPath);
+  const fixed = await d.commit("fix: give two");
+  await note({ kind: "correction", text: "Every export gives two.", reverses: decision });
+  // the read of the correction launches with no gate before it
+  const values = runReads(d, ["clean"]), launches = (await f.launches()).length;
+  expect(await follow(d, await d.lane(after(1)), { values })).toMatchObject({ state: "advisory-complete" });
+  expect(await f.launches()).toHaveLength(launches + 1);
+  expect(await askBoundary(d, "publish", await d.act("push", after(1)))).toMatchObject({ state: "continue", recorded: null });
+  await d.push(f.branch);
+  expect(await stops()).toEqual([entry]);
+
+  const again = await askMerge(d, await follow(d, await d.act("merge", after(1)), { values, before: async result => Promise.resolve(result.state === "act-ready" ? "stop" as const : undefined) }));
+  expect(again, JSON.stringify(again)).toMatchObject({ state: "stop", stop: { kind: "merge" } });
+  expect(again.report).toMatch(/^[^\n]+\n\n\*\*Reversed\*\*\n\n- \*\*The default was open\.\*\*[^\n]*The answer: Give two\. Done: Every export gives two\.\n/u);
+  expect((await log.stops()).at(-1)).toMatchObject({ kind: "merge", head: fixed });
 }, testTimeout);
 
 /** every look this clone has asked for, with how each stands */

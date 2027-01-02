@@ -84,7 +84,10 @@ export function stepForErrandMerge(result: Exclude<ErrandMergeResult, { state: "
     case "host-rules-unmet": return stepForHold(result.reason, detail, result.findings);
     case "host-pending": case "merge-outcome-unknown": return halt(`The approved merge has no answer yet. ${detail}`);
     case "host-refused": return breakOut(`The approved merge was refused. ${detail}`, CLEARS["host-refused"]);
-    case "operation-failed": return result.nextAction === "stop" || result.reason === "identity-observation-failed"
+    case "operation-failed":
+      // the run's own refusal names the boundary, which puts whatever it is that waits
+      if (result.reason === "autonomy-refused") return GO_ON;
+      return result.nextAction === "stop" || result.reason === "identity-observation-failed"
       ? breakOut(`The approved merge could not be made. ${detail}`, "Put right what it names, and have the run ask for this merge again.") : halt(`The approved merge could not be made. ${detail}`);
   }
 }

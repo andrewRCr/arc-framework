@@ -100,8 +100,8 @@ export async function askBoundary(d: Pick<ErrandSession, "cli">, boundary: "comm
   return answered;
 }
 
-/** the person's word on a stop, as the session passes it on */
-export async function answer(d: Pick<ErrandSession, "cli">, entry: string, choice: "go-on" | "approve" | "end", words = "Yes, go on.") {
+/** the person's word on a stop or a decision, as the session passes it on */
+export async function answer(d: Pick<ErrandSession, "cli">, entry: string, choice: "go-on" | "approve" | "end" | "reverse", words = "Yes, go on.") {
   const said = await d.cli(["autonomy", "answer", entry, choice, "--words", words, "--json"]);
   expect(said.exitCode, said.stdout + said.stderr).toBe(0);
   return JSON.parse(said.stdout) as Printed;

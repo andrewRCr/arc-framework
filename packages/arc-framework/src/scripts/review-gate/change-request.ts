@@ -404,7 +404,7 @@ export async function resolveOwnChangeRequest(input: ChangeRequestResolveInput, 
   const seen = new Map<number, ListedChangeRequest>();
   const keepOwn = (listed: readonly ListedChangeRequest[]): ChangeRequestCandidate[] => {
     for (const each of listed) seen.set(each.number, each);
-    return listed.filter(({ isCrossRepository }) => !isCrossRepository).map(withoutOrigin);
+    return listOwn(listed);
   };
   const resolution = await resolveChangeRequest(input, { ...port,
     listByHead: async (repository, headRef) => keepOwn(await port.listByHead(repository, headRef)),
@@ -417,6 +417,17 @@ export async function resolveOwnChangeRequest(input: ChangeRequestResolveInput, 
   return { others, resolution: { schemaVersion: 1, mode: "review-change-request-resolve", targetRef, state: "ambiguous", nextAction: "stop",
     candidates: beside.map(withoutOrigin) } };
 }
+
+/**
+ * the same observations, with no request that came from another repository. it is for a command that has its request's number:
+ * a fork's is then none of its requests, under any number, and one beside its own keeps nothing from being told apart
+ */
+export function onlyOwnRequests(port: OwnChangeRequestResolutionPort): ChangeRequestResolutionPort {
+  return { ...port, listByHead: async (repository, headRef) => listOwn(await port.listByHead(repository, headRef)),
+    searchByHeadSha: async (repository, headSha) => listOwn(await port.searchByHeadSha(repository, headSha)) };
+}
+
+function listOwn(listed: readonly ListedChangeRequest[]): ChangeRequestCandidate[] { return listed.filter(({ isCrossRepository }) => !isCrossRepository).map(withoutOrigin); }
 
 function withoutOrigin({ isCrossRepository, ...candidate }: ListedChangeRequest): ChangeRequestCandidate {
   void isCrossRepository;

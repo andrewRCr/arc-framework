@@ -11,9 +11,10 @@ import { checkReadAct, enterAutonomyAct, type ActAdmission } from "./act-check.j
 import { describeHold, type ActRefusal, type AutonomyAct, type ReviewAct } from "./act-decision.js";
 import { readReadyMerge, readReadyPublication, type ActCommand, type MergeAccount, type ReadyMerge, type ResultRefusal } from "./boundary-act.js";
 import { composeBoundaryAsk, isAboutPublication, type AskFacts } from "./boundary-ask.js";
-import { coversChange, coversCommit, coversMerge, coversPublication, readHeadAt, type HeadAt } from "./boundary-cover.js";
+import { coversChange, coversCommit, coversPublication, readHeadAt, type HeadAt } from "./boundary-cover.js";
 import { composeMergeAsk, type MergeStop, type ReviewAccount } from "./merge-ask.js";
 import { readMergeAskFacts, readRunReview } from "./merge-ask-facts.js";
+import { describeOtherRequest, releasesMerge } from "./merge-release.js";
 import { checkMergeRequest, refuseOpenReview } from "./merge-request-check.js";
 import { refuseOpenText, type AutonomyBoundaryRequest } from "./boundary-request.js";
 import { listHeldDecisions, planDecisionCommits, readCommitLine, type PlannedDecision } from "./commit-approval.js";
@@ -22,9 +23,10 @@ import type { HeldErrand } from "./errand-in-hand.js";
 import { logEntry } from "./grant-change.js";
 import { readLevelFacts } from "./level-facts.js";
 import { decideAutonomyRelease, type LevelRuleFacts } from "./level-rule.js";
-import { FIX_ASK_ANSWERS, isFixAsk, listWaiting, type WaitingEntry } from "./offered-answers.js";
+import { FIX_ASK_ANSWERS, isFixAsk, listWaiting, MERGE_ASK_ANSWERS, type WaitingEntry } from "./offered-answers.js";
 import { findNewOverlaps, stopForOverlaps } from "./overlap-stop.js";
 import { readRunOverlap } from "./run-overlap.js";
+import { suspendByPublication } from "./publication.js";
 import { everHadGrant, refuseWrite, withRun, writeRunLog, type OpenRunLog, type RunLogInput } from "./run-log.js";
 import type { RunRefusal } from "./run-refusal.js";
 import { readAutonomySpan, readUncommitted } from "./span.js";
@@ -221,16 +223,25 @@ async function atMerge(asked: Asked): Answer {
   if (ready.outcome === "refused") return refusalOf(ready, errand);
   const differs = everHadGrant(run) ? await checkMergeRequest(ready, run, input) : null;
   if (differs !== null) return refusalOf(differs, errand);
-  if (!coversMerge(text, ready.request)) return askMerge(asked, ready);
+  const other = await suspendOnOther(asked, ready.request) ?? stopOnCorrection(asked);
+  if (other !== null) return other;
+  if (!releasesMerge(text, ready.request)) return askMerge(asked, ready);
   const checked = await checkAct(asked, { kind: "merge", target: ready.request }, await readLevelFacts(input, standing.state));
   if (checked.outcome === "refused" && checked.reason === "decision-owed") return stopUnlogged(asked, { kind: "decision-owed", reason: checked.condition, waiting: listWaiting({ unansweredStops: [], owedDecisions: facts.owedDecisions }),
     report: composeStopReport({ ...await readAskFacts(asked), changed: "", checks: [], finding: { found: "You approved the merge, and a provisional decision still waits for your word." }, question: "Do you confirm each decision above, or reverse it? The merge you approved goes ahead once each is confirmed." }), next: RELAY });
-  const undone = stopOnCorrection(asked);
-  if (undone !== null) return undone;
-  // no level releases a merge, so what the check says of the grant here is that the person decides, which they have
-  if (checked.outcome === "refused" && checked.reason !== "never-released") return refusalOf(checked, errand);
-  return goOn(asked, { command: ready.command, by: standing.release === null ? { by: "person" } : { by: "grant", generation: standing.release.generation },
+  if (checked.outcome === "refused") return refusalOf(checked, errand);
+  return goOn(asked, { command: carryGeneration(ready.command, checked.released), by: checked.released,
     text: "The person approved this exact merge. Run the command with the JSON beside it on stdin." });
+}
+
+/** suspend the run where its merge is of another change request than the grant names, and stop there as for every suspension */
+async function suspendOnOther(asked: Asked, request: MergeStop["request"]): Promise<BoundaryAnswer | null> {
+  const { run: { standing: { release, records: { grant } } }, input, anywhere, boundary } = asked, reason = release === null || grant.status !== "whole" ? null : describeOtherRequest(grant.grant, request);
+  if (reason === null || grant.status !== "whole") return null;
+  const suspended = await suspendByPublication(input, { grant: grant.grant.id, verb: `arc autonomy boundary ${boundary}`, reason });
+  if (suspended.outcome === "refused") return suspended;
+  const stopped = await askBoundary({ ...input, exec: anywhere }, boundary, asked.request);
+  return stopped.outcome === "refused" ? stopped : { ...stopped, written: [{ id: suspended.entry, type: "change", kind: "suspended" }, ...stopped.written] };
 }
 
 /** bring the correction of a reversed decision before anything is asked or released, since a yes could not release it either */
@@ -249,8 +260,6 @@ async function askMerge(asked: Asked, { request, command, account }: ReadyMerge)
 
 /** ask for the merge of a run, or of one that has ended, once review has settled or was stopped. review that is still open gets no ask, and says what it needs */
 async function askRunMerge(asked: Asked, stop: MergeStop, host: MergeAccount): Answer {
-  const undone = stopOnCorrection(asked);
-  if (undone !== null) return undone;
   const review = await readRunReview(asked), open = refuseOpenReview(review.answer);
   return open !== null ? refusalOf(open, asked.run.errand) : logStop(asked, stop, { report: await composeRunMerge(asked, stop, { host, review }) });
 }
@@ -315,7 +324,7 @@ async function logStop(asked: Asked, stop: AutonomyStop, { before = [], report: 
 
 function stopped({ run: { errand, facts: { owedDecisions } }, request: { checks = [] } }: Asked, { stop, report, written, more = [] }: { stop: LoggedEntry<AutonomyStop>; report: string; written: readonly WrittenEntry[]; more?: readonly string[] }): BoundaryAnswered {
   return { outcome: "answered", errand, state: stop.kind === "break-out" ? "break-out" : "stop", stop: { entry: stop.id, kind: stop.kind, reason: stop.reason }, report, written,
-    next: { text: [RELAY, ...stop.kind === "merge" && checks.length > 0 ? ["The checks you gave are not in the report: at a merge the host's own answer says how they ended."] : [], ...more].join(" "), command: null, waiting: listWaiting({ unansweredStops: [stop], owedDecisions }), generation: null } };
+    next: { text: [RELAY, ...stop.kind === "merge" ? [MERGE_ASK_ANSWERS] : [], ...stop.kind === "merge" && checks.length > 0 ? ["The checks you gave are not in the report: at a merge the host's own answer says how they ended."] : [], ...more].join(" "), command: null, waiting: listWaiting({ unansweredStops: [stop], owedDecisions }), generation: null } };
 }
 
 function stopUnlogged({ run: { errand } }: Asked, { kind, reason, report, next, waiting = [] }: { kind: BoundaryStop["kind"]; reason: string; report: string; next: string; waiting?: readonly WaitingEntry[] }): BoundaryAnswered {

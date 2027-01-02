@@ -32,6 +32,7 @@ describe("an answer that its entry offers", () => {
     ["fixes to leave", ENTRIES.findings, "go-on", /^Do what the person said, then go on under the same grant\.$/u],
     ["a held commit", ENTRIES.progress, "approve", /approved this act/u],
     ["a merge ask", ENTRIES.mergeAsk, "approve", /approved this exact merge request/u],
+    ["a merge ask that wants something else first", ENTRIES.mergeAsk, "go-on", /^This answer gives no merge\. Do what the person said first/u],
     ["a decision to keep", ENTRIES.provisional, "confirm", /^The decision stands/u],
     ["a decision to undo", ENTRIES.provisionalHeld, "reverse", /^Make the correction before anything else\./u],
   ])("is logged with the person's words, and changes nothing else: %s", async (_what, entry, choice, next) => {
@@ -68,6 +69,17 @@ describe("an answer that its entry offers", () => {
     expect(next).toContain("This answer gives no merge and no promotion.");
     expect(await errand.standing(a)).toMatchObject({ owed: { owedDecisions: [], reversals: [{ of: STOP, done: [] }] } });
   });
+  it("gives no merge where the person wants another pass of review first, or reversed a decision with it, and says what comes first", async () => {
+    for (const reversed of [false, true]) {
+      const errand = await asked({ ...ENTRIES.mergeAsk, decision: reversed }), { a } = errand;
+      if (reversed) {
+        await errand.add(a, OTHER, ENTRIES.provisional);
+        const { next } = answered(await answer(errand, a, "reverse", { entry: OTHER }));
+        expect(next).toContain(`The merge ask ${STOP} takes its own answer before the correction can be committed. Record go-on there`);
+      }
+      expect(answered(await answer(errand, a, "approve", reversed ? {} : { completePass: "One more by the delegated reader." })).next).toMatch(/^This answer gives no merge\. Do what the person said first, [^.]*\. Then ask the merge boundary again/u);
+    }
+  });
   it("says what still waits after it", async () => {
     const errand = await asked(ENTRIES.breakOut), { a } = errand;
     await errand.add(a, OTHER, ENTRIES.provisional);
@@ -86,7 +98,7 @@ describe("an answer that its entry offers", () => {
 
 describe("an answer that is not taken", () => {
   it.each<[entry: AutonomyEntry, given: string, offered: string[]]>([
-    [ENTRIES.breakOut, "approve", ["go-on", "end"]], [ENTRIES.progress, "go-on", ["approve", "end"]], [ENTRIES.mergeAsk, "confirm", ["approve", "end"]],
+    [ENTRIES.breakOut, "approve", ["go-on", "end"]], [ENTRIES.progress, "go-on", ["approve", "end"]], [ENTRIES.mergeAsk, "confirm", ["approve", "go-on", "end"]],
     [ENTRIES.suspension, "go-on", ["resume", "end"]], [ENTRIES.provisional, "end", ["confirm", "reverse"]], [ENTRIES.design, "maybe", ["go-on", "end"]],
   ])("gives those its entry offers as commands, and writes nothing (case %#)", async (entry, given, offered) => {
     const errand = await asked(entry), { a } = errand, before = await errand.stored(a);

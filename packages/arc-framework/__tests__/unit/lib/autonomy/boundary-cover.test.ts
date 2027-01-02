@@ -1,7 +1,7 @@
-/** which answers in a log cover a publication or a merge where no grant does, and that none reaches what nobody was asked about */
+/** which answers in a log cover a publication where no grant does, and that none reaches what nobody was asked about */
 import { describe, expect, it } from "vitest";
 import { answerTo, commit, ENTRIES, logOf } from "../../../fixtures/autonomy-log.js";
-import { coversChange, coversCommit, coversMerge, coversPublication } from "../../../../src/lib/autonomy/boundary-cover.js";
+import { coversChange, coversCommit, coversPublication } from "../../../../src/lib/autonomy/boundary-cover.js";
 import type { AutonomyEntry, AutonomyStop } from "../../../../src/lib/store/kinds/autonomy-log/index.js";
 
 const [BEFORE, HEAD, OTHER] = [commit("b"), commit("a"), commit("c")], [STOP, ANSWER, ACT] = ["11111111", "22222222", "33333333"];
@@ -49,13 +49,4 @@ describe("an approval of the change as it stands", () => {
     expect(coversCommit(approved(stopAt("commit", HEAD)), HEAD, [])).toBe(true);
     expect(coversCommit(approved(stopAt("publish", HEAD)), HEAD, [])).toBe(false);
   });
-});
-
-describe("an approval of a merge", () => {
-  const { request } = ENTRIES.mergeAsk, log = approved(ENTRIES.mergeAsk);
-  it("covers that exact merge, and none that differs in anything", () => {
-    expect(coversMerge(log, request)).toBe(true);
-    for (const other of [{ head: OTHER }, { method: "squash" as const }, { base: "next" }, { pullRequest: 43 }, { repository: "example/other" }]) expect(coversMerge(log, { ...request, ...other })).toBe(false);
-  });
-  it("is none before its answer", () => { expect(coversMerge(logOf([STOP, ENTRIES.mergeAsk]), request)).toBe(false); });
 });

@@ -441,7 +441,7 @@ describe("the merge boundary", { timeout: MERGE_ASK_MS }, () => {
     const stop = told(await ask(errand, a, "merge", { result })), entry = stop.stop?.entry;
     expect((await errand.entriesOf(a)).at(-1)).toMatchObject({ id: entry, type: "stop", kind: "merge", boundary: "merge", head, request: { repository: "example/project", pullRequest: 42, base: "main", head, method: "merge" } });
     expect(stop.report).toMatch(/You accepted its risk[\s\S]*\*\*Question:\*\* Do you approve merging change request #42/u);
-    expect(stop.next.waiting).toMatchObject([{ answers: commandsFor(entry, "approve", "end") }]);
+    expect(stop.next.waiting).toMatchObject([{ answers: commandsFor(entry, "approve", "go-on", "end") }]);
     // the same merge asked again brings what review said of it along, and another boundary has nothing to say of that
     expect(told(await ask(errand, a, "merge", { result })).report).toBe(stop.report);
     expect(told(await ask(errand, a, "commit")).report).toContain("not known to this call");
@@ -450,7 +450,7 @@ describe("the merge boundary", { timeout: MERGE_ASK_MS }, () => {
     await configure(a.root, { "merge.strategy": "squash" });
     expect(told(await ask(errand, a, "merge", { result: readyMerge(head, { method: "squash" }) }))).toMatchObject({ state: "stop", stop: { kind: "merge" }, written: [{ kind: "merge" }] });
   });
-  it("waits for each provisional decision, and then for the correction of one that was reversed", async () => {
+  it("waits for each provisional decision, then for the correction of one that was reversed, and then for a new answer", async () => {
     const errand = await runErrand(), { h: { a }, head } = errand, result = readyMerge(head);
     await errand.give(a);
     await recordLook(errand, a);
@@ -465,6 +465,11 @@ describe("the merge boundary", { timeout: MERGE_ASK_MS }, () => {
     await errand.add(a, SECOND, answerTo(FIRST, "reverse"));
     expect(told(await ask(errand, a, "merge", { result }))).toMatchObject({ state: "stop", report: "", stop: { kind: "correction-owed" }, next: { command: null, text: expect.stringContaining(FIRST) } });
     await errand.add(a, THIRD, { ...ENTRIES.reversalMade, reverses: FIRST });
+    // that yes came before the correction, so the merge as it is now takes another
+    const again = told(await ask(errand, a, "merge", { result }));
+    expect(again).toMatchObject({ state: "stop", stop: { kind: "merge" }, written: [{ kind: "merge" }] });
+    expect(again.stop?.entry).not.toBe(stop.stop?.entry);
+    await answer(errand, a, again, "approve");
     expect(told(await ask(errand, a, "merge", { result })).state).toBe("continue");
   });
   it("refuses a merge whose method is still missing, and writes nothing", async () => {

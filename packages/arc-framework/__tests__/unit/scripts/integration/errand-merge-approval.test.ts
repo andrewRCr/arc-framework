@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { formatErrandMergeResult } from "../../../../src/handlers/errand-merge.js";
 import { composeErrandFinalPlan } from "../../../../src/scripts/integration/errand-merge-composition.js";
-import type { ErrandMergeDependencies, ErrandMergeFinalPlan, ErrandMergeResult } from "../../../../src/scripts/integration/errand-merge.js";
+import { mergeErrand, type ErrandMergeDependencies, type ErrandMergeFinalPlan, type ErrandMergeResult } from "../../../../src/scripts/integration/errand-merge.js";
 import { IntegrationBindingChangedError } from "../../../../src/scripts/integration/merge.js";
 import { holdMergeLock, MergeLockTransitionRequestSchema, type MergeLockPort } from "../../../../src/scripts/review-gate/merge-lock.js";
 import type { MergeMethod } from "../../../../src/scripts/review-gate/merge-method.js";
@@ -275,6 +275,13 @@ describe("a lock that could not be put back", () => {
     await expect(holdMergeLock(MergeLockTransitionRequestSchema.parse(stdin), port)).resolves.toMatchObject({ state: "held" });
     expect(errand.host.locked).toBe(true);
     await expect(errand.merge()).resolves.toMatchObject({ state: "merged", approvalAskedAgain: noNewApproval });
+  });
+
+  it("keeps the generation of a run in the merge that it names after the lock's command", async () => {
+    const errand = approvedErrand({ verdict: ({ locked }) => locked ? allowed : pending }), nothing = async () => Promise.resolve();
+    lockFaults[0]!.arrange(errand, { on: true });
+    const { text } = printed(await mergeErrand(errand.request, { ...errand.dependencies, run: { check: nothing, enter: nothing, given: { autonomyGeneration: "1a2b3c4d" } } }));
+    expect(mergeAfterLock(text).stdin).toEqual({ ...errand.request, autonomyGeneration: "1a2b3c4d" });
   });
 
   it("names the refusal it followed, and does not ask the host about it", async () => {

@@ -81,6 +81,8 @@ describe("an approved merge that did not land", () => {
     [{ state: "host-pending" }, "halt"], [{ state: "merge-outcome-unknown" }, "halt"], [{ state: "host-refused" }, "break-out"],
     [{ state: "operation-failed", nextAction: "retry", reason: "provider-operation-failed" }, "halt"], [{ state: "operation-failed", nextAction: "stop", reason: "provider-operation-failed" }, "break-out"],
     [{ state: "operation-failed", nextAction: "retry", reason: "identity-observation-failed" }, "break-out"],
+    // the run refused it, and its boundary puts what waits
+    [{ state: "operation-failed", nextAction: "stop", reason: "autonomy-refused" }, "go-on"],
   ])("as %j takes the step %s", (members, step) => { expect(stepForErrandMerge(result(members)).step).toBe(step); });
 });
 

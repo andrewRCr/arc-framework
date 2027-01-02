@@ -161,12 +161,12 @@ describe("an act where no grant stands", () => {
     expect(batch).not.toHaveBeenCalled();
     expect(await errand.readLog(a)).toBeNull();
   });
-  it("is left to the person for a commit, a base merge and a merge once a log says the grant ended, and the log is not written", async () => {
+  it("is left to the person for a commit and a base merge once a log says the grant ended, and the log is not written", async () => {
     const errand = await errandToAct(), { h: { a } } = errand, baseMerge = { kind: "base-merge", target: ENTRIES.baseMerge.target, movement: "disjoint" } as const;
     await errand.give(a);
     await errand.add(a, FIRST, ENTRIES.ended);
     const before = await errand.readLog(a);
-    for (const act of [COMMIT, baseMerge, MERGE]) expect(await errand.pass(a, act, { generation: null })).toEqual({ released: { by: "person" }, entered: { outcome: "entered", act: null, approval: null } });
+    for (const act of [COMMIT, baseMerge]) expect(await errand.pass(a, act, { generation: null })).toEqual({ released: { by: "person" }, entered: { outcome: "entered", act: null, approval: null } });
     expect(await errand.readLog(a)).toBe(before);
   });
 });
@@ -279,14 +279,18 @@ describe("a refused act", () => {
     expect(admitted(await errand.check(a, PUBLISH, { generation: null })).released).toEqual({ by: "person" });
   });
 
-  it("is refused for a merge while a decision is owed or a grant stands, and goes through once neither does", async () => {
+  it("is refused for a merge while a decision is owed or nobody approved that merge, and goes through once both are there, also where the grant has ended", async () => {
     const errand = await errandToAct(), { h: { a } } = errand;
     await errand.give(a);
     await errand.add(a, FIRST, ENTRIES.provisional);
     for (const generation of [GENERATION, null]) expect(await errand.check(a, MERGE, { generation })).toMatchObject({ ...refused("decision-owed"), boundary: ["arc", "autonomy", "boundary", "merge"] });
     await errand.add(a, SECOND, answerTo(FIRST, "confirm"));
-    expect(await errand.check(a, MERGE)).toMatchObject({ ...refused("never-released"), boundary: ["arc", "autonomy", "boundary", "merge"] });
-    await errand.add(a, THIRD, ENTRIES.ended);
+    expect(await errand.check(a, MERGE)).toMatchObject({ ...refused("merge-not-approved"), boundary: ["arc", "autonomy", "boundary", "merge"] });
+    await errand.add(a, THIRD, ENTRIES.mergeAsk);
+    await errand.add(a, "44444444", answerTo(THIRD, "approve"));
+    expect((await errand.pass(a, MERGE)).released).toEqual({ by: "grant", generation: GENERATION });
+    expect(await errand.acts(a)).toMatchObject([{ ...MERGE, generation: GENERATION }]);
+    await errand.add(a, "55555555", ENTRIES.ended);
     expect(admitted(await errand.check(a, MERGE, { generation: null })).released).toEqual({ by: "person" });
   });
 

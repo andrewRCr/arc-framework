@@ -82,7 +82,7 @@ function repositoryOf({ continuation: { stdin } }: ReadyPush): string | null {
 export function readReadyMerge(given: AutonomyBoundaryRequest["result"], { head, claimId }: { readonly head: string; readonly claimId: string }): ReadyMerge | ResultRefusal {
   const ready = readReady(given, "merge", head);
   if ("outcome" in ready) return ready;
-  const result = ready as ReadyMergeResult, parsed = ErrandMergeRequestSchema.safeParse(result.continuation.stdin);
+  const result = ready as ReadyMergeResult, parsed = ErrandMergeRequestSchema.safeParse(withoutGeneration(result.continuation.stdin));
   if (!parsed.success) return refuseMethod(result);
   const { identity, approvedTarget: { repository, pullRequest, baseRef, headSha }, mergeMethod: { method } } = parsed.data;
   if (identity.claimId !== claimId) return refuseResult("merge", "result-for-another-errand", `The result is for the Errand ${identity.slug} under another claim than this checkout's.`);

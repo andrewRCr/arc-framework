@@ -96,7 +96,8 @@ again on each attempt. A grant it can't take along stays as it is, a note says w
 `act-decision.ts` takes its words for a run in another clone from there too.
 
 `offered-answers.ts` says which answers a stop or a provisional decision takes, with the command for each. What is
-printed beside a question and what `arc autonomy answer` admits both come from it.
+printed beside a question and what `arc autonomy answer` admits both come from it. A merge ask takes `go-on` too, for a
+reply that wants something else first. It answers the ask and gives no merge.
 
 `run-log.ts` is the one way a note or an answer gets into a run's log. It checks who may write, hands over both records
 as they were read, and writes only over those. Where either changed first, everything is read and decided again, once.
@@ -130,8 +131,8 @@ that is open already, so `checkPush` takes it to the shared check wherever no gr
 session makes by hand is the session's to raise with `arc autonomy note --break-out`, before its commit.
 
 `publication.ts` keeps the change request that a run opened as the grant's own, which changes neither its ID nor its
-generation. It also logs the suspension where the host shows another request. No record in a clone holds that, so only a
-command that has asked the host can find it.
+generation. It also logs the suspension where the host shows another request, or a merge is of another than the grant
+names. No record in a clone holds that, so only a command that has asked the host can find it.
 
 A command that publishes logs the act before it asks the host to open anything. The number follows in the next write to
 the records, or in the same one where the request was open already. `publish-act.ts` in the review gate binds both to
@@ -155,9 +156,20 @@ then the exact merge. A new part of the ask goes there. `merge-ask-facts.ts` rea
 review's own answer and looks. Neither writes, and neither takes the session's word for what the CLI can read.
 `merge-request-check.ts` compares the result a session passed with what this clone says of the same merge.
 
-`boundary-cover.ts` says which answers cover a commit, a review, a publication or a merge where no grant releases it. A
-change gate, and a look's ask whose yes released its fixes, cover the change at the head they were shown at and at the
-one commit on top of it. An approval of a publication alone covers no review. What the log can't say is asked again.
+`boundary-cover.ts` says which answers cover a commit, a review or a publication where no grant releases it. A change
+gate, and a look's ask whose yes released its fixes, cover the change at the head they were shown at and at the one
+commit on top of it. A merge ask does too where the reply reversed a decision, whatever the ask itself was answered. An
+approval of a publication alone covers no review. What the log can't say is asked again.
+
+`correction-cover.ts` says which merge asks those are, by the log alone: the decision rode on the ask, the reversal came
+before the next stop, and nothing else was asked at that head since. It goes by each entry's place, so it covers nothing
+in a log that shows a second clone at work. What the ask promises and what the check finds both come from it.
+
+`merge-release.ts` says what holds one exact merge: a decision with no answer, a reversal with no correction, or no
+approval of that very request. It reads the log alone, and holds whatever has become of the grant. The act check, the
+boundary and an answer's next step all go by it. What comes to release a merge in another way goes there.
+`errand-merge-run.ts` in `scripts/integration` checks an approved merge on its run twice: before the host is asked more,
+and right before the draft lock comes off, where it logs the act. Work that never had a grant merges with no write.
 
 `run-overlap.ts` reads which other work in flight changes a path of this change, from this clone alone. What it can't
 read is in its answer. Its Git boundary must be held to no checkout, since it reads the checkouts of other work too.

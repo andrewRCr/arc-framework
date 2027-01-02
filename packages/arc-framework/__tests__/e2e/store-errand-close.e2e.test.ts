@@ -144,7 +144,7 @@ async function mergedHost(repo: ErrandRepository, branch: string, head: string, 
     'case "$*" in',
     `  "pr list --repo owner/repo --state merged --head ${branch} --limit 2 --json baseRefName,headRefName,headRefOid") printf '%s\\n' '${JSON.stringify([exact])}' ;;`,
     `  "${prefix}number,state,baseRefName,headRefName,headRefOid,reviewDecision,mergeCommit") printf '%s\\n' '${JSON.stringify([{ ...lifecycle, mergeCommit: { oid: landing } }])}' ;;`,
-    `  "${prefix}number,url,state,baseRefName,headRefName,headRefOid") printf '%s\\n' '${JSON.stringify([{ ...exact, number: 1, state: "MERGED", url: "https://github.com/owner/repo/pull/1" }])}' ;;`,
+    `  "${prefix}number,url,state,baseRefName,headRefName,headRefOid,isCrossRepository") printf '%s\\n' '${JSON.stringify([{ ...exact, number: 1, state: "MERGED", url: "https://github.com/owner/repo/pull/1", isCrossRepository: false }])}' ;;`,
     // the merge confirms the landing commit of a request it reads as merged, and its close records that commit
     `  "api repos/owner/repo/pulls/1") printf '%s\\n' '${JSON.stringify({ number: 1, merged: true, merge_commit_sha: landing,
       base: { ref: "main" }, head: { ref: branch, sha: head } })}' ;;`,

@@ -17,7 +17,7 @@ const SPAN: AutonomySpan = { to: HEAD, uncommitted: { changed: [], added: [] },
 const LOOK: ReviewLook = { source: "delegated-agent", head: HEAD, pass: 1, coverage: "complete", outcome: "clean", found: 0, findings: null, fixedAt: null };
 const settled: ReviewAccount = { answer: { by: "settled", head: HEAD }, looks: [LOOK] };
 const answered = (answer: ReviewAnswer, looks: readonly ReviewLook[] = []): MergeAskFacts["review"] => ({ answer, looks });
-const ask = (changes: Partial<MergeAskFacts> = {}, stop = STOP): string => composeMergeAsk(stop, { level: LEVEL, log: null, span: SPAN, older: 0, merges: [], review: settled, unsettled: [],
+const ask = (changes: Partial<MergeAskFacts> = {}, stop = STOP): string => composeMergeAsk(stop, { state: "in-force", level: LEVEL, log: null, span: SPAN, older: 0, merges: [], review: settled, unsettled: [],
   baseTip: commit("b"), host: { verdict: "allowed", note: null }, ...changes });
 /** the title or the lead of each part, in order */
 const titles = (text: string): string[] => text.match(/^\*\*[^*]+\*\*/gmu) ?? [];
@@ -148,9 +148,20 @@ describe("each part of the run", () => {
 describe("the question", () => {
   const question = (changes: Partial<MergeAskFacts>): string => ask(changes).split("\n\n").at(-1) ?? "";
   it("says what the decisions above do to the merge, where any waits", () => {
-    expect(question({ log: run(["00000002", ENTRIES.provisional]) })).toContain("The decision above takes its own answer, and nothing merges before that. If you reverse it, this merge does not go ahead: the correction comes first, and then you are asked again.");
+    expect(question({ log: run(["00000002", ENTRIES.provisional]) })).toContain("The decision above takes its own answer, and nothing merges before that. If you reverse it, your answer to the merge is recorded as `go-on`, which gives no merge. The correction comes first, and then you are asked for the merge again.");
     expect(question({ log: run(["00000002", ENTRIES.provisional], ["00000003", ENTRIES.provisional]) })).toContain("Each decision above takes its own answer, and nothing merges before that. If you reverse one,");
     expect(question({})).not.toContain("decision");
+  });
+  it("says what a reply that reverses one releases where no grant stands, or none will once the reply ends it, and only where that reply will count", () => {
+    const log = run(["00000002", ENTRIES.provisional]), RELEASES = `releases one commit of the correction on top of ${short(HEAD)}, the review that owes, and its publication.`;
+    const after = (changes: Partial<MergeAskFacts>): string => question({ log, ...changes }).split("which gives no merge. ")[1] ?? "";
+    expect(after({ state: "none" })).toBe(`That reply ${RELEASES} Then you are asked for the merge again.`);
+    for (const state of ["in-force", "suspended"] as const) expect(after({ state })).toBe(`The correction comes first, and then you are asked for the merge again. If you end the run with it, that reply ${RELEASES}`);
+    for (const state of ["none", "in-force"] as const) {
+      expect(after({ state, log: run(["00000004", ENTRIES.moved], ["00000002", ENTRIES.provisional]) })).toBe("The correction comes first, and then you are asked for the merge again.");
+      expect(after({ state, span: { ...SPAN, to: commit("e") } })).not.toContain("releases one commit");
+    }
+    expect(question({ state: "none" })).not.toContain("releases one commit");
   });
   it("says that a yes comes too late where the branch has moved on, and that the host was not asked where no result came along", () => {
     expect(question({ span: { ...SPAN, to: commit("e") } })).toContain(`to ${short(commit("e"))}. So a yes alone releases nothing now`);

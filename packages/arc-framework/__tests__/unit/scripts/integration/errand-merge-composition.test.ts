@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { composeErrandFinalPlan, createErrandMergeDependencies, selectCurrentErrandMergeIdentity } from
   "../../../../src/scripts/integration/errand-merge-composition.js";
 import { IntegrationBindingChangedError } from "../../../../src/scripts/integration/merge.js";
+import type { GitExec } from "../../../../src/lib/git/exec.js";
 import { createReviewHarness } from "../../../helpers/store/review-harness.js";
 import { scriptGitExec } from "../../../helpers/git-exec-fake.js";
 
@@ -277,10 +278,34 @@ describe("Errand merge dependencies", () => {
       changeRequestPort: { resolveRepository: async () => target.repository,
         readHeadRef: async () => ({ local: target.headSha, remote: target.headSha }),
         listByHead: async () => [{ number: 42, url: "https://example.test/owner/repo/pull/42", state: "MERGED",
-          baseRefName: "main", headRefName: target.headRef, headRefOid: target.headSha }],
+          baseRefName: "main", headRefName: target.headRef, headRefOid: target.headSha, isCrossRepository: false }],
         searchByHeadSha: async () => [], isAncestor: async () => false } });
     await expect(dependencies.readMerged(target)).resolves.toEqual({ merged: true, providerMergeId,
       ...(answers ? {} : { confirmationDetail: "Exact merged-state confirmation was unavailable: host unavailable" }) });
     expect(calls).toEqual([["api", "repos/owner/repo/pulls/42"]]);
+  });
+
+  const own = { number: 42, url: "https://github.com/owner/repo/pull/42", baseRefName: "main", headRefName: "chore/repair", headRefOid: "c".repeat(40), isCrossRepository: false };
+  const fork = { ...own, number: 7, url: "https://github.com/owner/repo/pull/7", isCrossRepository: true };
+  const asked = (pullRequest: number) => ({ repository: "owner/repo", pullRequest, baseRef: "main", headRef: "chore/repair", headSha: "c".repeat(40) });
+  /** the merge's own reads, at a host that lists these requests for the branch's name */
+  function listing(listed: readonly object[]) {
+    const exec: GitExec = async (command, args) => {
+      if (command === "gh") return Promise.resolve({ stdout: JSON.stringify(listed), stderr: "" });
+      return Promise.resolve({ stdout: args[0] === "config" ? "https://github.com/owner/repo.git\n" : args[0] === "ls-remote" ? `${own.headRefOid}\trefs/heads/chore/repair\n` : `${own.headRefOid}\n`, stderr: "" });
+    };
+    return createErrandMergeDependencies({ cwd: resolve("/unavailable"), exec, identity: "test-user", slug: "example-errand", store: createReviewHarness().store, hostedRunner: { run: async ([, path = ""]) => {
+      const number = Number(path.split("/").at(-1));
+      return Promise.resolve({ stdout: JSON.stringify({ number, merged: true, merge_commit_sha: "d".repeat(40), base: { ref: "main" }, head: { ref: "chore/repair", sha: own.headRefOid } }), stderr: "" });
+    } } });
+  }
+  it("takes its own request where a fork has one of the same branch name and base beside it, and never the fork's", async () => {
+    const open = listing([{ ...fork, state: "OPEN" }, { ...own, state: "OPEN" }]);
+    await expect(open.refreshTarget(asked(42))).resolves.toEqual(asked(42));
+    await expect(open.refreshTarget(asked(7))).rejects.toThrow(IntegrationBindingChangedError);
+  });
+  it("finds its own request landed where a fork's is open beside it, and takes no landed one of a fork for its own", async () => {
+    await expect(listing([{ ...fork, state: "OPEN" }, { ...own, state: "MERGED" }]).readMerged(asked(42))).resolves.toEqual({ merged: true, providerMergeId: "d".repeat(40) });
+    await expect(listing([{ ...fork, state: "MERGED" }]).readMerged(asked(7))).resolves.toEqual({ merged: false, providerMergeId: null });
   });
 });

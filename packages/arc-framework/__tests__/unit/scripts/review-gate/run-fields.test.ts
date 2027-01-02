@@ -23,15 +23,17 @@ describe("a printed generation", () => {
     expect(withGeneration(result, GENERATION)).toEqual({ state: "ready", continuation: { ...result.continuation, stdin: carried }, retry: { ...result.retry, stdin: carried },
       remedy: { ...result.remedy, stdin: carried }, action: { provider: "codex-pr", autonomyGeneration: GENERATION }, payload: result.payload, autonomyGeneration: GENERATION });
   });
-  it.each(["git push origin HEAD", "arc errand merge x -", "arc review status --target x", "arc review launch -"])("is not on a step that takes none: %s", argv => {
+  it.each(["git push origin HEAD", "arc errand close x -", "arc review status --target x", "arc review launch -"])("is not on a step that takes none: %s", argv => {
     expect(stampSteps({ continuation: step(argv) }, GENERATION)).toEqual({ continuation: step(argv) });
   });
-  it("is on the base merge that a result starts, also where a refusal holds that step, and on no other input of the same command", () => {
-    const merge = (kind: string) => step("arc errand merge x - --json", { kind, request: { identity: { generation: "errand-v1/x/1" } } }), start = merge("reconcile-base");
-    const stamped = { ...start, stdin: { ...start.stdin, autonomyGeneration: GENERATION } };
-    expect(stampSteps({ continuation: start }, GENERATION)).toEqual({ continuation: stamped });
-    expect(stampSteps({ continuation: { kind: "remedy", remedy: start } }, GENERATION)).toEqual({ continuation: { kind: "remedy", remedy: stamped } });
-    for (const other of [merge("continue-conflict"), merge("after-conflict-push"), step("arc errand merge x - --json")]) {
+  it("is on an approved merge and on the base merge that a result starts, also where a refusal holds that step, and on no other input of the same command", () => {
+    const merge = (kind: string) => step("arc errand merge x - --json", { kind, request: { identity: { generation: "errand-v1/x/1" } } });
+    for (const taking of [step("arc errand merge x - --json"), merge("reconcile-base")]) {
+      const stamped = { ...taking, stdin: { ...taking.stdin, autonomyGeneration: GENERATION } };
+      expect(stampSteps({ continuation: taking }, GENERATION)).toEqual({ continuation: stamped });
+      expect(stampSteps({ continuation: { kind: "remedy", remedy: taking } }, GENERATION)).toEqual({ continuation: { kind: "remedy", remedy: stamped } });
+    }
+    for (const other of [merge("continue-conflict"), merge("after-conflict-push")]) {
       expect(stampSteps({ continuation: other, retry: { kind: "remedy", remedy: other } }, GENERATION)).toEqual({ continuation: other, retry: { kind: "remedy", remedy: other } });
     }
   });

@@ -77,7 +77,7 @@ function stampStep(name: string, member: Members, generation: string): Members {
 }
 
 function takesGeneration(argv: readonly unknown[], stdin: Members): boolean {
-  // one command line takes an approved merge, a base merge to start and a conflict to go on from. only the second is checked against the grant
-  if (argv.slice(0, 3).join(" ") === "arc errand merge") return stdin.kind === "reconcile-base";
+  // one command line takes an approved merge, which names no kind, a base merge to start, and a conflict to go on from. a grant is asked about the first two alone
+  if (argv.slice(0, 3).join(" ") === "arc errand merge") return stdin.kind === undefined || stdin.kind === "reconcile-base";
   return TAKES_GENERATION.has(argv.join(" ")) || OPENS_CHANGE_REQUEST.every((word, index) => argv[index] === word);
 }

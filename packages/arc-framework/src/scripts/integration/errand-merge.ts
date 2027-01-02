@@ -20,6 +20,7 @@ import {
 } from "../review-gate/change-request.js";
 import { ReviewCommandDiagnosticSchema } from "../review-gate/core/review-command-envelope.js";
 import { ReviewBreakOutShape } from "../review-gate/core/run-fields.js";
+import { ReviewRunRefusalError } from "../review-gate/runtime/review-act.js";
 import { ReviewClosureSchema, standingAcceptedRisk, type ReviewClosure } from "../review-gate/review-closure-schema.js";
 import { AcceptedReviewRiskSchema, type AcceptedReviewRisk } from "../../lib/store/kinds/review/decision/accepted-stop-schema.js";
 import type { MergeLockReleaseEnvelope } from "../review-gate/merge-lock-command-envelope.js";
@@ -225,6 +226,7 @@ export const ErrandMergeResultSchema = z.discriminatedUnion("state", [
       "merge-method-resolution-failed",
       "lock-operation-failed",
       "provider-operation-failed",
+      "autonomy-refused",
     ]),
   }),
   z.strictObject({
@@ -272,6 +274,9 @@ export interface ErrandMergeDependencies {
     admissionOverride?: { readonly state: "base-currentness-required" | "refused"; readonly detail: string },
   ): Promise<ErrandMergeFinalPlan>;
   readClosure(identity: ErrandMergeRequest["identity"], target: IntegrationMergeTarget, baseTipSha: string): Promise<ReviewClosure | undefined>;
+  /** the run the Errand is part of: whether its log releases the merge, and the entry for it. each throws what holds the merge */
+  readonly run?: { check(request: ErrandMergeRequest): Promise<void>; enter(request: ErrandMergeRequest): Promise<void>;
+    /** what came beside the request, for a step that prints this command as text */ readonly given: { readonly autonomyGeneration?: string } };
   /** the host's own answer on the merge, read last before it is sent */
   readonly hostMerge: CheckpointHostMergePort;
   releaseLock(target: IntegrationMergeTarget, identity: ErrandMergeRequest["identity"]): Promise<LockReleaseResult>;
@@ -431,7 +436,7 @@ function operationFailedResult(
     detail,
     ...(diagnostics === undefined ? {} : { diagnostics }),
     coordinates: { observedTarget, observedBaseOid },
-    continuation: nextAction === "retry" ? retry : {
+    continuation: nextAction === "retry" || remedy !== undefined ? retry : {
       kind: "terminal-explanation",
       terminalExplanation: "Resolve the reported operational failure before requesting fresh approval.",
     },
@@ -458,6 +463,8 @@ function observationFailureResult(
       baseOid,
     );
   }
+  if (error instanceof ReviewRunRefusalError) return operationFailedResult(request, "autonomy-refused", error.message, target, baseOid,
+    { nextAction: "stop", diagnostics: [...error.diagnostics], remedy: error.remedy });
   return operationFailedResult(request, reason, describe(failureDetail(error)), target, baseOid);
 }
 
@@ -503,7 +510,7 @@ async function relock(request: ErrandMergeRequest, dependencies: ErrandMergeDepe
   if (leftOff === undefined) return undefined;
   const { detail, lockRequest } = leftOff;
   return operationFailedResult(request, "lock-operation-failed", detail, stopped.observedTarget ?? target, baseOid,
-    { diagnostics: stopped.diagnostics, remedy: lockRequest === null ? undefined : lockAgainRemedy(lockRequest, errandMergeArgv(request), request) });
+    { diagnostics: stopped.diagnostics, remedy: lockRequest === null ? undefined : lockAgainRemedy(lockRequest, errandMergeArgv(request), { ...request, ...dependencies.run?.given }) });
 }
 
 async function withReheldTarget(
@@ -729,6 +736,7 @@ async function runErrandMerge(request: ErrandMergeRequest, dependencies: ErrandM
   if (existing.merged) return mergedResult(request, existing.providerMergeId, dependencies, existing);
   const { stopped: changed, identity, target } = await readApproved(request, dependencies);
   if (changed !== undefined) return changed;
+  await dependencies.run?.check(request);
   const { stopped: unresolved, method } = await resolveApprovedMethod(request, target, dependencies);
   if (unresolved !== undefined) return unresolved;
   const { stopped: unplanned, final } = await planApproved(request, target, dependencies);
@@ -745,8 +753,10 @@ async function runErrandMerge(request: ErrandMergeRequest, dependencies: ErrandM
   } catch (error) {
     return observationFailureResult(request, error, "identity-observation-failed", final.target, final.baseOid);
   }
-  return validateErrandMergeBinding(request, { identity: current, target: final.target, baseOid: final.baseOid })
-    ?? sendErrandMerge(merge, current, { acceptedRisk: standingAcceptedRisk(closure), note }, dependencies);
+  const moved = validateErrandMergeBinding(request, { identity: current, target: final.target, baseOid: final.baseOid });
+  if (moved !== null) return moved;
+  await dependencies.run?.enter(request);
+  return sendErrandMerge(merge, current, { acceptedRisk: standingAcceptedRisk(closure), note }, dependencies);
 }
 
 /** keep the host's note if the merge can go ahead, or restore the draft lock before reporting a stop */

@@ -18,7 +18,7 @@ describe("the choices an entry offers", () => {
     ["a held commit", ENTRIES.progress, ["approve", "end"]],
     ["a held publication", { ...ENTRIES.progress, boundary: "publish" }, ["approve", "end"]],
     ["a missed change gate", { ...ENTRIES.gate, boundary: "publish" }, ["approve", "end"]],
-    ["a merge ask", ENTRIES.mergeAsk, ["approve", "end"]],
+    ["a merge ask", ENTRIES.mergeAsk, ["approve", "go-on", "end"]],
     ["a suspension", ENTRIES.suspension, ["resume", "end"]],
     ["a decision in its commit", ENTRIES.provisional, ["confirm", "reverse"]],
     ["a decision in files that wait for one", ENTRIES.provisionalHeld, ["confirm", "reverse"]],
@@ -27,7 +27,7 @@ describe("the choices an entry offers", () => {
 
 describe("the commands beside an entry", () => {
   it("are one for each choice it offers and no other, each with the person's words on stdin", () => {
-    for (const entry of [ENTRIES.breakOut, ENTRIES.progress, ENTRIES.suspension, ENTRIES.provisional] as const) {
+    for (const entry of [ENTRIES.breakOut, ENTRIES.mergeAsk, ENTRIES.progress, ENTRIES.suspension, ENTRIES.provisional] as const) {
       const offered = offerAnswers({ ...entry, id: ID } as LoggedEntry<AutonomyStop | ProvisionalDecision>);
       expect(offered).toEqual(offeredChoices(entry).map(choice => ({ choice, command: ["arc", "autonomy", "answer", ID, choice, "--words", "-"] })));
     }

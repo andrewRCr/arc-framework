@@ -78,6 +78,15 @@ describe("Errand merge handler", () => {
     expect(exitCodes).toEqual([0]);
   });
 
+  it("takes the generation of a run beside the request and hands it on apart from it, and takes none as none", async () => {
+    const taken: unknown[] = [], { value } = dependencies();
+    for (const beside of [{ autonomyGeneration: "1a2b3c4d" }, {}]) {
+      await handleErrandMerge("example", "-", { json: true }, undefined, { ...value, readText: async () => JSON.stringify({ ...request, ...beside }),
+        merge: async (_root, _identity, asked, generation) => { taken.push([asked, generation]); return merged; } });
+    }
+    expect(taken).toEqual([[request, "1a2b3c4d"], [request, undefined]]);
+  });
+
   it.each([
     [
       { ...request, identity: { ...request.identity, generation: `errand-v1/example/${"f".repeat(32)}` } },
@@ -88,6 +97,7 @@ describe("Errand merge handler", () => {
       "Approved target",
     ],
     [{ ...request, lane: "native-auto-merge" }, 'expected "reviewed"'],
+    [{ ...request, autonomyGeneration: 7 }, "expected string"],
   ])("returns a typed refusal for invalid exact request input", async (invalid, detail) => {
     const { value, output, exitCodes } = dependencies();
     const invalidDependencies = {

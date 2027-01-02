@@ -4,11 +4,12 @@ import type { BaseMovement } from "../git/base-drift-types.js";
 import { parseAutonomyLog, type AutonomyEntry, type AutonomyStop, type LoggedEntry } from "../store/kinds/autonomy-log/index.js";
 import type { ReviewOutcome } from "../store/kinds/review/outcome/schema.js";
 import type { MergeAccount } from "./boundary-act.js";
-import { askMerge, describeMerge, describeMove } from "./boundary-ask.js";
+import { askMerge, describeMerge, describeMove, releaseOneCommit } from "./boundary-ask.js";
+import { canCoverCorrection } from "./correction-cover.js";
 import { describeAutonomyLevel } from "./level-rule.js";
 import { readAutonomyLog } from "./log-reading.js";
 import { quoteLine } from "./quoted.js";
-import { knownFacts } from "./standing.js";
+import { knownFacts, type GrantState } from "./standing.js";
 import { joinParts, listUnshownConcerns, renderList, renderOwed, renderRange, renderReversals, renderUncommitted, renderUnread, renderWaiting, shorten,
   type Part, type StopFacts } from "./stop-report.js";
 
@@ -49,6 +50,8 @@ export interface BranchMerge { readonly head: string; readonly brought: string }
 
 /** everything the ask is composed from beside its stop, each as the CLI read it for this call */
 export interface MergeAskFacts extends StopFacts {
+  /** what has become of the grant, which says what a reply releases */
+  readonly state: GrantState["state"];
   /** how many commits of the change are older than the run, or null where that can't be told */
   readonly older: number | null;
   /** the merges on the branch since the run started, or null where its start can't be found */
@@ -76,7 +79,7 @@ export function composeMergeAsk(stop: MergeStop, facts: MergeAskFacts): string {
     changed.trim() === "" ? null : `**What changed, in the session's words**\n\n${changed.trim()}`,
     renderRange(span), renderOlder(facts.older), renderMerges(entries, facts.merges), renderReview(review), ...renderEvents(entries), renderUncommitted(span.uncommitted),
     describeMerge(stop.request, { baseTip: facts.baseTip, host: facts.host, review: null }),
-    `**Question:** ${[...askMerge(stop.request), describeDecisions(owedDecisions.length), describeMove(stop.head, facts)].filter(sentence => sentence !== "").join(" ")}`,
+    `**Question:** ${[...askMerge(stop.request), describeDecisions(owedDecisions.length, stop, facts), describeMove(stop.head, facts)].filter(sentence => sentence !== "").join(" ")}`,
   ]);
 }
 
@@ -169,8 +172,12 @@ function listStops(entries: readonly LoggedEntry[]): string[] {
   });
 }
 
-/** say what the decisions above do to the merge, where any waits */
-function describeDecisions(count: number): string {
-  return count === 0 ? "" : `${count === 1 ? "The decision above takes its own answer" : "Each decision above takes its own answer"}, and nothing merges before that. `
-    + `If you reverse ${count === 1 ? "it" : "one"}, this merge does not go ahead: the correction comes first, and then you are asked again.`;
+/** say what the decisions above do to the merge, where any waits, and what a reply that reverses one releases. under a grant that is what the grant says, unless the reply ends it */
+function describeDecisions(count: number, { head }: MergeStop, { state, log, span: { to } }: MergeAskFacts): string {
+  if (count === 0) return "";
+  const releases = to === head && canCoverCorrection(log) ? releaseOneCommit("the correction", head) : null;
+  return [`${count === 1 ? "The decision above takes its own answer" : "Each decision above takes its own answer"}, and nothing merges before that.`,
+    `If you reverse ${count === 1 ? "it" : "one"}, your answer to the merge is recorded as \`go-on\`, which gives no merge.`,
+    ...state === "none" && releases !== null ? [`That reply ${releases} Then you are asked for the merge again.`] : ["The correction comes first, and then you are asked for the merge again."],
+    ...state === "none" || releases === null ? [] : [`If you end the run with it, that reply ${releases}`]].join(" ");
 }

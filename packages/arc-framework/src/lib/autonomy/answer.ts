@@ -1,9 +1,11 @@
 /** record what a person said to a stop or a provisional decision, and say what the run does next */
 import { parseAutonomyLog, type AutonomyAnswer, type LoggedEntry } from "../store/kinds/autonomy-log/index.js";
 import { unreadRecordRemedy } from "../store/unread-record-remedy.js";
+import { findReversedAsks } from "./correction-cover.js";
 import type { HeldErrand } from "./errand-in-hand.js";
 import { logRunEnd } from "./grant-change.js";
 import { readAutonomyLog, type AutonomyLogFacts } from "./log-reading.js";
+import { releasesMerge } from "./merge-release.js";
 import { isFixAsk, listWaiting, offerAnswers, type AnswerableEntry, type AnswerChoice, type OfferedAnswer, type WaitingEntry } from "./offered-answers.js";
 import { canResume, resumeErrandGrant } from "./resume.js";
 import { addToLog, refuseTooLong, withRunLog, writeRunLog, type OpenRunLog, type RunLogInput } from "./run-log.js";
@@ -183,38 +185,46 @@ function answered({ errand, text, standing: { records } }: OpenRunLog, question:
   const owed = readAutonomyLog(log), waits = knownFacts(owed), released = waits.unansweredStops.length === 0 ? generation : null;
   const inForce = grant === undefined && records.grant.status === "whole" ? `${records.grant.grant.id}${released === null ? "" : `, at its generation ${released}`}` : null;
   return { outcome: "answered", errand, answer, written, ended: ended ?? null, grant: grant ?? null, waiting: listWaiting(waits), generation: released,
-    next: [leadOf({ state, question, choice: answer.choice, endedBefore: ended?.grants.length === 0, inForce }),
+    next: [leadOf({ state, question, choice: answer.choice, endedBefore: ended?.grants.length === 0, inForce, releases: question.type === "stop" && question.kind === "merge" ? releasesMerge(log, question.request) : null }),
       ...completePass === null ? [] : ["The person chose another complete pass, which the log now holds for the next look."],
-      ...ended === undefined ? holdsOf(state, owed.status) : [], ...waitsOf(waits)].join(" ") };
+      ...ended === undefined ? holdsOf(state, owed.status) : [], ...waitsOf(waits), ...answer.choice === "reverse" ? mergeAfterReversal(waits) : [], ...state === "none" ? correctionAfter(log, answer) : []].join(" ") };
 }
 
 type State = GrantState["state"];
 /**
  * the first thing the session does after an answer
  * @param inForce - the grant that this answer left as it was, in words, or null where it changed the grant or none is stored
+ * @param releases - whether the one merge its question asks for can go ahead on this answer, or null where it asks for no merge
  */
-function leadOf({ state, question, choice, endedBefore, inForce }: { state: State; question: Question; choice: AnswerChoice; endedBefore: boolean; inForce: string | null }): string {
+function leadOf({ state, question, choice, endedBefore, inForce, releases }: { state: State; question: Question; choice: AnswerChoice; endedBefore: boolean; inForce: string | null; releases: boolean | null }): string {
   if (choice === "end") return `The run ${endedBefore ? "had ended already" : "has ended"}. The Errand goes on at the stops it has with no grant.`;
   if (choice === "resume") return `The run goes on under ${inForce === null ? "the same grant" : `the grant in force, ${inForce}`}. Ask again where it stopped.`;
   if (choice === "confirm") return "The decision stands, and nothing more is owed on it.";
   if (choice === "reverse") return `Make the correction before anything else. Then log it with arc autonomy note, as a correction with reverses set to ${question.id}. `
     + "This answer gives no merge and no promotion. Each is asked for again after the correction, in an ask that leads with what was done.";
+  if (releases !== null) return leadOfMerge(choice === "approve" && releases);
   if (choice === "approve") return approvedLead(state, question);
   if (state === "in-force") return "Do what the person said, then go on under the same grant.";
   return state === "none" ? "Do what the person said, then go on at the stops this Errand has with no grant." : "Do what the person said.";
 }
 
-/** what an approval lets the session do: make the fixes a look asked for, merge exactly what was asked about, or make the one act that was held */
+/** what an approval lets the session do: make the fixes a look asked for, or the one act that was held */
 function approvedLead(state: State, question: Question): string {
   if (question.type === "stop" && isFixAsk(question)) return `The person approved the fixes. ${nextForFixes(state, question.head)}`;
-  return question.type === "stop" && question.kind === "merge" ? "The person approved this exact merge request, and no later one. Ask the merge boundary again, and it names the command."
-    : "The person approved this act, at the head that its stop records. Ask the same boundary again, and it names the command.";
+  return "The person approved this act, at the head that its stop records. Ask the same boundary again, and it names the command.";
 }
 
 /** where approved fixes go: one commit that the answer covers where no grant stands, and otherwise whatever the grant and the settings say of each act */
 function nextForFixes(state: State, head: string): string {
-  if (state === "none") return `Make them in one commit on top of ${head}. This answer covers that commit, the review it owes and its publication. A second commit is asked about.`;
+  if (state === "none") return makeInOneCommit("them", head);
   return state === "in-force" ? "Make them, then go on under the same grant. Their commit, its review and its publication each go by that grant and the settings." : "Make them once the run can go on.";
+}
+
+function makeInOneCommit(what: string, head: string): string { return `Make ${what} in one commit on top of ${head}. This answer covers that commit, the review it owes and its publication. A second commit is asked about.`; }
+
+function leadOfMerge(releases: boolean): string {
+  return releases ? "The person approved this exact merge request, and no later one. Ask the merge boundary again, and it names the command."
+    : "This answer gives no merge. Do what the person said first, a correction or another pass of review among it. Then ask the merge boundary again, which asks for the merge as it is by then.";
 }
 
 /** what still holds the run whatever this answer was */
@@ -223,6 +233,18 @@ function holdsOf(state: State, log: "whole" | "holds-unknown"): string[] {
     ...state === "suspended" || state === "in-conflict" ? [`The grant is ${state === "suspended" ? "suspended" : "in conflict"}, so nothing is released until the person answers for that too.`] : [],
     ...log === "holds-unknown" ? ["The log holds an entry this version of ARC can't read, so nothing is released: update ARC first."] : [],
   ];
+}
+
+/** what the merge ask that a reversal came in reply to still takes, since nothing can be committed before it has an answer */
+function mergeAfterReversal({ unansweredStops }: Pick<AutonomyLogFacts, "unansweredStops">): string[] {
+  const asks = unansweredStops.filter(({ kind }) => kind === "merge").map(({ id }) => id);
+  return asks.length === 0 ? [] : [`The merge ask ${asks.join(", ")} takes its own answer before the correction can be committed. Record go-on there, unless the person ends the run. After this reversal no answer to it gives a merge.`];
+}
+
+/** where the correction goes, once a reply to a merge ask has both its answers and one of them reversed a decision. each answer may come first, and the last stop is the one a reversal came in reply to */
+function correctionAfter(log: string, { to, choice }: AutonomyAnswer): string[] {
+  const about = choice === "reverse" ? parseAutonomyLog(log).entries.filter(({ type }) => type === "stop").at(-1)?.id : to;
+  return findReversedAsks(log).filter(ask => ask.id === about).map(({ head }) => makeInOneCommit("the correction", head));
 }
 
 function waitsOf({ unansweredStops: { length: stops }, owedDecisions: { length: decisions } }: Pick<AutonomyLogFacts, "unansweredStops" | "owedDecisions">): string[] {

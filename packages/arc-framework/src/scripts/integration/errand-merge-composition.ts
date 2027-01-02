@@ -22,12 +22,14 @@ import { runDerivedLocusStateProbe } from "../../handlers/derived-locus-state-pr
 import {
   ChangeRequestMergeObservationSchema,
   observeChangeRequestMergeAdmission,
+  onlyOwnRequests,
   type ChangeRequestMergeObservation,
-  type ChangeRequestResolutionPort,
+  type OwnChangeRequestResolutionPort,
 } from "../review-gate/change-request.js";
 import { createGitTreeReadFs } from "../review-gate/hosts/local/git-tree-fs.js";
 import { readReviewCheckoutErrandSelection } from "../review-gate/hosts/local/review-errand.js";
 import { readActReviewClosure } from "../review-gate/runtime/review-closure.js";
+import { createGhOwnChangeRequestResolutionPort } from "../review-gate/hosts/github/change-request.js";
 import { createGhChangeRequestMergeObservationPort } from
   "../review-gate/hosts/github/merge-observation.js";
 import { GhMergeLockPort } from "../review-gate/hosts/github/merge-lock.js";
@@ -171,7 +173,7 @@ export function createErrandMergeDependencies(input: {
   readonly identity: string;
   readonly slug: string;
   readonly hostedRunner?: HostedProcessRunner;
-  readonly changeRequestPort?: ChangeRequestResolutionPort;
+  readonly changeRequestPort?: OwnChangeRequestResolutionPort;
   readonly store?: Store;
   readonly reads?: import("../review-gate/runtime/command-reads.js").ReviewCheckoutReads;
   readonly projectId?: () => Promise<string>;
@@ -189,7 +191,8 @@ export function createErrandMergeDependencies(input: {
     hostedRunner: runner,
     // Errand cleanup requires an exact landing even where the store writes no landing link
     confirmMergeIdentity: true,
-    ...(input.changeRequestPort === undefined ? {} : { changeRequestPort: input.changeRequestPort }),
+    // a fork can have a branch of this name too, and no request of its own is the one to compare, to merge or to find landed
+    changeRequestPort: onlyOwnRequests(input.changeRequestPort ?? createGhOwnChangeRequestResolutionPort(input.exec, input.cwd)),
   });
   const rawExec = input.reads?.rawExec() ?? createRawGitExec(input.cwd);
   const treatment = createCurrentBaseDriftAdapters(input.exec, store);

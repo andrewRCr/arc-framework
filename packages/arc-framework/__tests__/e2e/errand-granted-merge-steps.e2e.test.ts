@@ -8,6 +8,7 @@ import { askMerge, grantedMerge, mergeAsk, publishedErrand, run, type GrantedMer
 import type { MergeHold } from "../helpers/github-branch-rules.js";
 import type { Continuation } from "../helpers/review-continuation-walk.js";
 import { landOnBase, readResult } from "../helpers/review-closure-e2e.js";
+import { MergeRequestSchema } from "../../src/lib/store/kinds/autonomy-log/index.js";
 
 /** what the log says since the run was given, by type and kind */
 const logged = async ({ log }: GrantedMerge) => (await log.entries()).slice(1);
@@ -90,17 +91,29 @@ describe("a merge held by what the grant does not cover", () => {
   }, scenarioTimeout);
 });
 
+/** log the merge ask of a run with a person's yes to it */
+async function approveMerge({ f, log }: GrantedMerge, { approvedTarget: { repository, pullRequest, headSha: head }, mergeMethod: { method } }: Awaited<ReturnType<typeof approval>>): Promise<void> {
+  const request = MergeRequestSchema.parse({ repository, pullRequest, base: "main", head, method });
+  const entry = await log.add({ type: "stop", kind: "merge", boundary: "merge", reason: "The merge waits for a person's approval.", level: "merge-ready", head: request.head, imposedBy: "arc", decision: false, request });
+  await answer(f, entry, "approve");
+}
+
 it("gives an approved merge that did not land the same steps", async () => {
-  const granted = await grantedMerge(), { f, log } = granted, approved = await approval(f);
+  const granted = await grantedMerge(), { f, generation, log } = granted, approved = { ...await approval(f), autonomyGeneration: generation };
+  await approveMerge(granted, approved);
   await f.host.reportRuns([{ status: "in_progress", conclusion: null }]);
   const waiting = readResult(await merge(f, approved), 0);
   expect(waiting).toMatchObject({ state: "awaiting-checks", continuation: { remedy: { stdin: approved } } });
-  expect(await stalls(granted)).toEqual([["stall", expect.stringContaining("The approved merge waits for its checks.")]]);
+  expect((await stalls(granted)).slice(2)).toEqual([["stall", expect.stringContaining("The approved merge waits for its checks.")]]);
   await f.host.reportRuns([{ conclusion: "success" }]);
   const refused = readResult(await merge(f, approved, true), 0), { entry, ask } = stopOf(refused);
   expect(refused).toMatchObject({ state: "host-refused", continuation: { remedy: { stdin: approved } } });
   expect(ask).toContain("The approved merge was refused.");
-  expect((await log.stops()).map(({ id }) => id)).toEqual([entry]);
+  expect((await log.stops()).slice(1).map(({ id }) => id)).toEqual([entry]);
+  // while that waits the merge is refused again, and the refusal is no stop of its own
+  expect(readResult(await merge(f, approved), 1)).toMatchObject({ state: "operation-failed", reason: "autonomy-refused" });
+  expect(await log.stops()).toHaveLength(2);
+  await answer(f, entry, "go-on");
   await landOnBase(f, [reviewedPath]);
   const moved = readResult(await merge(f, approved), 0);
   expect(moved).toMatchObject({ state: "reconcile-base", continuation: { remedy: { stdin: { kind: "reconcile-base", autonomyGeneration: expect.any(String) } } } });

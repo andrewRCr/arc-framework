@@ -57,8 +57,11 @@ function askAgain({ state }: GrantState): string[] { return [`Shall the work go 
 function askForFixes({ head }: AutonomyStop, facts: AskFacts): string[] {
   const { state } = facts.state, asks = "Do you approve the fixes that this ask names?";
   if (state !== "none") return [asks, afterYes(state), "You can also have none of them made, ask for something else, or end the run."];
-  return [asks, `A yes releases one commit of them on top of ${asCode(shorten(head))}, the review that owes, and its publication.`, MERGE_APART, describeMove(head, facts), "You can also have none of them made, or ask for something else."];
+  return [asks, `A yes ${releaseOneCommit("them", head)}`, MERGE_APART, describeMove(head, facts), "You can also have none of them made, or ask for something else."];
 }
+
+/** say what an answer releases where no grant does, in the words of every ask that gives it: one commit on top of its head, and what that commit takes with it */
+export function releaseOneCommit(what: string, head: string): string { return `releases one commit of ${what} on top of ${asCode(shorten(head))}, the review that owes, and its publication.`; }
 
 const MERGE_APART = "The merge is asked about on its own, with what review then says.";
 
