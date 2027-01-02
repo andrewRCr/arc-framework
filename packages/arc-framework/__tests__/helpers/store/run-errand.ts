@@ -5,6 +5,7 @@ import { wholeGrant } from "../../fixtures/autonomy-grant.js";
 import type { RefSyncFixture } from "./ref-sync.js";
 import { CLONE_IDS, configureClones, put, sharedErrand } from "./shared-errand.js";
 import { success } from "./suite-tools.js";
+import { CALL_LIMIT } from "../call-limit.js";
 import { readAutonomyStanding } from "../../../src/lib/autonomy/read-standing.js";
 import type { RunLogInput } from "../../../src/lib/autonomy/run-log.js";
 import { writeWorktreeMarker, type WorktreeMarker } from "../../../src/lib/git/worktree-marker.js";
@@ -19,6 +20,9 @@ export type Client = RefSyncFixture["a"];
 export const BRANCH = "chore/tidy-imports";
 /** the ID of the entry that gives the run, which is also the grant's generation */
 export const GIVEN = "00000001";
+
+/** the limit of a case that asks the boundaries of a run in force one after another. each reads the work in flight through some sixty git processes, and windows starts each one slowly */
+export const BOUNDARIES_MS = 2 * CALL_LIMIT;
 
 /** have a checkout hold the Errand, as an open leaves it */
 export const holdErrand = (root: string, claimId = "ab".repeat(16)): Promise<void> => writeWorktreeMarker(root, { spawnedByArc: false, spawningIdentity: "andrew",

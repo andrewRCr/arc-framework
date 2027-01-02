@@ -14,7 +14,7 @@ export type BreakOutStop = Extract<AutonomyStop, { kind: "break-out" }>;
 export function composeBreakOut({ reason, recommendation, overlap }: BreakOutStop, state: GrantState["state"], facts: StopFacts): string {
   const asks = recommendation === undefined ? "Shall the work go on?" : "Do you approve what is recommended above?";
   return composeStopReport({ ...facts, finding: { found: reason, ...recommendation === undefined ? {} : { recommendation }, ...overlap === undefined ? {} : { overlap } },
-    question: `${asks} ${afterYes(state)} You can also ask for something else, or end the run.` });
+    question: `${asks} ${afterYes(state)}${overlap === undefined ? "" : " The run does not stop again for a path listed under Overlap in that same work."} You can also ask for something else, or end the run.` });
 }
 
 /** say where a yes leads, by what has become of the grant, for every ask that leaves the grant as it is */

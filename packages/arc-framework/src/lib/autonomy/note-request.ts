@@ -2,7 +2,7 @@
 import { z } from "zod";
 import { SlugSchema, type KernelRegistry } from "../kernel/index.js";
 import { EntryIdSchema } from "../store/identity.js";
-import type { AutonomyEntry, AutonomyStop } from "../store/kinds/autonomy-log/index.js";
+import type { AutonomyEntry, AutonomyStop, WorkOverlap } from "../store/kinds/autonomy-log/index.js";
 
 /** the registered name of the request for everything but a break-out */
 export const AUTONOMY_NOTE_REQUEST_SCHEMA_ID = "autonomy-note-request";
@@ -27,9 +27,10 @@ export const AutonomyNoteRequestSchema = z.discriminatedUnion("kind", [
 /** one thing to log */
 export type AutonomyNoteRequest = z.infer<typeof AutonomyNoteRequestSchema>;
 
-/** what stops the run at every level, with what the session recommends, and for an overlap the other work item and the path */
+/** what stops the run at every level, with what the session recommends, and for an overlap each other work item with the paths it changes too */
 export const AutonomyBreakOutRequestSchema = z.strictObject({ schemaVersion, found: text, recommendation: text,
-  overlap: z.strictObject({ workItem: SlugSchema, path: text }).optional() });
+  overlap: z.array(z.strictObject({ workItem: SlugSchema, paths: z.array(text).min(1) })).min(1).optional()
+    .describe("Each file by its own path. An answer covers the paths named here and no others, and a folder stands for no file in it.") });
 /** a break-out to raise */
 export type AutonomyBreakOutRequest = z.infer<typeof AutonomyBreakOutRequestSchema>;
 
@@ -64,11 +65,14 @@ export function deviationOf(request: AutonomyDeviationRequest, commit: string | 
   }
 }
 
-/** the log entry of an ask or a break-out, where the run stands now. neither comes from a boundary */
-export function stopOf(request: AutonomyAskRequest, { level, head }: Pick<AutonomyStop, "level" | "head">): AutonomyStop {
+/**
+ * the log entry of an ask or a break-out, where the run stands now. neither comes from a boundary
+ * @param overlap - the other work that a break-out names, identified as far as it can be
+ */
+export function stopOf(request: AutonomyAskRequest, { level, head }: Pick<AutonomyStop, "level" | "head">, overlap: readonly WorkOverlap[] = []): AutonomyStop {
   const stop = { type: "stop", boundary: null, level, head } as const;
   if ("kind" in request) return { ...stop, kind: request.stop, reason: request.reason, imposedBy: request.imposedBy, decision: request.decision };
   // ARC has these stop at every level, and the person decides how the work goes on
   return { ...stop, kind: "break-out", reason: request.found, recommendation: request.recommendation, imposedBy: "arc", decision: true,
-    ...request.overlap === undefined ? {} : { overlap: request.overlap } };
+    ...overlap.length === 0 ? {} : { overlap: [...overlap] } };
 }

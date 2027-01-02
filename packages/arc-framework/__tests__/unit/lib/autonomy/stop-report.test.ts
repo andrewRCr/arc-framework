@@ -106,9 +106,11 @@ describe("something found that stopped the run", () => {
   it("comes right after the level where no decision is owed", () => {
     expect(report({ finding }).startsWith(`${LEVEL_LINE}\n\n**What stopped the run:** `)).toBe(true);
   });
-  it("names the other work item and the path, where the two overlap", () => {
-    expect(report({ finding: { ...finding, overlap: { workItem: "sort-exports", path: "src/it's `here`.ts" } } }))
-      .toContain("schema change.\n\n**Overlap:** the work item `sort-exports` touches ``src/it's `here`.ts`` too.\n\n**Recommended:**");
+  it("names the other work item and each path, where the two overlap", () => {
+    expect(report({ finding: { ...finding, overlap: [{ workItem: "sort-exports", paths: ["src/it's `here`.ts", "src/b.ts"] }] } }))
+      .toContain("schema change.\n\n**Overlap:** the work item `sort-exports` touches ``src/it's `here`.ts``, `src/b.ts` too.\n\n**Recommended:**");
+    expect(report({ finding: { ...finding, overlap: [{ workItem: "sort-exports", paths: ["a.ts"] }, { workItem: "name-groups", paths: ["a.ts"] }] } }))
+      .toContain("schema change.\n\n**Overlap**\n\n- The work item `sort-exports` touches `a.ts` too.\n- The work item `name-groups` touches `a.ts` too.\n\n**Recommended:**");
   });
 });
 
@@ -259,7 +261,7 @@ describe("text from commits, files and the log", () => {
     const log = logOf(["33333333", held], ["44444444", { ...ENTRIES.concern, text, route: text }], ["55555555", { ...ENTRIES.reading, text }], ["66666666", ENTRIES.provisional],
       ["77777777", answerTo("66666666", "reverse", text)], ["88888888", { ...ENTRIES.reversalMade, text, reverses: "66666666" }]);
     const facts = { level: LEVEL, log, span: span({ start: { by: "review", baseBranch: "main", fetched: false }, commits: [{ commit: to, subject: text }] }, { added: [text] }), waiting: [{ reason: text, recommendation: text }] };
-    return [composeStopReport({ ...facts, finding: { found: text, recommendation: text, overlap: { workItem: "sort-exports", path: text } }, checks: [{ name: text, result: "failed", detail: text }] }), composeAboveAsk(facts)];
+    return [composeStopReport({ ...facts, finding: { found: text, recommendation: text, overlap: [{ workItem: "sort-exports", paths: [text] }] }, checks: [{ name: text, result: "failed", detail: text }] }), composeAboveAsk(facts)];
   };
   it.each(HOSTILE)("is no structure and no words of the report's own: %j", hostile => {
     const [plainReport, plainAbove] = filled("plain"), [hostileReport, hostileAbove] = filled(hostile);

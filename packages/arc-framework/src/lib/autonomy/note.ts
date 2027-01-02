@@ -3,6 +3,7 @@ import { readConfigSettings } from "../config/status-reader.js";
 import { isGitProcessError } from "../git/process-error.js";
 import { unreadRecordRemedy } from "../store/unread-record-remedy.js";
 import { composeBreakOut } from "./break-out.js";
+import { identifyWork } from "./identify-work.js";
 import type { HeldErrand } from "./errand-in-hand.js";
 import { readLevelFacts } from "./level-facts.js";
 import { deviationOf, stopOf, type AutonomyAskRequest, type AutonomyBreakOutRequest, type AutonomyDeviationRequest, type AutonomyNoteRequest } from "./note-request.js";
@@ -52,7 +53,8 @@ async function logAsk(open: OpenRunLog, input: RunLogInput, request: AutonomyAsk
   const { errand, standing, facts, text } = open, { grant } = standing.records;
   const [level, { settings }] = await Promise.all([readLevelFacts(input, standing.state), readConfigSettings(input.checkoutRoot)]);
   const span = await readAutonomySpan({ exec: input.exec, checkoutRoot: input.checkoutRoot, log: text, spanStart: grant.status === "whole" ? grant.grant.spanStart : null, baseBranch: settings["branch.base"] });
-  const stop = stopOf(request, { level: level.level, head: span.to }), shown = { level, log: text, span, waiting: facts.unansweredStops };
+  const overlap = "kind" in request ? [] : await identifyWork(input.store, request.overlap ?? []);
+  const stop = stopOf(request, { level: level.level, head: span.to }, overlap), shown = { level, log: text, span, waiting: facts.unansweredStops };
   // it is composed first, so that an ask that can't be put together leaves no stop behind it
   const report = stop.kind === "break-out" ? composeBreakOut(stop, standing.state, shown) : composeAboveAsk(shown);
   const added = addToLog(text, stop, { at: input.now(), random: input.random }, { texts: textsOf(request), errand });
@@ -81,5 +83,5 @@ async function findCommit({ exec }: RunLogInput, named: string): Promise<string 
 
 /** the texts of a request by their names, for a person to know which to shorten */
 function textsOf(request: AutonomyNoteRequest | AutonomyBreakOutRequest): Record<string, string> {
-  return Object.fromEntries(Object.entries(request).flatMap(([name, value]) => name === "kind" ? [] : typeof value === "string" ? [[name, value]] : Array.isArray(value) ? [[name, value.join("")]] : []));
+  return Object.fromEntries(Object.entries(request).flatMap(([name, value]) => name === "kind" ? [] : typeof value === "string" ? [[name, value]] : Array.isArray(value) ? [[name, value.map(item => typeof item === "string" ? item : JSON.stringify(item)).join("")]] : []));
 }

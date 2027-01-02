@@ -114,13 +114,13 @@ describe("a break-out", () => {
   it("is logged as one, and gives the whole ask", async () => {
     const errand = await runErrand(), { h: { a }, head } = errand;
     await errand.give(a);
-    const { entry, report, waiting } = noted(await breakOut(errand, a, { ...FOUND, overlap: { workItem: "sort-exports", path: "src/order.ts" } }));
+    const { entry, report, waiting } = noted(await breakOut(errand, a, { ...FOUND, overlap: [{ workItem: "sort-exports", paths: ["src/order.ts"] }] }));
     expect(report.startsWith(`${LEVEL}\n\n**What stopped the run:** The fix needs a new column.\n\n**Overlap:** the work item \`sort-exports\` touches \`src/order.ts\` too.\n\n`
       + "**Recommended:** Leave the column out.\n\n")).toBe(true);
     expect(report).toContain("**Range:** no commits since");
     expect(report.slice(report.lastIndexOf("\n\n"))).toMatch(/^\n\n\*\*Question:\*\* Do you approve what is recommended above\? On a yes the run goes on under the same grant/u);
     expect((await errand.entriesOf(a)).at(-1)).toMatchObject({ id: entry, type: "stop", kind: "break-out", boundary: null, head, imposedBy: "arc", decision: true,
-      overlap: { workItem: "sort-exports", path: "src/order.ts" } });
+      overlap: [{ workItem: "sort-exports", paths: ["src/order.ts"] }] });
     expect(waiting).toEqual([{ entry, about: FOUND.found, recommendation: FOUND.recommendation, answers: commandsFor(entry, "go-on", "end") }]);
   });
   it("comes back from its entry as it was asked, in any session, where what was found recommends something itself", async () => {

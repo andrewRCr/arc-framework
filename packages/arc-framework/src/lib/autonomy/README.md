@@ -131,6 +131,13 @@ the act check and the ask all read it. A repeated call on one head names the sam
 `boundary-cover.ts` says which answers cover a publication or a merge where no grant releases it. What the log can't say
 is asked again. A look's answer is one of those, since the log keeps an ask's reason and not what it released.
 
+`run-overlap.ts` reads which other work in flight changes a path of this change, from this clone alone. What it can't
+read is in its answer. Its Git boundary must be held to no checkout, since it reads the checkouts of other work too.
+
+`overlap-stop.ts` is pure and says which of that a person has not answered for, by the log: the same path in the same
+work is asked about once. Work is the same by its UID, since a name goes to other work once its holder has finished.
+`identify-work.ts` finds that UID for work known by name.
+
 `run-summary.ts` puts a run in short: the level with what is held, the grant's state where it can't be used, and what
 is owed, as text and as the same facts in data. It is pure. Session start, recovery and `arc status` all print what it
 gives, and it gives nothing where no grant stands and nothing is owed. The first two add `REQUIRED_RUN_READ` below it. A

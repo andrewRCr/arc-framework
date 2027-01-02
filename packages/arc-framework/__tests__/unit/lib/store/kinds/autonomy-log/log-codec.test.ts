@@ -12,13 +12,14 @@ const copyOf = (entry: AutonomyEntry): JsonObject => JSON.parse(JSON.stringify(e
 const storing = (object: unknown): string => withEntry(`## Log\n\n${strangeEntry(ID, JSON.stringify(object))}`, NEXT, ENTRIES.stall);
 const notKnown = { entries: [{ ...ENTRIES.stall, id: NEXT }], unknown: [{ id: ID }] };
 
-/** every object in an entry, each with the path to it */
+/** every object in an entry, those in a list included, each with the path to it */
 function objectsIn(value: Json, path: readonly string[] = []): { path: readonly string[]; at: JsonObject }[] {
-  if (value === null || typeof value !== "object" || Array.isArray(value)) return [];
+  if (value === null || typeof value !== "object") return [];
+  if (Array.isArray(value)) return value.flatMap((held, index) => objectsIn(held, [...path, String(index)]));
   return [{ path, at: value }, ...Object.entries(value).flatMap(([member, held]) => objectsIn(held, [...path, member]))];
 }
 /** the members an entry may go without, by the path to each */
-const MAY_LACK: Record<string, readonly string[]> = { reversalMade: ["reverses"], overlap: ["overlap", "recommendation"], approve: ["completePass"], mergeByGrant: ["evidence"], decisionCommit: ["decision"] };
+const MAY_LACK: Record<string, readonly string[]> = { reversalMade: ["reverses"], overlap: ["overlap", "overlap.0.uid", "recommendation"], approve: ["completePass"], mergeByGrant: ["evidence"], decisionCommit: ["decision"] };
 const FORMS = Object.entries(ENTRIES) as [keyof typeof ENTRIES, AutonomyEntry][];
 
 describe("an entry of an autonomy log", () => {
@@ -77,7 +78,7 @@ describe("an entry this build does not know", () => {
   });
   it.each(Object.entries({
     provisionalHeld: { files: [] }, suspended: { coordinates: [] }, signal: { text: "" }, breakOut: { boundary: "push" }, progress: { level: "hands-off" },
-    gate: { head: "main" }, overlap: { overlap: { workItem: "Sort Exports", path: "src/order.ts" } }, goOn: { surprise: "" }, end: { grant: "the grant" },
+    gate: { head: "main" }, overlap: { overlap: [{ workItem: "Sort Exports", paths: ["src/order.ts"] }] }, goOn: { surprise: "" }, end: { grant: "the grant" },
     review: { target: { launch: "the last one" } }, baseMerge: { movement: "none" }, mergeAsk: { request: { ...ENTRIES.mergeAsk.request, method: "fast-forward" } },
     mergeAnswered: { target: { ...ENTRIES.mergeAnswered.target, pullRequest: 0 } }, publish: { target: { ...ENTRIES.publish.target, repository: "project" } },
     mergeByWord: { evidence: { ...ENTRIES.mergeByWord.evidence, paths: -1 } }, decisionCommit: { decision: "the order of groups" }, moved: { clone: "the laptop" }, closeUnchanged: { proof: "clean" },

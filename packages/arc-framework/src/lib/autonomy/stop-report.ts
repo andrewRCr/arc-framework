@@ -30,8 +30,8 @@ export interface StopFacts {
 export interface StopFinding {
   readonly found: string;
   readonly recommendation?: string;
-  /** the other work item that touches the same path */
-  readonly overlap?: { readonly workItem: string; readonly path: string };
+  /** each other work item with the paths it changes too */
+  readonly overlap?: readonly { readonly workItem: string; readonly paths: readonly string[] }[];
 }
 
 /** what only the caller knows beside that. a member with nothing in it is left out of the report */
@@ -127,8 +127,13 @@ function readLogged(log: string | null, start: SpanStart | null, unread: number)
 
 function renderFinding({ found, recommendation, overlap }: StopFinding): Part[] {
   return [`**What stopped the run:** ${asText(found)}`,
-    overlap === undefined ? null : `**Overlap:** the work item ${asCode(overlap.workItem)} touches ${asCode(overlap.path)} too.`,
+    overlap === undefined ? null : renderOverlap(overlap),
     recommendation === undefined ? null : `**Recommended:** ${asText(recommendation)}`];
+}
+
+function renderOverlap(overlap: NonNullable<StopFinding["overlap"]>): Part {
+  const items = overlap.map(({ workItem, paths }) => `the work item ${asCode(workItem)} touches ${paths.map(asCode).join(", ")} too.`);
+  return items.length === 1 ? `**Overlap:** ${items.join("")}` : `**Overlap**\n\n${items.map(item => `- ${item.charAt(0).toUpperCase()}${item.slice(1)}`).join("\n")}`;
 }
 
 /** whether the log shows one clone alone at work: only the clone a grant names can add to the log, until the grant moves or ends */

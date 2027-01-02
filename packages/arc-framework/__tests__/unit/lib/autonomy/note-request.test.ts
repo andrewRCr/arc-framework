@@ -36,7 +36,8 @@ describe("a request that can't be logged", () => {
     ["an ask of a kind only a boundary makes", { kind: "ask", stop: "suspension", reason: "x", imposedBy: "arc", decision: true }],
   ])("is turned down: %s", (_what, request) => { expect(AutonomyNoteRequestSchema.safeParse({ schemaVersion: 1, ...request }).success).toBe(false); });
   it("is turned down as a break-out without what was found, or what is recommended", () => {
-    for (const request of [{ found: "x" }, { recommendation: "x" }, { found: "x", recommendation: "y", overlap: { workItem: "sort-exports" } }])
+    for (const request of [{ found: "x" }, { recommendation: "x" }, { found: "x", recommendation: "y", overlap: [{ workItem: "sort-exports" }] }, { found: "x", recommendation: "y", overlap: [] },
+      { found: "x", recommendation: "y", overlap: [{ workItem: "sort-exports", paths: [] }] }])
       expect(AutonomyBreakOutRequestSchema.safeParse({ schemaVersion: 1, ...request }).success).toBe(false);
   });
 });
@@ -51,12 +52,12 @@ describe("a request that stops the run", () => {
   });
   it("is logged as a break-out that holds the finding, the recommendation and the overlap", () => {
     const request = AutonomyBreakOutRequestSchema.parse({ schemaVersion: 1, found: "The fix needs a column.", recommendation: "Leave it out.",
-      overlap: { workItem: "sort-exports", path: "src/order.ts" } });
-    const made = stopOf(request, WHERE);
+      overlap: [{ workItem: "sort-exports", paths: ["src/order.ts"] }] });
+    const made = stopOf(request, WHERE, ENTRIES.overlap.overlap);
     expect(made).toEqual({ type: "stop", kind: "break-out", boundary: null, reason: "The fix needs a column.", recommendation: "Leave it out.", ...WHERE, imposedBy: "arc", decision: true,
-      overlap: { workItem: "sort-exports", path: "src/order.ts" } });
+      overlap: ENTRIES.overlap.overlap });
     expect(AUTONOMY_ENTRY_SCHEMAS.stop.safeParse(made).success).toBe(true);
-    expect(stopOf({ ...request, overlap: undefined }, WHERE)).not.toHaveProperty("overlap");
+    expect(stopOf(request, WHERE)).not.toHaveProperty("overlap");
   });
 });
 
@@ -72,7 +73,7 @@ describe("the ask of a break-out", () => {
     expect(text).toContain("`\n\n**What stopped the run:** The fix needs a column.\n\n"
       + "**Overlap:** the work item `sort-exports` touches `src/order.ts` too.\n\n**Recommended:** Leave it out.\n\n**Range:**");
     expect(text.match(/\?/gu)).toHaveLength(1);
-    expect(text.endsWith("\n\n**Question:** Do you approve what is recommended above? On a yes the run goes on under the same grant, to the merge ask. You can also ask for something else, or end the run.")).toBe(true);
+    expect(text.endsWith("\n\n**Question:** Do you approve what is recommended above? On a yes the run goes on under the same grant, to the merge ask. The run does not stop again for a path listed under Overlap in that same work. You can also ask for something else, or end the run.")).toBe(true);
   });
   it("takes no part of a finding for a recommendation, whatever its words are", () => {
     const reason = "The review says:\n\nRecommended: add a column.", ask = (recommended: object) => composeBreakOut({ ...ENTRIES.breakOut, reason, ...recommended }, "in-force", { level: LEVEL, log: null, span });

@@ -4,6 +4,7 @@ import { resolveCommitInterlock, resolvePushInterlock, resolveReleaseOptedIn } f
 import { readConfigSettings } from "../config/status-reader.js";
 import { canonicalize } from "../kernel/canonical/canonical-json.js";
 import { resolveReleaseRouting } from "../release/routing.js";
+import type { GitExec } from "../git/exec.js";
 import type { AutonomyEntry, AutonomyStop, LoggedEntry } from "../store/kinds/autonomy-log/index.js";
 import { unreadRecordRemedy } from "../store/unread-record-remedy.js";
 import { checkReadAct, enterAutonomyAct, type ActAdmission } from "./act-check.js";
@@ -19,6 +20,8 @@ import { logEntry } from "./grant-change.js";
 import { readLevelFacts } from "./level-facts.js";
 import { decideAutonomyRelease, type LevelRuleFacts } from "./level-rule.js";
 import { listWaiting, type WaitingEntry } from "./offered-answers.js";
+import { findNewOverlaps, stopForOverlaps } from "./overlap-stop.js";
+import { readRunOverlap } from "./run-overlap.js";
 import { everHadGrant, refuseWrite, withRun, writeRunLog, type OpenRunLog, type RunLogInput } from "./run-log.js";
 import type { RunRefusal } from "./run-refusal.js";
 import { readAutonomySpan, readUncommitted } from "./span.js";
@@ -68,6 +71,8 @@ export type BoundaryAnswer = RunRefusal | BoundaryAnswered;
 interface Asked {
   readonly run: OpenRunLog;
   readonly input: RunLogInput;
+  /** Git as the caller gave it, for other checkouts, since the input's own is held to this one */
+  readonly anywhere: GitExec;
   readonly boundary: Boundary;
   readonly request: AutonomyBoundaryRequest;
   readonly head: string;
@@ -84,13 +89,33 @@ export async function askBoundary(input: RunLogInput, boundary: Boundary, reques
   const open = refuseOpenText(request);
   if (open !== null) return open;
   return withRun<BoundaryAnswer>(input, async (run, bound) => {
-    const asked: Asked = { run, input: bound, boundary, request, ...await readHead(bound) };
+    const asked: Asked = { run, input: bound, anywhere: input.exec, boundary, request, ...await readHead(bound) };
     const held = await stopOnOwed(asked) ?? await stopOnGrant(asked);
     if (held !== null) return held;
-    if (boundary === "merge") return atMerge(asked);
-    return boundary === "commit" ? atCommit(asked) : atPublish(asked);
+    // with no grant in force an overlap is advice, which the check before an open gives
+    return run.standing.release === null ? atAct(asked) : atOverlapOrAct(asked);
   });
 }
+
+function atAct(asked: Asked): Answer {
+  if (asked.boundary === "merge") return atMerge(asked);
+  return asked.boundary === "commit" ? atCommit(asked) : atPublish(asked);
+}
+
+/** break out where other work in flight changes a path of this change that nobody has answered for, and go to the act where none does */
+async function atOverlapOrAct(asked: Asked): Answer {
+  const { run: { text }, input: { store, checkoutRoot, identity }, anywhere, boundary, head } = asked, { settings } = await readConfigSettings(checkoutRoot);
+  const { overlaps, unsettled } = await readRunOverlap({ store, exec: anywhere, checkoutRoot, identity, baseBranch: settings["branch.base"], head }), fresh = findNewOverlaps(text, overlaps);
+  const answer = await (fresh.length === 0 ? atAct(asked) : logStop(asked, stopForOverlaps(fresh, { boundary, level: "merge-ready", head })));
+  return answer === "moved-on" || answer.outcome !== "answered" || unsettled.length === 0 ? answer : { ...answer, next: { ...answer.next, text: `${answer.next.text} ${describeUnsettled(unsettled)}` } };
+}
+
+/** tell the session what the read could not show, which is no stop and no sign that nothing overlaps. one cause can leave a gap for each work item, so a few stand for the rest */
+function describeUnsettled(unsettled: readonly string[]): string {
+  const gaps = [...unsettled.slice(0, SHOWN_GAPS), ...unsettled.length > SHOWN_GAPS ? [`And ${unsettled.length - SHOWN_GAPS} more.`] : []];
+  return ["ARC could not read all of the other work in flight here, so an overlap may be missing from this answer:", ...gaps.map(gap => `- ${gap}`), "That stops nothing now, and the next boundary reads it again."].join("\n");
+}
+const SHOWN_GAPS = 3;
 
 async function readHead({ exec }: RunLogInput): Promise<Pick<Asked, "head" | "parent">> {
   const [head = "", parent = null] = (await exec("git", ["rev-list", "--parents", "--max-count=1", "HEAD"], { objectAccess: "local-only" })).stdout.trim().split(" ");

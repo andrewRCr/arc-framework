@@ -1,6 +1,7 @@
 /** entries of a run's log in every form, and logs made of them by the writer that makes real ones */
 import { addAutonomyEntry, type AutonomyAnswer, type AutonomyEntry } from "../../src/lib/store/kinds/autonomy-log/index.js";
 import { canonicalDigest, SlugSchema } from "../../src/lib/kernel/index.js";
+import { StoredUidSchema } from "../../src/lib/store/identity.js";
 
 /** a commit named by one repeated digit */
 export const commit = (digit: string): string => digit.repeat(40);
@@ -31,7 +32,7 @@ export const ENTRIES = {
   gate: { type: "stop", kind: "gate", ...stop, boundary: null },
   suspension: { type: "stop", kind: "suspension", ...stop },
   breakOut: { type: "stop", kind: "break-out", ...stop, level: "task", imposedBy: "person" },
-  overlap: { type: "stop", kind: "break-out", ...stop, recommendation: "Wait for the other change to land.", overlap: { workItem: SlugSchema.parse("sort-exports"), path: "src/order.ts" } },
+  overlap: { type: "stop", kind: "break-out", ...stop, recommendation: "Wait for the other change to land.", overlap: [{ workItem: SlugSchema.parse("sort-exports"), uid: StoredUidSchema.parse("00000000-0000-4000-8000-000000000003"), paths: ["src/order.ts"] }] },
   mergeAsk: { type: "stop", kind: "merge", ...stop, boundary: "merge", request },
   goOn: { type: "answer", to: "4d5e6f7a", choice: "go-on", ...answer },
   approve: { type: "answer", to: "4d5e6f7a", choice: "approve", ...answer, completePass: "one more pass by the delegated reader" },
