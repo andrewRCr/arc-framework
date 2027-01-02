@@ -40,6 +40,20 @@ it("finds an uncommitted edit in another item's checkout", async () => {
   expect(await f.read([SHARED])).toMatchObject({ state: "overlap", missing: [], overlaps: [{ worktreePath: other.path, paths: [SHARED] }] });
 });
 
+it("finds a path among more of them than one command line can hold", async () => {
+  const f = await createOverlapFixture();
+  await f.errand("committed", { files: { [SHARED]: "changed\n" } });
+  const other = await f.errand("uncommitted", { held: "a checkout" });
+  await writeIn(other.path, "src/other.ts", "changed\n");
+  await writeIn(other.path, "docs/new/page.md", "new\n");
+  await writeIn(other.path, "docs/unasked.md", "new\n");
+  const many = Array.from({ length: 12_000 }, (_, index) => `src/${"a-long-name-".repeat(16)}${index}.ts`);
+  const read = await f.read([...many, SHARED, "src/other.ts", "docs/new/page.md"]);
+  expect(read).toMatchObject({ state: "overlap", missing: [] });
+  expect(read.state === "overlap" && Object.fromEntries(read.overlaps.map(({ workItem, paths }) => [workItem, paths])))
+    .toEqual({ committed: [SHARED], uncommitted: ["src/other.ts", "docs/new/page.md"] });
+});
+
 it("finds an untracked file that the person's settings keep out of git status", async () => {
   const f = await createOverlapFixture();
   const other = await f.errand("other", { held: "a checkout" });

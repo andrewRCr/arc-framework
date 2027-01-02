@@ -27,6 +27,8 @@ type CommitRead = { readonly files: readonly string[] } | { readonly error: unkn
 const EXACT_PATHS = { preserveOutput: true, clearPathspecEnvironment: true } as const satisfies GitExecOptions;
 /** count a changed submodule whatever the person's or the repository's settings ignore */
 const ALL_SUBMODULES = "--ignore-submodules=none";
+/** how much of a command line the asked paths may take. Windows allows 32,767 characters for all of it */
+const MAX_PATHSPEC_CHARS = 16_000;
 
 /**
  * read the places of every item against one base. a place that can't be read is returned as such, and never as
@@ -39,7 +41,7 @@ const ALL_SUBMODULES = "--ignore-submodules=none";
 export async function readWorkPaths(input: {
   exec: GitExec; base: string; targetPaths: readonly string[]; items: readonly WorkPlaces[];
 }): Promise<PlacesRead[]> {
-  const { exec, targetPaths } = input, pathspecs = targetPaths.map(literalPathspec);
+  const { exec, targetPaths } = input, pathspecs = pathspecsFor(targetPaths);
   const committed = await readTips(exec, input.base, input.items.flatMap((item) => item.tips), pathspecs);
   const answers: PlacesRead[] = [];
   for (const item of input.items) {
@@ -187,6 +189,13 @@ async function findInUntrackedFolders(checkout: string, files: readonly string[]
   const inside = targetPaths.filter((path) => folders.some((folder) => path.startsWith(folder) && path !== folder));
   const present = await Promise.all(inside.map((path) => lstat(join(checkout, path)).then(() => true, () => false)));
   return inside.filter((_, index) => present[index]);
+}
+
+/** the paths Git is asked about, or none where they don't fit on a command line. it then lists every change, and each read keeps the asked ones */
+function pathspecsFor(targetPaths: readonly string[]): readonly string[] {
+  const pathspecs = targetPaths.map(literalPathspec);
+  // a space and two quotation marks go with each
+  return pathspecs.reduce((total, { length }) => total + length + 3, 0) > MAX_PATHSPEC_CHARS ? [] : pathspecs;
 }
 
 /** keep a path's own colons, brackets and stars from being read as Git's path patterns */
