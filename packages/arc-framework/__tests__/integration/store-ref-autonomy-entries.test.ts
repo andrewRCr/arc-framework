@@ -191,7 +191,7 @@ describe("an approval taken back", () => {
     ["each entry's conflict has a grant beside it", ["grant", "grant"], "autonomy-set"],
     ["one has a grant beside it and one has none", ["nothing", "grant"], "autonomy-set"],
     ["neither has a grant beside it", ["nothing", "nothing"], "resolve"],
-  ] as const)("takes every conflict with it in one write that reaches the other clone, where %s", async (_case, keeps, verb) => {
+  ] as const)("takes every conflict with it in one write that reaches the other clone, where %s", { timeout: TWO_CLONES_MS }, async (_case, keeps, verb) => {
     const e = await entriesToApprove(), { h: { a, b } } = e;
     for (const [at, each] of [ONE, TWO].entries()) await clash(e, each, keeps[at] ?? "grant");
     const from = await e.version(b), batch = vi.spyOn(b.store, "batch");

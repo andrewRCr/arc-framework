@@ -1,5 +1,5 @@
 /** an Errand started from an inbox entry in a real store, its run, and each command that ends it as the command line runs it */
-import { chmod, mkdir, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { delimiter, join } from "node:path";
 import { expect, vi } from "vitest";
 import { wholeGrant } from "../../fixtures/autonomy-grant.js";
@@ -82,10 +82,12 @@ export async function errandToEnd() {
     return landing;
   };
   const answerAsHost = async (pulls: readonly unknown[]): Promise<void> => {
-    const bin = join(f.cwd, ".git/host"), gh = join(bin, "gh");
+    const bin = join(f.cwd, ".git/host"), script = `#!/usr/bin/env node\nconsole.log(${JSON.stringify(JSON.stringify(pulls))});\n`;
     await mkdir(bin, { recursive: true });
-    await writeFile(gh, `#!/bin/sh\nprintf '%s\\n' '${JSON.stringify(pulls)}'\n`);
-    await chmod(gh, 0o755);
+    await writeFile(join(bin, "gh"), script, { mode: 0o755 });
+    // Windows runs no file by its first line, and would go on to the host's real command
+    await writeFile(join(bin, "gh.cjs"), script);
+    if (process.platform === "win32") await writeFile(join(bin, "gh.cmd"), `@"${process.execPath}" "%~dp0gh.cjs" %*\r\n`);
     vi.stubEnv("PATH", `${bin}${delimiter}${process.env.PATH ?? ""}`);
   };
   /** close the Errand as `arc errand merge` does once the host has confirmed its landing */
