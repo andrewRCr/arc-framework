@@ -19,6 +19,8 @@ import { launchSizing, type LocalPreparePayload } from "./review-protocol.js";
 import { withoutProjectionNotices, withResultJson } from "./review-result-reading.js";
 
 type Result = { exitCode: number; stdout: string; stderr: string };
+/** one CLI process a session ran: its arguments, what went to its stdin, and what it printed */
+export interface CliCall { args: readonly string[]; stdin: unknown; result: Result }
 /** one printed result, as its JSON reads */
 export type Printed = Record<string, unknown> & { state?: string; status?: string; nextAction?: unknown;
   continuation?: Continuation & { kind?: string; remedy?: Continuation }; remedy?: Continuation; retry?: Continuation };
@@ -72,22 +74,29 @@ function headOf(result: Printed): string | undefined {
  * a driver over one checkout.
  *
  * @param input - The checkout, the environment its CLI runs in, the pull request's title and body files, the
- *   project's release interlocks, `manual` for both unless the case sets them, and whether a command without input
- *   runs beneath an interactive shell's anchor, as an Errand's lifecycle commands read their session from.
+ *   project's release interlocks, `manual` for both unless the case sets them, whether a command without input
+ *   runs beneath an interactive shell's anchor, as an Errand's lifecycle commands read their session from, and what is
+ *   told of each CLI process once it has ended.
  * @returns The steps, the ledger, and the clean evaluator protocol a landing's reads take.
  */
 export function landingDriver(input: { cwd: string; env: NodeJS.ProcessEnv; files: { title: string; body: string };
-  git(args: string[]): Promise<string>; interlocks?: LandingInterlocks; timeout?: number; anchored?: boolean }) {
+  git(args: string[]): Promise<string>; interlocks?: LandingInterlocks; timeout?: number; anchored?: boolean; ran?(call: CliCall): Promise<void> }) {
   const interlocks = input.interlocks ?? { commit: "manual", push: "manual" };
   const options = { env: input.env, ...(input.timeout === undefined ? {} : { timeout: input.timeout }) };
-  const cli = async (args: string[], stdin?: unknown): Promise<Result> => {
+  const spawn = async (args: string[], stdin?: unknown): Promise<Result> => {
     if (stdin !== undefined || args.includes("-")) {
-      return runArcWithStdin(args, input.cwd, stdin === undefined ? "" : JSON.stringify(stdin), options);
+      // a person's words go in as they are, and a request as its JSON
+      return runArcWithStdin(args, input.cwd, typeof stdin === "string" ? stdin : stdin === undefined ? "" : JSON.stringify(stdin), options);
     }
     if (input.anchored !== true) return runArcNoTty(args, input.cwd, options);
     // the anchored shell merges a slow checkout's notices into the output a result is read from
     const result = await runArcAnchored(args, input.cwd, options);
     return { ...result, stdout: withoutProjectionNotices(result.stdout) };
+  };
+  const cli = async (args: string[], stdin?: unknown): Promise<Result> => {
+    const result = await spawn(args, stdin);
+    await input.ran?.({ args, stdin, result });
+    return result;
   };
   const walk = continuationWalk({ cli, git: input.git, files: input.files });
   const steps: LandingStep[] = [];

@@ -20,7 +20,7 @@ import { listAdversarialPasses } from "../../src/scripts/review-gate/runtime/adv
 import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
 import { cleanupTempDir, createTempRepo, git, runArc, runArcAnchored } from "../e2e/helpers.js";
 import { makeGitExec } from "./integration.js";
-import { landingDriver, type LandingInterlocks, type Printed } from "./landing-driver.js";
+import { landingDriver, type CliCall, type LandingInterlocks, type Printed } from "./landing-driver.js";
 import { installPassReviewer } from "./landing-reads.js";
 import { installReviewScenarioHost } from "./review-closure-e2e.js";
 import { installOpeningHost } from "./review-continuation-walk.js";
@@ -43,16 +43,21 @@ const NO_PROGRESS: LaneProgress = { completedPasses: 0, attempts: [] };
 /**
  * a full-protection project with an Errand opened from its base, whose change is written and not yet committed.
  *
- * @param options - The review sources, one local source unless the case names others; the project's ceiling; and
- *   the release interlocks, `manual` for both unless the case sets them.
+ * @param options - The review sources, one local source unless the case names others; the project's ceiling; the
+ *   release interlocks, `manual` for both unless the case sets them; and whether ARC's own files are installed, as a
+ *   session that recovers reads them.
  */
-export async function fullErrand(options: { sources?: readonly string[]; ceiling?: number; interlocks?: LandingInterlocks;
+export async function fullErrand(options: { sources?: readonly string[]; ceiling?: number; interlocks?: LandingInterlocks; installed?: boolean;
   registerCleanup?(cleanup: () => Promise<void>): void } = {}) {
   const cwd = await createTempRepo("arc-landing-errand-");
   (options.registerCleanup ?? onTestFinished)(() => cleanupTempDir(cwd));
   const run = (...args: string[]) => git(cwd, args);
   const origin = join(cwd, ".git", "fixture-origin.git");
   const url = `https://github.com/${errandRepository}.git`;
+  if (options.installed === true) {
+    const installed = await runArc(["init", "--yes", "--name", "landed-project"], cwd);
+    expect(installed.exitCode, installed.stdout + installed.stderr).toBe(0);
+  }
   await mkdir(join(cwd, ".arc", "system"), { recursive: true });
   await writeFile(join(cwd, ".arc", "system", "arc-config.yml"), "branch.base: main\nbranch.protection: full\n"
     + `review.standard_sources: [${(options.sources ?? ["delegated-agent"]).join(", ")}]\n`
@@ -60,7 +65,7 @@ export async function fullErrand(options: { sources?: readonly string[]; ceiling
   await writeFile(join(cwd, ".arc", "system", "arc-checks.yml"), JSON.stringify({
     checks: { verification: { command: [process.execPath, "-e", "process.exit(0)"], inputs: ["src/**"], gate: "merge" } },
   }));
-  await mkdir(join(cwd, ".arc", "user"));
+  await mkdir(join(cwd, ".arc", "user"), { recursive: true });
   await writeFile(join(cwd, ".arc", "user", ".npmignore"), "*\n");
   await writeFile(join(cwd, ".gitignore"), ".arc/user/*\n!.arc/user/.npmignore\n.arc/system/.internal/\n");
   await run("add", "-A");
@@ -74,7 +79,8 @@ export async function fullErrand(options: { sources?: readonly string[]; ceiling
     await run("config", "arc.pushInterlock", options.interlocks.push);
   }
   const identity = SlugSchema.parse("test-user");
-  await seedProjectIdentity(cwd, identity);
+  // an installed project has its identity already
+  if (options.installed !== true) await seedProjectIdentity(cwd, identity);
   expect((await runArc(["store", "remote", "origin", "push"], cwd)).exitCode).toBe(0);
   const opened = await runArcAnchored(["errand", "open", errandSlug, "--intent", "Land the fix", "--json"], cwd);
   expect(opened.exitCode, opened.stdout + opened.stderr).toBe(0);
@@ -112,17 +118,18 @@ export async function fullErrand(options: { sources?: readonly string[]; ceiling
       const [merge] = await host.merges();
       return git(cwd, ["--git-dir", origin, "rev-parse", `${merge ?? ""}^2`]);
     },
-    /** a session of its own, in the Errand's checkout and at its host unless the case names another of either */
-    session: (at = cwd, hostEnv: NodeJS.ProcessEnv = env) => errandSession({ cwd: at, env: hostEnv, files, git: args => git(at, args), interlocks: options.interlocks }),
+    /** a session of its own, in the Errand's checkout and at its host unless the case names another of either, and what is told of each CLI process it ran */
+    session: (at = cwd, hostEnv: NodeJS.ProcessEnv = env, ran?: (call: CliCall) => Promise<void>) =>
+      errandSession({ cwd: at, env: hostEnv, files, git: args => git(at, args), interlocks: options.interlocks, ran }),
   };
 }
 
 export type ErrandFixture = Awaited<ReturnType<typeof fullErrand>>;
 
 function errandSession(input: { cwd: string; env: NodeJS.ProcessEnv; files: { title: string; body: string };
-  git(args: string[]): Promise<string>; interlocks: LandingInterlocks | undefined }) {
+  git(args: string[]): Promise<string>; interlocks: LandingInterlocks | undefined; ran: ((call: CliCall) => Promise<void>) | undefined }) {
   const d = landingDriver({ cwd: input.cwd, env: input.env, files: input.files, git: input.git, anchored: true,
-    ...(input.interlocks === undefined ? {} : { interlocks: input.interlocks }) });
+    ...(input.interlocks === undefined ? {} : { interlocks: input.interlocks }), ...(input.ran === undefined ? {} : { ran: input.ran }) });
   const gate: { kind: "change-gate" }[] = [];
   /** the lane request at the checkout's head, as the session composes it with the progress it holds */
   const request = async (errandAct: "push" | "merge" | undefined, progress: LaneProgress, extra: object = {},
