@@ -57,7 +57,7 @@ export const ChangeRequestOpenResultSchema = z.union([
     draft: z.boolean().describe("Whether the request was observed as a draft after the verb's last host write"),
     candidate: ChangeRequestCandidateSchema,
     reservedSources: z.array(z.string().min(1)).min(1).optional(),
-    continuation: SpineRemedySchema.describe("The first review request on the opened pull request, with its input"),
+    continuation: SpineRemedySchema.describe("What comes next on the opened pull request, with its input: the first review a reader was left for, or an Errand's merge where none was"),
     residualRace: z.string().min(1),
   }),
   z.strictObject({ ...base, state: z.literal("merged-at-head"), nextAction: z.literal("complete"), candidate: ChangeRequestCandidateSchema }),
@@ -117,7 +117,7 @@ export interface ChangeRequestOpenRequest {
   readonly argv: readonly string[];
   readonly stdin?: unknown;
   readonly push: { readonly route: ReleaseRoute; readonly requiresApproval: boolean };
-  /** the first review request on the opened pull request */
+  /** what comes next on the opened pull request: the first review where a reader was left for it, or an Errand's merge where none was */
   followUp(targetRef: ChangeRequestTargetRef, candidate: ChangeRequestCandidate, reservedSources?: readonly string[]): SpineRemedy;
 }
 

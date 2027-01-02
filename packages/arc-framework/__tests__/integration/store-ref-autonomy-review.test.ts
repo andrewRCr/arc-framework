@@ -6,9 +6,10 @@ import { configure } from "../helpers/store/shared-errand.js";
 import type { Store } from "../../src/lib/store/index.js";
 import { retryEndedItemHistory } from "../../src/lib/store/history-retry.js";
 import type { ConfigSettings } from "../../src/lib/config/schema.js";
+import { ReviewClosureSchema } from "../../src/scripts/review-gate/review-closure-schema.js";
 import { createReviewAct } from "../../src/scripts/review-gate/runtime/review-act.js";
 import { readLanePolicy, readReviewRun } from "../../src/scripts/review-gate/runtime/review-run.js";
-import { breakOutOfResponse } from "../../src/scripts/review-gate/runtime/run-break-out.js";
+import { breakOutOfResolve, breakOutOfResponse } from "../../src/scripts/review-gate/runtime/run-break-out.js";
 import { ReviewCommandReads } from "../../src/scripts/review-gate/runtime/command-reads.js";
 
 const LAUNCH = ENTRIES.review.target.launch, STOPPED = "bbbbbbbb";
@@ -136,18 +137,58 @@ describe("a look at an Errand whose run has ended", () => {
   });
 });
 
+/** a command that has read the run, and how many stops its log holds */
+async function responding({ granted = true }: { granted?: boolean } = {}) {
+  const errand = await errandToRaise(), { h: { a } } = errand;
+  if (granted) await errand.give(a);
+  const { input } = command(errand, a), reads = new ReviewCommandReads(input.exec);
+  await readReviewRun({ ...input, reads: reads.forCheckout(a.root, { store: input.store }) });
+  return { reads, head: (await a.exec("git", ["rev-parse", "HEAD"], { cwd: a.root })).stdout.trim(),
+    stops: async () => (await errand.entries(a)).filter(({ type }) => type === "stop") };
+}
+
+describe("the pass a lane offers under a grant", () => {
+  type Request = Parameters<typeof breakOutOfResolve>[1];
+  /** a lane's offer of a complete pass where its last look has settled, and the request it answers, each with what a case changes */
+  const offer = (head: string, { closure = {}, payload = {}, asks = {} }: { closure?: object; payload?: object; asks?: object } = {}) => ({
+    request: { target: { repository: "owner/repo", pullRequest: null, headSha: head }, attempts: [], ...asks } as unknown as Request,
+    result: { state: "ready", nextAction: "local-prepare", diagnostics: [], payload: { coverage: "complete", ceilingOverrideApplied: false, ...payload },
+      closure: { blockers: [], retired: [], creditedLook: { producerId: "local-1", headSha: head }, ...closure } } });
+  const digest = `sha256:${"b".repeat(64)}`, earlier = "a".repeat(40);
+
+  it("stops the run where nothing owes it", async () => {
+    const { reads, head, stops } = await responding(), { request, result } = offer(head);
+    expect(await breakOutOfResolve(reads, request, result)).toMatchObject({ ...result, breakOut: { ask: expect.stringContaining(`The review policy owes no other complete pass at ${head}`) } });
+    expect(await stops()).toHaveLength(1);
+  });
+  it.each<[string, (head: string) => Parameters<typeof offer>[1]]>([
+    ["it is the first look", () => ({ closure: { creditedLook: undefined } })],
+    ["a fix owes it", head => ({ closure: { blockers: [{ kind: "code-fix-read-owed", launchId: LAUNCH, headSha: head, dispositionSetId: digest, remedy: "Read the fix." }] } })],
+    ["a moved base owes it", head => ({ closure: { creditedLook: undefined, comparison: { kind: "difference", trees: [earlier, earlier], conflictedPaths: [], startingHeadSha: earlier, currentHeadSha: head } } })],
+    ["a launch left it to the pull request", head => ({ closure: { owedOnPullRequest: { launchId: LAUNCH, headSha: head, sources: ["codex-pr"] } } })],
+    ["it need not be a complete one", () => ({ payload: { coverage: undefined } })],
+    ["it is the difference alone", () => ({ payload: { coverage: "incremental" } })],
+    ["the person took it with this request", () => ({ asks: { additionalPassAuthorization: { nextPass: 2 } } })],
+    ["the person took it past the cap", () => ({ asks: { ceilingOverride: { nextPass: 2 } } })],
+    ["the person took it before, and review holds it", head => ({ closure: { blockers: [{ kind: "additional-pass-owed", headSha: head, decisionKey: digest, remedy: "Run it." }] } })],
+    ["the pass past the cap is one that review was given", () => ({ payload: { ceilingOverrideApplied: true } })],
+  ])("goes on with no stop where %s", async (_what, change) => {
+    const { reads, head, stops } = await responding(), { request, result } = offer(head, change(head));
+    // a closure that review could not print would be passed over, whatever it said
+    ReviewClosureSchema.parse(result.closure);
+    expect(await breakOutOfResolve(reads, request, result)).toBe(result);
+    expect(await stops()).toEqual([]);
+  });
+  it("is today's offer for an Errand with no grant", async () => {
+    const { reads, head, stops } = await responding({ granted: false }), { request, result } = offer(head);
+    expect(await breakOutOfResolve(reads, request, result)).toBe(result);
+    expect(await stops()).toEqual([]);
+  });
+});
+
 describe("a recorded fix under a grant", () => {
   const fix = (head: string, argv: string[], awaits?: string) => ({ state: "errand-advanced", payload: { fixHeadSha: head },
     continuation: { invariant: "The verified fix is recorded.", argv: ["arc", "review", ...argv, "-"], ...(awaits === undefined ? {} : { awaits }) } });
-  /** a command that has read the run, and how many stops its log holds */
-  async function responding() {
-    const errand = await errandToRaise(), { h: { a } } = errand;
-    await errand.give(a);
-    const { input } = command(errand, a), reads = new ReviewCommandReads(input.exec);
-    await readReviewRun({ ...input, reads: reads.forCheckout(a.root, { store: input.store }) });
-    return { reads, head: (await a.exec("git", ["rev-parse", "HEAD"], { cwd: a.root })).stdout.trim(),
-      stops: async () => (await errand.entries(a)).filter(({ type }) => type === "stop") };
-  }
   it.each(["resolve", "local prepare", "hosted request"])("goes on to its next look where nobody has to decide it: %s", async next => {
     const { reads, head, stops } = await responding(), result = fix(head, next.split(" "));
     expect(await breakOutOfResponse(reads, result)).toBe(result);

@@ -211,14 +211,25 @@ export function settledLook(closure: ReviewClosure | undefined): string | undefi
  */
 function nameCeilingGrant(request: Request, { payload: { consequence }, ...result }: Extract<Result, { state: "approval-required" }>): ReviewContinuation {
   const { exhaustedPassCount, nextPass } = consequence;
-  const producerId = "breakOut" in result && result.breakOut !== undefined ? settledLook(result.closure) : undefined;
+  const producerId = result.breakOut?.unowedAfter;
   return reviewContinuation({ invariant: "The lane has reached its pass ceiling and awaits the Owner's decision.",
     correction: "After the Owner approves, resolve again", argv: RESOLVE_ARGV,
     stdin: { ...request, ceilingOverride: undefined }, awaits: "owner-decision",
     supply: [producerId === undefined ? { path: ["ceilingOverride"], detail: "The Owner-approved grant with the carried target and lane, "
       + `exhaustedPassCount ${exhaustedPassCount}, and nextPass ${nextPass}.` }
-      : { path: ["additionalPassAuthorization"], detail: "The Owner's choice with the carried target and lane, "
-        + `completedPasses ${exhaustedPassCount}, nextPass ${nextPass}, and basis ${JSON.stringify({ kind: "producer", producerId })}.` }] });
+      : additionalPassSupply(producerId, exhaustedPassCount, nextPass)] });
+}
+
+function additionalPassSupply(producerId: string, completedPasses: number, nextPass: number) {
+  return { path: ["additionalPassAuthorization"], detail: "The Owner's choice with the carried target and lane, "
+    + `completedPasses ${completedPasses}, nextPass ${nextPass}, and basis ${JSON.stringify({ kind: "producer", producerId })}.` };
+}
+
+/** the choice that a run's unowed pass waits for under its cap, which review then holds for the next look. a look launched without it would be one nobody chose */
+function nameChosenPass(request: Request, { payload: { pass }, ...result }: Extract<Result, { state: "ready" }>): ReviewContinuation | undefined {
+  const producerId = result.breakOut?.unowedAfter;
+  return producerId === undefined ? undefined : reviewContinuation({ invariant: "The review policy owes no other complete pass at this head, so this one awaits the Owner's choice.",
+    correction: "After the Owner approves, resolve again", argv: RESOLVE_ARGV, stdin: request, awaits: "owner-decision", supply: [additionalPassSupply(producerId, pass - 1, pass)] });
 }
 
 function nameAfterResolve(request: Request, result: Result): ReviewContinuation | undefined {
@@ -236,8 +247,8 @@ function nameAfterResolve(request: Request, result: Result): ReviewContinuation 
     case "chunk-pending": return prepareRead(`Chunks of pass ${result.payload.pass} remain to be read.`, request);
     case "coverage-required": return prepareRead("The next read's coverage is not yet chosen.", request,
       [{ path: ["coverageAdmission"], detail: "The coverage the Owner or author selects for the next read." }]);
-    case "ready": return result.nextAction === "hosted-request" ? hostedRequest(request, result)
-      : prepareRead(`The local read by ${result.payload.sourceId} is next.`, request);
+    case "ready": return nameChosenPass(request, result) ?? (result.nextAction === "hosted-request" ? hostedRequest(request, result)
+      : prepareRead(`The local read by ${result.payload.sourceId} is next.`, request));
     case "closure-open": return resolveAgain(result.closure.blockers[0]?.remedy ?? "The review at this head is not closed.",
       "After addressing the obligation, resolve again", request);
     // the handler names the change request's opening and the act closure names what its act does next; the rest end or stay kept

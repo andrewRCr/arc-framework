@@ -11,6 +11,7 @@ export const AutonomyGenerationShape = {
 export const ReviewBreakOutSchema = z.strictObject({
   entry: z.string().min(1).describe("The ID of the stop in the run's log, which the person's answer names"),
   ask: z.string().min(1).describe("The whole ask, to show the person unchanged"),
+  unowedAfter: z.string().min(1).optional().describe("Given where the stop is for a complete pass that the review policy does not owe: the producer ID of the settled look it would follow"),
 });
 export type ReviewBreakOut = z.infer<typeof ReviewBreakOutSchema>;
 /** the member that carries a stop's ask */

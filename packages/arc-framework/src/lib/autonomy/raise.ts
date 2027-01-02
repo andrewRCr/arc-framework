@@ -207,8 +207,11 @@ function refuseSource(source: string, configured: readonly string[], errand: Hel
 /** the settings of a project that a run reads, beside those a refusal above has settled */
 const RUN_SETTINGS = ["branch.base", "review.standard_sources", "review.standard_max_passes"] as const;
 
-/** read what could halt the run here, from the settings of this machine and the project */
-export async function readPreflight(exec: GitExec, { reviewSources, settings: { commitInterlock, pushInterlock } }: RunToConfirm, settings: ConfigSettings): Promise<Preflight> {
+/**
+ * read what could halt the run here, from the settings of this machine and the project
+ * @param opensErrands - whether the run is of queued entries, which it opens as it comes to them
+ */
+export async function readPreflight(exec: GitExec, { reviewSources, settings: { commitInterlock, pushInterlock } }: RunToConfirm, settings: ConfigSettings, opensErrands = false): Promise<Preflight> {
   const optedIn = await readGitConfigChoice<ReleaseOptedIn>(exec, RELEASE_OPTED_IN_GIT_CONFIG_KEY, ["true", "false"]);
   const route = resolveReleaseRouting({ releaseOptedIn: chosenOr(optedIn, "false") === "true",
     commitInterlock: chosenOr(commitInterlock, DEFAULT_COMMIT_INTERLOCK), pushInterlock: chosenOr(pushInterlock, DEFAULT_PUSH_INTERLOCK) });
@@ -218,7 +221,7 @@ export async function readPreflight(exec: GitExec, { reviewSources, settings: { 
     ...RUN_SETTINGS.filter(setting => !getArcConfigField(setting).schema.safeParse(settings[setting]).success)
       .map(setting => ({ setting, cause: settings[setting] === "" ? "empty" as const : "invalid" as const, reason: describeUnusable(setting, settings[setting]) })),
   ];
-  return composePreflight({ route, reviewSources, unusable });
+  return composePreflight({ route, reviewSources, opensErrands, unusable });
 }
 
 function chosenOr<Value extends string>(choice: GitConfigChoice<Value>, fallback: Value): Value { return choice.state === "chosen" ? choice.value : fallback; }

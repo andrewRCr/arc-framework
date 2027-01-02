@@ -47,7 +47,8 @@ the write, it asks again and never repeats the write. `errand-in-hand.ts` finds 
 
 `preflight.ts` names what could halt a run before its next stop: the commands the harness has to run with no prompt, and
 the settings ARC can't use. It is shown beside the text, the ID does not cover it, and it refuses nothing. A command
-that a run comes to call needs a line there.
+that a run comes to call needs a line there. What only a person's own answer starts stays out. A run of queued entries
+has the commands that open the next one as well.
 
 `end.ts` ends a run. It reads the grant and the log and nothing else, so no setting, branch or owner can keep a run
 going. In a clone the grant does not name it writes the log alone. An end in the log holds whichever version of the
@@ -118,12 +119,17 @@ A new term in `terms.ts` does not compile until it has words there too.
 A review is checked and entered by the commands that launch it, `arc review local prepare` and `arc review hosted
 request`, through `review-act.ts` in the review gate. `review-run.ts` beside it reads the run once for each review
 command. The cap on complete passes is applied there and nowhere else, and it holds until the run ends.
-`run-break-out.ts` logs a stop where review's own answer asks for a person, with the code that
-`arc autonomy note --break-out` uses.
+`run-break-out.ts` logs a stop where review's own answer asks for a person, with the code that `arc autonomy note
+--break-out` uses. That includes a complete pass that the lane offers where nothing at the head owes one.
+`owed-complete-pass.ts` says whether the policy still owes it.
 
 A run's next step after an answer that is short of ready is decided in `scripts/integration/run-step.ts` from the
 answer's type, and logged by `run-step-log.ts` in the review gate. A new result needs its step there, and does not
 compile without one. An answer that the grant does not cover stops the run.
+
+The push and merge answers of review tell an Errand that was ever handed over to give the whole result to its boundary
+first. `boundaryFirst` in `errand-act-closure.ts` changes the text alone, since `boundary-act.ts` reads the command and
+its input from that same result.
 
 `errand-base-run.ts` checks and logs the base merge that a merge result names. A conflict stops the run with its merge
 in progress, and both ways on from it wait for that stop's answer. The push of a resolution goes to a change request

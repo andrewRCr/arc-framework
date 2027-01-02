@@ -9,6 +9,8 @@ import { installPullRequestHost, type HostedPull } from "../helpers/pull-request
 
 // the cases took 5 to 20 s on a Linux machine; hosted Windows runs landings like these about six times slower
 const testTimeout = 240_000;
+/** what the push's answer says in a run, whose boundary reads the command from it */
+const BOUNDARY_FIRST: unknown = expect.stringMatching(/give this whole result to `arc autonomy boundary publish` first.*The boundary names the command to run/u);
 const ASK_PUBLISH = { argv: ["arc", "autonomy", "boundary", "publish"] };
 const RELEASED = { commit: "on-task-approval", push: "on-workflow" }, HELD = { commit: "on-task-approval", push: "manual" };
 
@@ -35,7 +37,8 @@ const marks = async ({ host, log, grant }: ReadyErrand) => ({ pulls: await host.
 describe("a clean run", () => {
   it("opens its change request with no ask, logs it and keeps it as the grant's, and finds the same one when run again", async () => {
     const errand = await readyErrand(), { f, d, head, generation, log } = errand, given = await errand.grant.read();
-    const released = await askBoundary(d, "publish", await d.act("push"));
+    const ready = await d.act("push"), released = await askBoundary(d, "publish", ready);
+    expect(ready.continuation).toMatchObject({ text: BOUNDARY_FIRST, argv: expect.arrayContaining(["change-request", "open"]), stdin: { errandAct: "push" } });
     expect(released).toMatchObject({ state: "continue", report: "", continuation: { grantGeneration: generation } });
     const { command, stdin } = released.continuation as { command: string[]; stdin: object };
     const owed = await d.take({ argv: command, stdin }) ?? {};
@@ -46,7 +49,9 @@ describe("a clean run", () => {
 
     const opened = await d.next(owed) ?? {}, target = { repository, base: "main", head };
     expect(opened).toMatchObject({ state: "open", effect: "created", candidate: { number: 42 }, autonomyGeneration: generation,
-      continuation: { argv: ["arc", "review", "resolve", "-"], stdin: { autonomyGeneration: generation, target: { pullRequest: 42 } } } });
+      continuation: { argv: ["arc", "review", "resolve", "-"], stdin: { autonomyGeneration: generation, invocation: { mode: "force", sourceId: "codex-pr" }, target: { pullRequest: 42 } } } });
+    // a reviewer was left for the pull request, so its look is next and the merge comes after it
+    expect(opened.continuation?.stdin).not.toHaveProperty("errandAct");
     expect(await log.publications()).toEqual([{ target, generation }]);
     // the request is the run's own, so the grant takes it and is no other grant for it
     const named = { ...given, coordinates: { ...given.coordinates, publication: { ...given.coordinates.publication, changeRequest: 42 } } };
@@ -199,7 +204,7 @@ describe("an Errand whose run has ended", () => {
     const ended = await d.cli(["autonomy", "set", "task", "--json"]);
     expect(ended.exitCode, ended.stdout + ended.stderr).toBe(0);
     const ready = await d.act("push"), before = await marks(errand), asked = (await host.calls()).length;
-    expect(ready).toMatchObject({ state: "act-ready" });
+    expect(ready).toMatchObject({ state: "act-ready", continuation: { text: BOUNDARY_FIRST } });
     const refused = await open(errand, ready, {}, 1);
     expect(refused).toMatchObject({ state: "blocked", reason: "autonomy-refused", detail: expect.stringContaining(`The run of this Errand has ended, and no approval covers this publication at ${head}.`), remedy: ASK_PUBLISH });
     expect(refused).not.toHaveProperty("continuation");
@@ -226,6 +231,8 @@ describe("an Errand with no grant", () => {
     const owed = await open(errand, ready), opened = await d.next(owed) ?? {}, again = await d.again(owed);
     expect(owed).toMatchObject({ state: "push-required", continuation: { text: expect.stringContaining("Wait for the Owner's approval before pushing") } });
     expect([opened, again]).toMatchObject([{ state: "open", effect: "created" }, { state: "open", effect: "reused" }]);
+    for (const result of [opened, again]) expect(result?.continuation?.stdin).not.toHaveProperty("errandAct");
+    expect(ready.continuation?.text).toMatch(/^The push is ready at this head; the verb returns it before opening\. Write the pull request's one-line title file and body file, then open it with the carried stdin request: `arc review change-request open /u);
     expect(JSON.stringify([ready, owed, opened, again])).not.toMatch(/autonomy|breakOut/u);
     expect(await log.read()).toBeNull();
   }, testTimeout);

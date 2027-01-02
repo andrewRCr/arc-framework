@@ -10,7 +10,7 @@ import { follow } from "../helpers/landing-reads.js";
 
 // the cases took 5 to 30 s on a Linux machine; hosted Windows runs landings like these about six times slower
 const testTimeout = 240_000;
-const PREPARE = ["review", "local", "prepare", "-"], PREPARE_ARGV = ["arc", ...PREPARE];
+const PREPARE = ["review", "local", "prepare", "-"], PREPARE_ARGV = ["arc", ...PREPARE], RESOLVE_ARGV = ["arc", "review", "resolve", "-"];
 
 const launchIds = async (f: ErrandFixture) => (await f.launches()).map(({ id }) => id);
 const codeReads = async (f: ErrandFixture) => (await f.launches()).flatMap(({ codeRead }) => codeRead === undefined ? [] : [codeRead]);
@@ -106,6 +106,65 @@ describe("a pass past the cap", () => {
 });
 
 describe("a pass the policy does not owe", () => {
+  it.each<[string, ("clean" | "findings")[], where: "before" | "after"]>([
+    ["a clean complete read, before the change is published", ["clean"], "before"], ["the read of a minor fix, before the change is published", ["findings", "clean"], "before"],
+    ["a clean complete read, once the change is published", ["clean"], "after"],
+  ])("stops the run where the lane offers one within the cap after %s, and names the choice that review stores for it", async (_what, reads, where) => {
+    const { f, d, log } = await grantedErrand({ ceiling: 3, interlocks: PUSH_RELEASED }), values = runReads(d, reads), pullRequest = where === "after" ? 42 : undefined;
+    await follow(d, await d.lane(), { values, before: commitsErrandFix(f, d) });
+    if (where === "after") await follow(d, await d.act("push", after(1)), { values, before: async result => result.state === "open" ? "stop" : undefined });
+    const made = await launchIds(f), offered = await d.lane(after(1), {}, null, pullRequest), { entry, ask } = stopOf(offered);
+    expect(offered).toMatchObject({ state: "ready", payload: { coverage: "complete" }, passBudget: { completePasses: 1, ceiling: 3 } });
+    expect(ask).toContain(`The review policy owes no other complete pass at ${await f.head()}`);
+    expect([await launchIds(f), (await log.stops()).map(({ id }) => id)]).toEqual([made, [entry]]);
+    await answer(d, entry, "go-on", "Read it once more.");
+
+    // the step beside the stop stores the choice, since a read launched from here would be one that nobody chose
+    expect(offered.continuation).toMatchObject({ argv: RESOLVE_ARGV, awaits: "owner-decision", supply: [{ path: ["additionalPassAuthorization"] }] });
+    const [, completedPasses, nextPass, basis = ""] = /completedPasses (\d+), nextPass (\d+), and basis (\{.+\})\.$/u.exec(offered.continuation?.supply?.[0]?.detail ?? "") ?? [];
+    expect(JSON.parse(basis)).toEqual({ kind: "producer", producerId: values.reads.at(-1)?.operationId });
+    const stored = await d.take({ ...offered.continuation, argv: offered.continuation?.argv ?? [] }, { additionalPassAuthorization: { target: { repository: "owner/repo", pullRequest: pullRequest ?? null, headSha: await f.head() }, lane: "standard",
+      completedPasses: Number(completedPasses), nextPass: Number(nextPass), basis: JSON.parse(basis) as object } }) ?? {};
+    expect(stored).toMatchObject({ state: "ready", nextAction: "local-prepare", continuation: { argv: PREPARE_ARGV } });
+    expect(stored).not.toHaveProperty("breakOut");
+    const held = await f.session().lane(after(1), {}, null, pullRequest);
+    expect(held).toMatchObject({ closure: { blockers: [{ kind: "additional-pass-owed" }] }, continuation: { argv: PREPARE_ARGV } });
+    expect(held).not.toHaveProperty("breakOut");
+    expect(await follow(d, stored, { values })).toMatchObject({ state: "advisory-complete" });
+    expect((await codeReads(f)).at(-1)).toMatchObject({ logicalPass: Number(nextPass), heldPass: expect.any(String) });
+    expect((await log.stops()).map(({ id }) => id)).toEqual([entry]);
+  }, testTimeout);
+
+  it("is not what the lane offers where the last complete pass found something major, since its policy owes another once that is fixed", async () => {
+    const { f, d, log } = await grantedErrand({ ceiling: 3 }), values = runReads(d, ["findings", "clean", "clean"], { severity: "major" });
+    expect(await follow(d, await d.lane(), { values, before: commitsErrandFix(f, d) })).toMatchObject({ state: "advisory-complete" });
+    const owed = await d.lane(after(1));
+    expect(owed).toMatchObject({ state: "ready", nextAction: "local-prepare", payload: { coverage: "complete" }, continuation: { argv: PREPARE_ARGV } });
+    expect(owed).not.toHaveProperty("breakOut");
+    expect(await follow(d, owed, { values })).toMatchObject({ state: "advisory-complete" });
+    expect(await codeReads(f)).toMatchObject([{ logicalPass: 1 }, { logicalPass: 2 }, { logicalPass: 3 }]);
+    expect(await log.stops()).toEqual([]);
+    // that pass was clean, so one more is the person's to choose
+    expect(stopOf(await d.lane(after(2), {}, null)).ask).toContain("The review policy owes no other complete pass");
+  }, testTimeout);
+
+  it("is not what stops the run at the cap after a major finding's fix, since the policy owes that pass and it is only past the cap", async () => {
+    const { f, d, log } = await grantedErrand({ ceiling: 1 }), values = runReads(d, ["findings", "clean", "clean"], { severity: "major" });
+    await follow(d, await d.lane(), { values, before: commitsErrandFix(f, d) });
+    // the fix's read counts among the lane's looks, though only the first was a complete pass
+    const stopped = await d.lane(after(2), {}, null), { entry, ask } = stopOf(stopped), head = await f.head();
+    expect(ask).toContain(`The next complete review pass, at ${head}, is past this run's cap. It may spend 1 complete pass, and has spent 1.`);
+    expect(ask).not.toMatch(/owes no other|nothing more is owed/u);
+    expect(stopped.continuation).toMatchObject({ awaits: "owner-decision", supply: [{ path: ["ceilingOverride"] }] });
+    await answer(d, entry, "go-on", "Make that pass.");
+    const [, exhaustedPassCount, nextPass] = /exhaustedPassCount (\d+), and nextPass (\d+)\.$/u.exec(stopped.continuation?.supply?.[0]?.detail ?? "") ?? [];
+    const allowed = await d.take({ ...stopped.continuation, argv: RESOLVE_ARGV }, { ceilingOverride: { target: { repository: "owner/repo", pullRequest: null, headSha: head }, lane: "standard",
+      exhaustedPassCount: Number(exhaustedPassCount), nextPass: Number(nextPass) } }) ?? {};
+    expect(allowed).toMatchObject({ state: "ready", continuation: { argv: PREPARE_ARGV } });
+    expect(await follow(d, allowed, { values })).toMatchObject({ state: "advisory-complete" });
+    expect((await log.stops()).map(({ id }) => id)).toEqual([entry]);
+  }, testTimeout);
+
   it.each(["at the cap", "within the cap"] as const)("stops the run %s, and once chosen is the next look of a session that did not hear the answer", async where => {
     const { f, d, log } = await grantedErrand({ ceiling: where === "at the cap" ? 1 : 3 }), values = runReads(d, ["clean"]);
     const lane = await d.lane(), first = await filled(lane, values);
@@ -154,8 +213,8 @@ describe("a pass the policy does not owe", () => {
   }, testTimeout);
 });
 
-it("reads a fix and a moved base at the cap with no ask, and leaves the count as it was", async () => {
-  const { f, d, log } = await grantedErrand({ ceiling: 1 }), values = runReads(d, ["findings", "clean", "clean"]);
+it.each([["at the cap", 1], ["within the cap", 3]] as const)("reads a fix and a moved base %s with no ask, and leaves the count as it was", async (_where, ceiling) => {
+  const { f, d, log } = await grantedErrand({ ceiling }), values = runReads(d, ["findings", "clean", "clean"]);
   expect(await follow(d, await d.lane(), { values, before: commitsErrandFix(f, d) })).toMatchObject({ state: "advisory-complete" });
   expect(await d.act("push", after(1))).toMatchObject({ state: "act-ready" });
   // the base changes the same file, so its merge brings what no look has read
@@ -173,7 +232,8 @@ it("reads a fix and a moved base at the cap with no ask, and leaves the count as
   await f.git("add", "-A");
   await d.commit("Merge the base");
   const moved = await d.lane(after(1));
-  expect(moved).toMatchObject({ state: "ready", nextAction: "local-prepare", passBudget: { completePasses: 1, ceiling: 1 } });
+  expect(moved).toMatchObject({ state: "ready", nextAction: "local-prepare", passBudget: { completePasses: 1, ceiling } });
+  expect(moved).not.toHaveProperty("breakOut");
   expect(await follow(d, moved, { values })).toMatchObject({ state: "advisory-complete" });
   expect(await d.act("push", after(1))).toMatchObject({ state: "act-ready" });
   expect(await codeReads(f)).toHaveLength(3);
@@ -191,6 +251,10 @@ it("reads a fix on the pull request with no ask where the cap has a pass left, a
   } });
   expect(recorded).not.toHaveProperty("breakOut");
   await d.push(f.branch);
+  // only a complete pass can read it there, and the fix owes that read
+  const lane = await d.lane(after(1), {}, null, 42);
+  expect(lane).toMatchObject({ state: "ready", nextAction: "hosted-request", payload: { coverage: "complete" } });
+  expect(lane).not.toHaveProperty("breakOut");
   expect(await follow(d, await d.next(recorded, {}) ?? {}, { values, before: async result => {
     if (result.state === "requested") await f.reviewer.deliver(await f.head());
     return undefined;

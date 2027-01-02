@@ -57,7 +57,7 @@ const session = (client: Client): Client => ({ ...client, store: createRefStore(
 describe("queue entries approved in one answer", () => {
   it("are listed by ID, title and concern in the order named, and stored by the same call with the ID, in one write", async () => {
     const e = await entriesToApprove(), { h: { a } } = e, before = await e.version(a), first = await e.ask(a, [THREE, ONE]), { text, id } = first.confirmation;
-    expect(first).toMatchObject({ because: "not-answered", replaces: [], preflight: { commands: expect.arrayContaining(["git commit"]) } });
+    expect(first).toMatchObject({ because: "not-answered", replaces: [], preflight: { commands: expect.arrayContaining(["arc errand open", "git commit"]) } });
     for (const part of [THREE, "Name the cache", "Two caches share a name.", ONE, "Tidy imports", "Imports are unsorted."]) expect(text).toContain(part);
     expect(text.indexOf(THREE)).toBeLessThan(text.indexOf(ONE));
     expect(text).not.toContain(TWO);

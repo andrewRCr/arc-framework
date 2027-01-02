@@ -2,9 +2,9 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
-import { after, answer, askBoundary, grantedErrand, runReads } from "../helpers/granted-errand.js";
+import { after, answer, askBoundary, grantedErrand, handOver, runReads } from "../helpers/granted-errand.js";
 import type { Printed } from "../helpers/landing-driver.js";
-import { errandPath, errandPull, errandRepository, errandSlug, errandStandardReview, type ErrandFixture, type ErrandSession, type LaneProgress } from "../helpers/landing-errand.js";
+import { errandPath, errandPull, errandRepository, errandSlug, errandStandardReview, fullErrand, type ErrandFixture, type ErrandSession, type LaneProgress } from "../helpers/landing-errand.js";
 import { follow } from "../helpers/landing-reads.js";
 import { makeGitExec } from "../helpers/integration.js";
 import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
@@ -35,6 +35,22 @@ async function openForMerge(d: ErrandSession, { progress = after(1), review = tr
   await follow(d, await d.act("push", progress), { values, before: until("open") });
   return follow(d, await d.act("merge", progress), { values, before: until("act-ready") });
 }
+
+it.each([["in a run", true], ["with no grant", false]] as const)("is what the opening names next %s, where no reviewer was left for the pull request", async (_what, granted) => {
+  const f = await fullErrand({ interlocks }), d = f.session(), values = runReads(d, ["clean"]);
+  await d.approveChange("fix: land the fix");
+  if (granted) await handOver(d);
+  await follow(d, await d.lane(), { values });
+  const opened = await follow(d, await d.act("push", after(1)), { values, before: async result => result.state === "open" ? "stop" : undefined });
+  expect(opened.continuation).toMatchObject({ argv: ["arc", "review", "resolve", "-"], stdin: { errandAct: "merge", completedPasses: 1, target: { pullRequest: errandPull } } });
+  const ready = await d.next(opened) ?? {}, { text = "", argv, stdin, supply } = ready.continuation ?? {};
+  expect(ready).toMatchObject({ state: "act-ready", nextAction: "request-approval", verdict: "allowed" });
+  // the boundary reads the command and its input from this result, so both are there either way
+  expect({ argv, stdin, supply }).toMatchObject({ argv: ["arc", "errand", "merge", errandSlug, "-", "--json"], stdin: { approvedTarget: { pullRequest: errandPull } }, supply: [{ path: ["mergeMethod"] }] });
+  if (granted) expect(text).toMatch(/give this whole result to `arc autonomy boundary merge` first.*The boundary names the command to run/u);
+  else expect(text).toMatch(/^Review is closed for the merge of this head, and the host allows it\. With the Owner's approval, merge it with the carried stdin request, adding mergeMethod: `arc errand merge /u);
+  expect(/autonomy|breakOut/u.test(JSON.stringify([opened, ready]))).toBe(granted);
+}, testTimeout);
 
 it("asks for the merge that review printed for the run, and makes it once that is approved and not before", async () => {
   const { f, d, generation, log } = await grantedErrand({ interlocks }), ready = await openForMerge(d), head = await f.head();

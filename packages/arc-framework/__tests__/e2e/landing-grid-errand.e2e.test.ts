@@ -49,6 +49,9 @@ async function mergeAt(f: ErrandFixture, d: ErrandSession, ask: Printed, values:
   return f.mergedHead();
 }
 
+/** end a walk at the merge's own ask, which the opening leads to where no reader was left for the pull request */
+const untilMergeAsk = async (result: Printed) => Promise.resolve(result.state === "act-ready" && result.errandAct === "merge" ? "stop" as const : undefined);
+
 const preparedReads = (d: ErrandSession) => d.steps.filter(step => step.command === "review local prepare").length;
 
 it("lands a clean full Errand with two asks, its change gate and its merge, and no criteria read", async () => {
@@ -58,15 +61,14 @@ it("lands a clean full Errand with two asks, its change gate and its merge, and 
   const values = reads(f, d, ["clean"]);
   expect(await follow(d, await d.lane(), { values })).toMatchObject({ state: "advisory-complete", nextAction: "none" });
   const progress = progressAfter(values);
-  // the change gate released publication, so the push opens the pull request with no ask of its own
-  expect(await follow(d, await d.act("push", progress), { values })).toMatchObject({ state: "pass-complete", nextAction: "none" });
-  const ask = await d.act("merge", progress);
+  // the change gate released publication, so the push opens the pull request with no ask of its own, and the opening goes on to the merge
+  const ask = await follow(d, await d.act("push", progress), { values, before: untilMergeAsk });
   expect(await mergeAt(f, d, ask, values)).toBe(headSha);
 
   expect(d.gate).toEqual([{ kind: "change-gate" }]);
   expect(d.asks).toEqual([{ kind: "merge", headSha }]);
   expect(d.stops()).toEqual(["commit", "push"]);
-  expect(d.entries()).toEqual(["review resolve", "review changeset resolve", "review resolve", "review resolve"]);
+  expect(d.entries()).toEqual(["review resolve", "review changeset resolve", "review resolve"]);
   expect(preparedReads(d)).toBe(1);
   await expectNoCriteria(f, ask);
 }, testTimeout);
@@ -116,9 +118,7 @@ it("reads an Errand's approved fix with its local source, asking only the one di
       input: expect.objectContaining({ commits: [first, fixHead] }), startingPoint: { headSha: first } } } });
 
     const progress = progressAfter(values);
-    const settled = await follow(d, await d.act("push", progress), { values });
-    expect(settled, JSON.stringify(d.arms)).toMatchObject({ state: "pass-complete", nextAction: "none" });
-    const ask = await d.act("merge", progress);
+    const ask = await follow(d, await d.act("push", progress), { values, before: untilMergeAsk });
     expect(await mergeAt(f, d, ask, values)).toBe(fixHead);
 
     expect(d.gate).toEqual([{ kind: "change-gate" }]);
@@ -150,9 +150,7 @@ it("gives an Errand whose only source cannot run an accepted stop at zero passes
   expect(offer, JSON.stringify(offer)).toMatchObject({ state: "offered", nextAction: "obtain-owner-acceptance",
     payload: { offer: { passCount: 0, fixes: [] } } });
   expect(await d.next(offer, await values(offer))).toMatchObject({ state: "owner-accepted", nextAction: "none" });
-  const settled = await follow(d, await d.again(owed) ?? {}, { values });
-  expect(settled, JSON.stringify(d.arms)).toMatchObject({ state: "owner-accepted", nextAction: "none" });
-  const ask = await d.act("merge");
+  const ask = await follow(d, await d.again(owed) ?? {}, { values, before: untilMergeAsk });
   expect(ask, JSON.stringify(ask)).toMatchObject({ closure: {
     acceptedStop: { kind: "holds" }, blockers: [], retired: [{ launchId, headSha }],
   } });
@@ -162,7 +160,7 @@ it("gives an Errand whose only source cannot run an accepted stop at zero passes
   expect(d.asks.map(entry => entry.kind)).toEqual(["accepted-stop", "merge"]);
   expect(d.stops()).toEqual(["commit", "push"]);
   expect(preparedReads(d)).toBe(0);
-  expect(d.entries()).toEqual(["review resolve", "review resolve"]);
+  expect(d.entries()).toEqual(["review resolve"]);
   await expectNoCriteria(f, ask);
 }, testTimeout);
 

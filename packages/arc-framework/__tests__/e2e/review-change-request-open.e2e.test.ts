@@ -147,13 +147,11 @@ it("refuses an Errand's change request before its push while closure is open, an
   const moved = await f.run("commit-tree", `${f.base}^{tree}`, "-p", f.base, "-m", "Advance the base after the push");
   await f.run("push", "origin", `${moved}:main`);
   const opened = readResult(await f.follow(owed.retry), 0);
-  const { errandAct: _act, ...laneRequest } = request;
-  void _act;
+  // no source was left to read the pull request, so what is next is the merge
   expect(opened).toMatchObject({ state: "open", effect: "created", draft: false,
     candidate: { number: 42, headRefName: f.branch, headRefOid: f.head, baseRefName: "main" },
     continuation: { argv: ["arc", "review", "resolve", "-"],
-      stdin: { ...laneRequest, target: { repository, pullRequest: 42, headSha: f.head } } } });
-  expect(opened.continuation.stdin).not.toHaveProperty("errandAct");
+      stdin: { ...request, errandAct: "merge", target: { repository, pullRequest: 42, headSha: f.head } } } });
   expect(await f.host.pulls()).toMatchObject([{ number: 42, title: "Open the reviewed contribution", isDraft: false }]);
   expect(readResult(await f.follow(owed.retry), 0)).toMatchObject({ state: "open", effect: "reused", candidate: { number: 42 } });
   expect(await f.host.pulls()).toHaveLength(1);

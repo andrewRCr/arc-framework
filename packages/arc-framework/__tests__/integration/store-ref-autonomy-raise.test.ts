@@ -63,6 +63,7 @@ describe("a run asked for and answered", () => {
     expect(preflight.unusable).toMatchObject([{ setting: "arc.commitInterlock", cause: "invalid" }, { setting: "arc.pushInterlock", cause: "empty" },
       { setting: "review.standard_sources", cause: "invalid" }]);
     expect(preflight.commands).toContain("git commit");
+    expect(preflight.commands).not.toContain("arc errand open");
   });
 });
 

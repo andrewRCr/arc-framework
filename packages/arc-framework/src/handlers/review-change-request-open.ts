@@ -189,6 +189,7 @@ async function readSingletonClosure(bound: Bound, owner: OwnerIdentity, input: C
   return { kind: "ready", closure, ...(reservedSources === undefined ? {} : { reservedSources }) };
 }
 
+/** what comes after the opening. an Errand's next step is the review a pull-request reader was left for, or its merge where none was */
 function followUp(vehicle: Vehicle) {
   return (targetRef: ChangeRequestTargetRef, candidate: ChangeRequestCandidate, reservedSources?: readonly string[]): SpineRemedy => {
     const invariant = `Pull request #${candidate.number} is open at ${targetRef.headSha}.`;
@@ -197,13 +198,14 @@ function followUp(vehicle: Vehicle) {
       return spineRemedy(invariant, "Read its review status and submit the returned review-hosted-request action unchanged",
         ["arc", "review", "status", "--target", JSON.stringify(targetRef), ...(source === undefined ? [] : ["--source", source])]);
     }
-    const { errandAct: _act, ...request } = requireErrandActReview(vehicle.request);
+    const { errandAct: _act, ...lane } = requireErrandActReview(vehicle.request);
     void _act;
-    const target = { ...request.target, pullRequest: candidate.number };
-    return spineRemedy(invariant, "Resolve the Errand's review on the opened pull request and submit a ready / hosted-request "
-      + "action unchanged", ["arc", "review", "resolve", "-"], { ...request, target,
-      ...(request.scopeSelection === undefined ? {} : { scopeSelection: { ...request.scopeSelection, target } }),
-      ...(source === undefined ? {} : { invocation: { mode: "force", sourceId: source } }) });
+    const target = { ...lane.target, pullRequest: candidate.number };
+    const request = { ...lane, target, ...(lane.scopeSelection === undefined ? {} : { scopeSelection: { ...lane.scopeSelection, target } }) };
+    const argv = ["arc", "review", "resolve", "-"];
+    return source === undefined ? spineRemedy(invariant, "To merge it, or to see what it still owes first, resolve the merge act", argv, { ...request, errandAct: "merge" })
+      : spineRemedy(invariant, "Resolve the Errand's review on the opened pull request and submit a ready / hosted-request action unchanged", argv,
+        { ...request, invocation: { mode: "force", sourceId: source } });
   };
 }
 

@@ -86,7 +86,7 @@ async function readQuestion(input: EntriesRaiseInput): Promise<Question | RunRef
   const run = await readProject(input, project);
   if ("outcome" in run) return run;
   const [first, ...rest] = named.shown, confirmation = composeConfirmation({ kind: "entries", entries: [withStanding(first, standing), ...rest.map(entry => withStanding(entry, standing))] }, run);
-  return { outcome: "question", queue: named.queue, standing, confirmation, preflight: await readPreflight(input.exec, run, project.settings) };
+  return { outcome: "question", queue: named.queue, standing, confirmation, preflight: await readPreflight(input.exec, run, project.settings, true) };
 }
 
 /** add what the answer would replace, which the text says and the ID covers, so that an approval given elsewhere since is asked about again */

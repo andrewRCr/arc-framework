@@ -133,6 +133,7 @@ export const after = (completedPasses: number): LaneProgress => ({ completedPass
 
 /** the stop a review result or refusal carries for the person */
 export function stopOf(result: Printed): { entry: string; ask: string } {
-  expect(result.breakOut, JSON.stringify(result)).toEqual({ entry: expect.any(String), ask: expect.any(String) });
+  // a stop for a pass that nothing owes also names the look it would follow
+  expect({ ...result.breakOut as object, unowedAfter: undefined }, JSON.stringify(result)).toEqual({ entry: expect.any(String), ask: expect.any(String) });
   return result.breakOut as { entry: string; ask: string };
 }

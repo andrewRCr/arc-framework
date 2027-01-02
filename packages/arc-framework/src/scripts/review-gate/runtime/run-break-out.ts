@@ -1,6 +1,6 @@
 /** stop an Errand's run where review's own answer asks for a person, and give that answer the whole ask */
 import { readConfigSettings } from "../../../lib/config/status-reader.js";
-import type { RunFinding as Finding } from "../../integration/run-step.js";
+import type { RunFinding } from "../../integration/run-step.js";
 import type { ReviewBreakOut } from "../core/run-fields.js";
 import { ReviewDriverAdmissionError } from "../policy/review-execution-admission.js";
 import { REVIEW_SOURCE_CAPABILITIES } from "../policy/review-source-eligibility.js";
@@ -9,6 +9,7 @@ import type { StandardReviewPolicyCommandRequestSchema } from "../policy/review-
 import { ReviewClosureSchema } from "../review-closure-schema.js";
 import { closureStopOffer, settledLook } from "../review-resolve-continuations.js";
 import type { ReviewCommandReads } from "./command-reads.js";
+import { readOwedCompletePass } from "./owed-complete-pass.js";
 import { checkReview } from "./review-act.js";
 import { additionalPassCommand } from "./response-report.js";
 import { HostedReviewAdmissionError } from "./review-policy-remedy.js";
@@ -17,6 +18,8 @@ import { logBreakOut } from "./run-step-log.js";
 import { z } from "zod";
 
 type Request = z.infer<typeof StandardReviewPolicyCommandRequestSchema>;
+/** what stops the run, with the look that an unowed pass would follow where the stop is for one */
+type Finding = RunFinding & Pick<ReviewBreakOut, "unowedAfter">;
 
 const Messages = z.array(z.looseObject({ message: z.string() }));
 const Budget = z.looseObject({ completePasses: z.number(), ceiling: z.number() });
@@ -24,7 +27,7 @@ const Budget = z.looseObject({ completePasses: z.number(), ceiling: z.number() }
 const ResolutionSchema = z.looseObject({ state: z.string(), diagnostics: Messages, passBudget: Budget.optional().catch(undefined),
   deferredSources: z.array(z.string()).optional().catch(undefined), closure: ReviewClosureSchema.loose().optional().catch(undefined),
   reviewTerms: z.looseObject({ sources: z.array(z.string()) }).optional().catch(undefined),
-  payload: z.looseObject({ waitingSources: z.array(z.string()).optional() }).optional().catch(undefined) });
+  payload: z.looseObject({ waitingSources: z.array(z.string()).optional(), coverage: z.string().optional(), ceilingOverrideApplied: z.boolean().optional() }).optional().catch(undefined) });
 type Resolution = z.infer<typeof ResolutionSchema>;
 /** a local read's answer that no reader here can run it. one that only a hosted source can make has that source to go to */
 const UnpreparedSchema = z.looseObject({ state: z.literal("unavailable"), diagnostics: Messages,
@@ -37,15 +40,15 @@ const RecordedFixSchema = z.looseObject({ state: z.enum(["errand-advanced", "err
 const isLocal = (source: string) => REVIEW_SOURCE_CAPABILITIES[source]?.nextAction === "local-prepare";
 
 /**
- * stop the run where a resolution asks for a person: a pass past the cap, a source that can't be used or whose outcome isn't
- * known, or a change that would be published before the review its local reader was to make
+ * stop the run where a resolution asks for a person: a pass past the cap or one that the policy doesn't owe, a source that
+ * can't be used or whose outcome isn't known, or a change that would be published before the review its local reader was to make
  * @returns the resolution, with the stop's ask where it made one
  */
 export async function breakOutOfResolve(reads: ReviewCommandReads, request: Request, result: unknown): Promise<unknown> {
   const parsed = ResolutionSchema.safeParse(result);
   // an act's own answer stopped the run already
   if (typeof result === "object" && result !== null && "breakOut" in result) return result;
-  const finding = parsed.success ? findInResolution(parsed.data, request) : undefined;
+  const finding = parsed.success ? await findInResolution(reads, parsed.data, request) : undefined;
   return finding === undefined ? result : await attachBreakOut(reads, finding, result);
 }
 
@@ -85,7 +88,8 @@ async function attachBreakOut(reads: ReviewCommandReads, finding: Finding, resul
 /** log the stop, unless one already waits. the check finds that one, and refuses before a second is written */
 async function stopRun(run: ReviewRun & { readonly generation: string }, finding: Finding): Promise<ReviewBreakOut> {
   await checkReview(run.input, run.generation);
-  return logBreakOut(run, finding);
+  const stop = await logBreakOut(run, finding);
+  return finding.unowedAfter === undefined ? stop : { ...stop, unowedAfter: finding.unowedAfter };
 }
 
 /** how many complete passes the run may spend, where the answer that stopped it doesn't say */
@@ -93,14 +97,15 @@ async function readCap(run: ReviewRun | null): Promise<number | undefined> {
   return run === null ? undefined : capPasses(Number((await readConfigSettings(run.input.checkoutRoot)).settings["review.standard_max_passes"]), run);
 }
 
-function findInResolution(result: Resolution, request: Request): Finding | undefined {
-  const { headSha } = request.target;
+async function findInResolution(reads: ReviewCommandReads, result: Resolution, request: Request): Promise<Finding | undefined> {
+  const { headSha, pullRequest } = request.target;
   switch (result.state) {
     case "approval-required": {
-      const { ceiling, completePasses } = result.passBudget ?? {};
-      return settledLook(result.closure) === undefined ? pastCap(headSha, ceiling, completePasses)
-        : notOwed(`The review policy owes no other complete pass at ${headSha}, and one more would be past this run's cap. ${describeCap(ceiling, completePasses)}`, request.target.pullRequest !== null);
+      const { ceiling, completePasses } = result.passBudget ?? {}, after = await readUnowedBasis(reads, result.closure, headSha);
+      return after === undefined ? pastCap(headSha, ceiling, completePasses)
+        : notOwed(`The review policy owes no other complete pass at ${headSha}, and one more would be past this run's cap. ${describeCap(ceiling, completePasses)}`, pullRequest !== null, after);
     }
+    case "ready": return findUnowed(reads, result, request);
     case "unavailable": return unusable(headSha, result.diagnostics);
     case "blocked": return unknown(headSha, result.diagnostics);
     case "closure-open": return result.closure === undefined || closureStopOffer(result.closure) === undefined ? undefined
@@ -109,6 +114,26 @@ function findInResolution(result: Resolution, request: Request): Finding | undef
     case "act-ready": return publishedFirst(result, request, result.deferredSources);
     default: return undefined;
   }
+}
+
+/**
+ * a complete pass that the lane offers where its last look has settled. a look that a fix or a moved base owes leaves the
+ * review unsettled, and a pass that the person chose, or that the last one's findings call for, is one the run may make
+ */
+async function findUnowed(reads: ReviewCommandReads, { closure, payload }: Resolution, request: Request): Promise<Finding | undefined> {
+  const { target: { headSha, pullRequest }, additionalPassAuthorization, ceilingOverride } = request;
+  const chosen = additionalPassAuthorization !== undefined || ceilingOverride !== undefined || payload?.ceilingOverrideApplied === true;
+  if (chosen || payload?.coverage !== "complete" || closure?.owedOnPullRequest !== undefined) return undefined;
+  const after = await readUnowedBasis(reads, closure, headSha);
+  return after === undefined ? undefined : notOwed(`The review policy owes no other complete pass at ${headSha}, and the lane offers one more.`, pullRequest !== null, after);
+}
+
+/** the settled look that one more complete pass would follow, or nothing where the policy owes that pass, as it does after a major finding's fix */
+async function readUnowedBasis(reads: ReviewCommandReads, closure: Resolution["closure"], headSha: string): Promise<string | undefined> {
+  const look = settledLook(closure), run = look === undefined ? null : await readCommandRun(reads);
+  if (closure === undefined || run === null) return undefined;
+  const { store, input: { owner, checkoutRoot: cwd } } = run;
+  return await readOwedCompletePass({ cwd, store, owner, closure, headSha }) === undefined ? look : undefined;
 }
 
 function findInRefusal({ state, diagnostics, request }: ReviewDriverAdmissionError, cap: number | undefined): Finding | undefined {
@@ -126,8 +151,8 @@ function pastCap(head: string, cap: number | undefined, spent?: number): Finding
 }
 
 /** a pass that only the person's choice makes, which review then holds for the next look, in whichever session that is */
-function notOwed(found: string, published: boolean): Finding {
-  return { found, recommendation: "Make that one pass. On your yes the session stores your choice with "
+function notOwed(found: string, published: boolean, after?: string): Finding {
+  return { found, ...after === undefined ? {} : { unowedAfter: after }, recommendation: "Make that one pass. On your yes the session stores your choice with "
     + `${additionalPassCommand[published ? "published" : "errand-before-opening"]}, and the next look is that pass. If you say to go on without it, nothing more is owed at this head.` };
 }
 

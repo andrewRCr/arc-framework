@@ -221,22 +221,6 @@ async function readThrough(f: Checkout, continuation: Continuation, runId: strin
   await f.walk.reread(reduce.argv.slice(1), reduce.stdin, reduced ?? {});
 }
 
-type Drained = (Record<string, unknown> & { continuation?: Continuation; error?: unknown; remedy?: Continuation }) | undefined;
-
-/** follow a result's continuations, and a refusal's remedy, until one ends, supplying a clean local read's judgments */
-async function drain(f: Checkout, result: Drained) {
-  let current = result;
-  for (let step = 0; ; step += 1) {
-    const next = current?.continuation ?? (current?.error === undefined ? undefined : current.remedy);
-    if (current === undefined || next === undefined) return current;
-    expect(step, JSON.stringify(f.walk.arms)).toBeLessThan(6);
-    const prepared = current.state === "ready" && current.nextAction === "launch-review"
-      ? { result: cleanRead(current.payload as LocalPreparePayload, `drained-${String(step)}`) } : {};
-    current = await f.walk.follow(next, { evaluatorIdentity: "reviewer-1", routingFacts, launch: await launchAtHead(f), ...prepared },
-      null);
-  }
-}
-
 function requireContinuation(result: { continuation?: Continuation } | undefined): Continuation {
   expect(result, JSON.stringify(result)).toHaveProperty("continuation");
   return (result as { continuation: Continuation }).continuation;
@@ -270,11 +254,11 @@ it("reaches an Errand's merge by running each continuation its review and landin
   const push = await f.walk.follow(requireContinuation(owedPush));
   expect(push, JSON.stringify({ push, arms: f.walk.arms })).toMatchObject({ state: "act-ready", nextAction: "push" });
   const opened = await openThrough(f, push);
-  expect(await drain(f, opened), JSON.stringify(f.walk.arms)).toHaveProperty("state");
 
-  const ask = await f.walk.enter(["review", "resolve", "-"], entry("merge", pullRequest));
+  // no reader was left for the pull request, so the opening names the merge
+  const ask = await f.walk.follow(requireContinuation(opened));
   expect(ask).toMatchObject({ state: "act-ready", nextAction: "request-approval" });
-  await f.walk.reread(["review", "resolve", "-"], entry("merge", pullRequest), ask);
+  await f.walk.reread(["review", "resolve", "-"], entry("merge", pullRequest), ask ?? {});
   const continuation = requireContinuation(ask);
   const hint = continuation.supply?.find(({ path }) => path[0] === "mergeMethod")?.detail;
   const command = hint?.match(/`(arc [^`]+)`/u)?.[1]?.split(" ") ?? [];
@@ -293,10 +277,7 @@ it("reaches an Errand's merge by running each continuation its review and landin
     "review resolve closure-open / finish-review", "review resolve ready / local-prepare", "review local prepare ready / launch-review",
     "review local attest attested-current / reduce", reduced,
     "review resolve act-ready / push", "review change-request open push-required / push",
-    // the push continuation carries the entry's lane facts as composed before the read, so the lane's next look is
-    // refused with the remedy that re-resolves at the recorded pass
-    "review change-request open open / review", "review resolve ready / local-prepare", "review local prepare refused invalid-input",
-    "review resolve pass-complete / none", "review resolve act-ready / request-approval",
+    "review change-request open open / review", "review resolve act-ready / request-approval",
     "errand merge merged / retry", "errand close applied",
   ]);
   expect(new Set(printedArms(f.walk.continued))).toEqual(new Set(ERRAND_WALKED));

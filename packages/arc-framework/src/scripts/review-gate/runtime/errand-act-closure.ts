@@ -21,7 +21,7 @@ import { closureStepWithReturn, resolveAgain } from "../review-resolve-continuat
 import { readReviewLaunchHead } from "./review-launch-source.js";
 import type { ReviewInvocationContext, ReviewInvocationInput } from "./invocation.js";
 import { stepForClosure, stepForMergeAct } from "../../integration/run-step.js";
-import { readLanePolicy, readReviewRun } from "./review-run.js";
+import { readLanePolicy, readReviewRun, wasHandedOver } from "./review-run.js";
 import { takeRunStep } from "./run-step-log.js";
 import { StaleReviewTargetError } from "./review-policy-remedy.js";
 import { createReviewCompositionContext } from "./composition-context.js";
@@ -144,6 +144,17 @@ function errandMergeContinuation(draft: ErrandMergeDraft) {
 }
 
 /**
+ * say that a run's act goes to its boundary before its command, in place of the command's own words. the command and its
+ * input stay as they are, since the boundary reads them here and hands them on
+ */
+function boundaryFirst<Named extends { invariant: string; text: string }>({ run }: OpenedAct, boundary: "publish" | "merge", named: Named): Named {
+  if (!wasHandedOver(run)) return named;
+  const method = boundary === "merge" ? " add the merge method that `supply` asks for, and" : "";
+  return { ...named, text: `${named.invariant} This Errand has a run, so${method} give this whole result to \`arc autonomy boundary ${boundary}\` first, as \`result\` in its request. `
+    + "The boundary names the command to run, or what to ask the person. Don't run the command in this result by itself." };
+}
+
+/**
  * the sources each code read waits for the pull request on, where the push does not wait for that read.
  *
  * the first read follows the selection the lane's own first pass does, the project's order or the request's explicit
@@ -247,8 +258,8 @@ export async function resolveErrandPushAct(input: Invocation, requested: Request
   const deferredSources = closure.owedOnPullRequest?.sources
     ?? (comparison === "carries" ? undefined : comparison === "none" ? deferred.first : deferred.later);
   return { ...facts, state: "act-ready", nextAction: "push", ...(deferredSources === undefined ? {} : { deferredSources }),
-    continuation: changeRequestOpenContinuation("The push is ready at this head; the verb returns it before opening.",
-      { headRef: branch, headSha, sources: deferredSources }, request) };
+    continuation: boundaryFirst(opened, "publish", changeRequestOpenContinuation("The push is ready at this head; the verb returns it before opening.",
+      { headRef: branch, headSha, sources: deferredSources }, request)) };
 }
 
 /** answer a merge from everything its merge command reads before it would send it */
@@ -269,6 +280,6 @@ export async function resolveErrandMergeAct(input: Invocation, requested: Reques
   }
   const facts = { ...actFacts(opened, "merge"), ...answer };
   if (answer.state === "closure-open") return { ...facts, ...openClosureResult(answer.closure, opened), ...await takeRunStep(run, stepForClosure(answer.closure, headSha)) };
-  if (answer.state === "act-ready") return { ...facts, nextAction: "request-approval", continuation: errandMergeContinuation(draft) };
+  if (answer.state === "act-ready") return { ...facts, nextAction: "request-approval", continuation: boundaryFirst(opened, "merge", errandMergeContinuation(draft)) };
   return { ...facts, ...await takeRunStep(run, stepForMergeAct(answer)) };
 }

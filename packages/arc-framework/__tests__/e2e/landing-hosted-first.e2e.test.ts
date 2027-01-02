@@ -138,15 +138,16 @@ it.each([
   // the push waits for the fix's local read alone, and after a major finding the lane takes its next complete pass where the first ran
   const settled = await follow(d, await d.act("push", progress, choice), { values, before: async (result) => {
     if (result.state === "requested") await f.reviewer.deliver(fixHead);
-    return undefined;
+    // the opening leads to the merge, whose own ask ends this walk
+    return result.state === "act-ready" && result.errandAct === "merge" ? "stop" : undefined;
   } });
   expect(settled, JSON.stringify(settled)).toMatchObject(grade === "major" ? { state: "clean", nextAction: "complete" }
-    : { state: "pass-complete", nextAction: "none" });
+    : { state: "act-ready", nextAction: "request-approval" });
   if (grade === "major") {
     const { attempt, handle } = settled as unknown as HostedVerdict;
     progress = { completedPasses: handle.admission.logicalPass, attempts: [attempt] };
   }
-  const ask = await d.act("merge", progress, choice);
+  const ask = grade === "major" ? await d.act("merge", progress, choice) : settled;
   expect(await mergeErrand(f, d, ask, values)).toBe(fixHead);
   expect(d.asks.map(entry => entry.kind)).toEqual(["disposition", "merge"]);
   expect(d.stops()).toEqual(["commit", "push", "commit", "push"]);

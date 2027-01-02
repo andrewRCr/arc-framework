@@ -12,6 +12,8 @@ export interface PreflightFacts {
   readonly route: Pick<ReleaseRoutingValue, "taskCommit" | "workflowPush">;
   /** the configured review sources, which say whether review runs here, on the host or not at all */
   readonly reviewSources: readonly string[];
+  /** whether the run is of queued entries, each of which it opens with nobody asked */
+  readonly opensErrands: boolean;
   readonly unusable: readonly UnusableSetting[];
 }
 
@@ -32,18 +34,25 @@ export function composePreflight(facts: PreflightFacts): Preflight {
 }
 
 /** each command by the words a rule matches, in the order a run comes to it */
-function runCommands({ route, reviewSources }: PreflightFacts): string[] {
+function runCommands({ route, reviewSources, opensErrands }: PreflightFacts): string[] {
   const actions = new Set(reviewSources.map(source => REVIEW_SOURCE_CAPABILITIES[source]?.nextAction));
   return [
-    "arc check", "git add", route.taskCommit === "wrapper" ? "arc release commit" : "git commit",
+    ...(opensErrands ? ["arc errand next", "arc errand check", "arc errand open"] : []),
+    "arc check", "arc review report", "git add", route.taskCommit === "wrapper" ? "arc release commit" : "git commit",
     "arc review resolve", "arc review status",
+    // whoever reads, each launch is sized first, and what the read found is put to the person and its fix recorded
+    ...(actions.size > 0 ? ["arc review changeset resolve"] : []),
     ...(actions.has("local-prepare") ? ["arc review local", "arc review reduce"] : []),
+    // a pushed fix can leave the description of an open pull request untrue, and the host's own command puts that right
+    ...(actions.size > 0 ? ["arc review respond", "gh pr edit"] : []),
     // it opens the change request under the project's merge lock, so the lock needs no command of its own
     route.workflowPush === "wrapper" ? "arc release push" : "git push", "arc review change-request open",
-    ...(actions.has("hosted-request") ? ["arc review hosted request", "arc review hosted await"] : []),
-    // the merge command is also the one that brings a clean base in
-    "arc review merge-method resolve", "arc errand merge",
+    ...(actions.has("hosted-request") ? ["arc base drift", "arc review hosted request", "arc review hosted await"] : []),
+    // the merge command is also the one that brings a clean base in. one that has to come by hand waits for a person first
+    "arc review merge-method resolve", "arc review checks await", "arc errand merge",
     // before each commit, the publication and the merge, and at any point of the run: what it did, what it has to ask, and what the person said to that
-    "arc autonomy boundary", "arc autonomy note", "arc autonomy answer",
+    "arc autonomy boundary", "arc autonomy note", "arc autonomy answer", "arc autonomy show",
+    // a session that takes the run over once the one before it was compacted
+    "arc recover audit",
   ];
 }

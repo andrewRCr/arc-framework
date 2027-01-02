@@ -1,5 +1,7 @@
 /** the run a grant gives an Errand, as one review command reads it: what it releases, and the pass ceiling it was given with */
 import { readAutonomyRecords, readAutonomyStanding, type AutonomyStandingInput, type ReadAutonomyStanding } from "../../../lib/autonomy/read-standing.js";
+import { everHadGrant } from "../../../lib/autonomy/run-log.js";
+import { knownFacts } from "../../../lib/autonomy/standing.js";
 import { resolveIdentity } from "../../../lib/git/identity.js";
 import type { Store } from "../../../lib/store/contract.js";
 import type { OwnerIdentity } from "../../../lib/store/identity.js";
@@ -78,6 +80,11 @@ export async function readLanePolicy(input: ReviewInvocationInput, request: Para
 Promise<ReturnType<typeof resolveConfiguredLanePolicy>> {
   const policy = resolveConfiguredLanePolicy(request), run = await readReviewRun(input);
   return run === null ? policy : { ...policy, maxPasses: capPasses(policy.maxPasses, run) };
+}
+
+/** whether the Errand was ever handed over, so that each of its acts goes through a boundary, once its run has ended too */
+export function wasHandedOver(run: ReviewRun | null): boolean {
+  return run !== null && everHadGrant({ facts: knownFacts(run.standing.owed), standing: run.standing });
 }
 
 /** the lower of the project's ceiling and the one a standing grant was given with */
