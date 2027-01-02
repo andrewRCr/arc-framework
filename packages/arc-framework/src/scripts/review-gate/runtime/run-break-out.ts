@@ -1,7 +1,6 @@
 /** stop an Errand's run where review's own answer asks for a person, and give that answer the whole ask */
-import { noteOnRun } from "../../../lib/autonomy/note.js";
 import { readConfigSettings } from "../../../lib/config/status-reader.js";
-import { SlugSchema } from "../../../lib/kernel/schema/slug.js";
+import type { RunFinding as Finding } from "../../integration/run-step.js";
 import type { ReviewBreakOut } from "../core/run-fields.js";
 import { ReviewDriverAdmissionError } from "../policy/review-execution-admission.js";
 import { REVIEW_SOURCE_CAPABILITIES } from "../policy/review-source-eligibility.js";
@@ -10,14 +9,13 @@ import type { StandardReviewPolicyCommandRequestSchema } from "../policy/review-
 import { ReviewClosureSchema } from "../review-closure-schema.js";
 import { closureStopOffer, settledLook } from "../review-resolve-continuations.js";
 import type { ReviewCommandReads } from "./command-reads.js";
-import { checkReview, refuseReview } from "./review-act.js";
+import { checkReview } from "./review-act.js";
 import { additionalPassCommand } from "./response-report.js";
 import { HostedReviewAdmissionError } from "./review-policy-remedy.js";
 import { capPasses, readCommandRun, type ReviewRun } from "./review-run.js";
+import { logBreakOut } from "./run-step-log.js";
 import { z } from "zod";
 
-/** what stops the run, and what a yes to it lets the session do */
-interface Finding { readonly found: string; readonly recommendation: string }
 type Request = z.infer<typeof StandardReviewPolicyCommandRequestSchema>;
 
 const Messages = z.array(z.looseObject({ message: z.string() }));
@@ -45,6 +43,8 @@ const isLocal = (source: string) => REVIEW_SOURCE_CAPABILITIES[source]?.nextActi
  */
 export async function breakOutOfResolve(reads: ReviewCommandReads, request: Request, result: unknown): Promise<unknown> {
   const parsed = ResolutionSchema.safeParse(result);
+  // an act's own answer stopped the run already
+  if (typeof result === "object" && result !== null && "breakOut" in result) return result;
   const finding = parsed.success ? findInResolution(parsed.data, request) : undefined;
   return finding === undefined ? result : await attachBreakOut(reads, finding, result);
 }
@@ -73,23 +73,19 @@ export async function breakOutOfRefusal(reads: ReviewCommandReads, error: unknow
   const admission = error instanceof HostedReviewAdmissionError ? error.admission : error;
   const run = admission instanceof ReviewDriverAdmissionError ? await readCommandRun(reads) : null;
   const finding = run === null || !(admission instanceof ReviewDriverAdmissionError) ? undefined : findInRefusal(admission, await readCap(run));
-  if (run !== null && finding !== undefined) (admission as ReviewDriverAdmissionError).breakOut = await logBreakOut(run, finding);
+  if (run !== null && finding !== undefined) (admission as ReviewDriverAdmissionError).breakOut = await stopRun(run, finding);
   throw error;
 }
 
 async function attachBreakOut(reads: ReviewCommandReads, finding: Finding, result: unknown): Promise<unknown> {
   const run = await readCommandRun(reads);
-  return run === null ? result : { ...result as object, breakOut: await logBreakOut(run, finding) };
+  return run === null ? result : { ...result as object, breakOut: await stopRun(run, finding) };
 }
 
 /** log the stop, unless one already waits. the check finds that one, and refuses before a second is written */
-async function logBreakOut(run: ReviewRun & { readonly generation: string }, finding: Finding): Promise<ReviewBreakOut> {
+async function stopRun(run: ReviewRun & { readonly generation: string }, finding: Finding): Promise<ReviewBreakOut> {
   await checkReview(run.input, run.generation);
-  const { store, input: { checkoutRoot, exec, identity } } = run;
-  const noted = await noteOnRun({ store, checkoutRoot, exec, identity: SlugSchema.parse(identity), now: () => new Date(), random: Math.random },
-    { schemaVersion: 1, ...finding });
-  if (noted.outcome === "refused") throw refuseReview(noted);
-  return { entry: noted.entry, ask: noted.report };
+  return logBreakOut(run, finding);
 }
 
 /** how many complete passes the run may spend, where the answer that stopped it doesn't say */

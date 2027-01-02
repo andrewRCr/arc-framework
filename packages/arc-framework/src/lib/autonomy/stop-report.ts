@@ -237,9 +237,10 @@ function renderCommand({ from, merged, diffCommand }: SpanRange, to: string): st
 }
 
 /** list what is not committed: the command that shows it, and the new files which that command leaves out */
-function renderUncommitted({ changed, added }: AutonomySpan["uncommitted"]): Part {
+function renderUncommitted({ changed, added, merging }: AutonomySpan["uncommitted"]): Part {
   const command = "`git diff HEAD`";
   return renderList("**Not committed yet**", [
+    ...merging === true ? ["A merge is in progress, so these hold the base's changes as well as this work's own, and nothing here tells the two apart"] : [],
     ...changed.length === 0 ? [] : [`${plural(changed.length, "changed file")}, shown by ${command}`],
     ...added.length === 0 ? [] : [`${plural(added.length, "new file")}, which ${changed.length === 0 ? command : "that command"} does not show: ${added.map(asCode).join(", ")}`],
   ]);

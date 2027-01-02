@@ -71,10 +71,13 @@ function stampMembers(result: Members, generation: string): Members {
 function stampStep(name: string, member: Members, generation: string): Members {
   // an action is the next command's whole input, beside the step that carries the same
   if (name === "action") return { ...member, [MEMBER]: generation };
-  const { argv, stdin } = member;
-  return Array.isArray(argv) && isMembers(stdin) && takesGeneration(argv) ? { ...member, stdin: { ...stdin, [MEMBER]: generation } } : member;
+  const { argv, stdin, remedy } = member;
+  if (member.kind === "remedy" && isMembers(remedy)) return { ...member, remedy: stampStep("remedy", remedy, generation) };
+  return Array.isArray(argv) && isMembers(stdin) && takesGeneration(argv, stdin) ? { ...member, stdin: { ...stdin, [MEMBER]: generation } } : member;
 }
 
-function takesGeneration(argv: readonly unknown[]): boolean {
+function takesGeneration(argv: readonly unknown[], stdin: Members): boolean {
+  // one command line takes an approved merge, a base merge to start and a conflict to go on from. only the second is checked against the grant
+  if (argv.slice(0, 3).join(" ") === "arc errand merge") return stdin.kind === "reconcile-base";
   return TAKES_GENERATION.has(argv.join(" ")) || OPENS_CHANGE_REQUEST.every((word, index) => argv[index] === word);
 }

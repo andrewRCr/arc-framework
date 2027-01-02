@@ -238,6 +238,11 @@ git log --reverse -p --cc ${from}..${to} ^${commit("b")}
     expect(text).toBe(`${LEVEL_LINE}\n\n**Range:** no commits since \`${short(to)}\`, where the last answered stop was shown\n\n`
       + "**Not committed yet**\n\n- 1 new file, which `git diff HEAD` does not show: `new.ts`");
   });
+  it("says of a merge in progress that what is not committed holds the base's changes as well", () => {
+    const text = report({ span: { ...span({ commits: [], from: to }), uncommitted: { changed: ["a.ts", "b.ts"], added: ["new.ts"], merging: true } } });
+    expect(text.slice(text.indexOf("**Not committed yet**"))).toBe("**Not committed yet**\n\n- A merge is in progress, so these hold the base's changes as well as this work's own, and nothing here tells the two apart\n"
+      + "- 2 changed files, shown by `git diff HEAD`\n- 1 new file, which that command does not show: `new.ts`");
+  });
   it("says why where its start can't be found, and still shows the rest", () => {
     const text = report({ span: { to, range: { start: null, condition: "Could not read refs/remotes/origin/main as a local commit. Fetch it, and retry." },
       uncommitted: { changed: ["a.ts", "b.ts"], added: [] } }, question: "Go on?" });

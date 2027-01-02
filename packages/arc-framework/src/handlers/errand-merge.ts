@@ -28,6 +28,7 @@ import {
   type ErrandMergeResult,
 } from "../scripts/integration/errand-merge.js";
 import { createErrandMergeDependencies } from "../scripts/integration/errand-merge-composition.js";
+import { settleErrandMerge } from "../scripts/integration/errand-run.js";
 import { closeMergedErrandGeneration, keepErrandLanding, readErrandGenerationClosed } from "./errand-merge-close.js";
 import { readCommandResult, type ReadingFacts } from "./command-result-reading.js";
 import { describeFinishedEntries } from "./errand-queue-report.js";
@@ -176,10 +177,11 @@ function defaultDependencies(
     merge: (root, identity, request) => keepErrandLanding(command, async () => {
       await requireUnreplacedGitObjects(exec, root, "Errand merge");
       const reads = command.forCheckout(root, { readIdentity: () => Promise.resolve(SlugSchema.parse(identity)) });
-      return mergeErrand(request, { ...createErrandMergeDependencies({ cwd: root, exec: reads.exec, store: reads.store, reads, identity,
-        slug: request.identity.slug }),
+      const bound = { cwd: root, exec: reads.exec, store: reads.store, reads };
+      const result = await mergeErrand(request, { ...createErrandMergeDependencies({ ...bound, identity, slug: request.identity.slug }),
         readGenerationClosed: generation => readErrandGenerationClosed(reads, identity, generation, interaction),
         closeGeneration: (generation, landed) => closeMergedErrandGeneration(reads, root, identity, generation, landed, interaction) });
+      return settleErrandMerge(result, bound);
     }),
     reconcile: (root, identity, input) => command.run(() => {
       const reads = command.forCheckout(root, { readIdentity: () => Promise.resolve(SlugSchema.parse(identity)) });
@@ -222,6 +224,13 @@ function readErrandReconcile(result: ErrandBaseReconcileResult) {
   return { ...reading, text: `${reading.text}\n${review.text}` };
 }
 
+/** end a reading with the stop its command logged on the run, whose ask is relayed whole */
+function readStop<Reading extends { readonly text: string }>(reading: Reading, result: ErrandMergeCommandResult): Reading {
+  if (!("breakOut" in result) || result.breakOut === undefined) return reading;
+  const { entry, ask } = result.breakOut;
+  return { ...reading, text: `${reading.text}\nThe run stopped, and its log holds the stop as ${entry}. Show the person all that follows, unchanged:\n\n${ask}` };
+}
+
 /** Format one validated Errand merge result: its reading, or with `--json` its JSON. */
 export function formatErrandMergeResult(
   result: ErrandMergeCommandResult,
@@ -231,10 +240,10 @@ export function formatErrandMergeResult(
   if (result.mode === "base-merge") {
     if (json) return { stream: "stdout", exitCode,
       text: `${JSON.stringify(ErrandMergeCommandResultSchema.parse(continueErrandBaseReconcile(result)))}\n` };
-    return { ...readErrandReconcile(result), exitCode };
+    return { ...readStop(readErrandReconcile(result), result), exitCode };
   }
   if (json) return { stream: "stdout", text: `${JSON.stringify(ErrandMergeCommandResultSchema.parse(result))}\n`, exitCode };
-  return { ...readCommandResult(result, errandMergeFacts), exitCode };
+  return { ...readStop(readCommandResult(result, errandMergeFacts), result), exitCode };
 }
 
 function parseMergeSubmission(decoded: unknown, slug: string) {

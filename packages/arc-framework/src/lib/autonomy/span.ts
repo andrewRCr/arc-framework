@@ -1,4 +1,5 @@
 /** the commits a person is asked about at a stop, and the work beside them that is not committed yet */
+import { stat } from "node:fs/promises";
 import { LocalTargetDerivationError, observeReviewBaseTip, readLocalReviewBaseTip,
   resolveObservedReviewDiffBase } from "../../scripts/review-gate/hosts/local/repository-target.js";
 import { readDiffCommand } from "../config/diff-command.js";
@@ -40,8 +41,8 @@ export interface AutonomySpan {
   readonly to: string;
   /** the range, or why its start can't be found and what puts that right */
   readonly range: SpanRange | { readonly start: null; readonly condition: string };
-  /** the paths `git diff HEAD` covers, and the new files it doesn't show */
-  readonly uncommitted: { readonly changed: readonly string[]; readonly added: readonly string[] };
+  /** the paths `git diff HEAD` covers, and the new files it doesn't show. `merging` is set while a merge is in progress, whose own changes are among them */
+  readonly uncommitted: { readonly changed: readonly string[]; readonly added: readonly string[]; readonly merging?: true };
 }
 
 /** whose span, and the checkout it is read in */
@@ -64,11 +65,21 @@ export interface AutonomySpanInput {
  */
 export async function readAutonomySpan(input: AutonomySpanInput): Promise<AutonomySpan> {
   const exec: GitExec = (command, args, options) => input.exec(command, args, { ...options, cwd: input.checkoutRoot });
-  const [{ stdout: head }, uncommitted, diffCommand] = await Promise.all([
-    exec("git", ["rev-parse", "--verify", "HEAD^{commit}"]), readUncommitted(exec), readDiffCommand(exec)]);
-  const to = head.trim(), start = await findStart(exec, input, to);
+  const [{ stdout }, files, diffCommand] = await Promise.all([
+    exec("git", ["rev-parse", "--path-format=absolute", "HEAD^{commit}", "--git-path", "MERGE_HEAD"]), readUncommitted(exec), readDiffCommand(exec)]);
+  const [to = "", mergeHead = ""] = stdout.trim().split(/\r?\n/u), uncommitted = await isFile(mergeHead) ? { ...files, merging: true } as const : files;
+  const start = await findStart(exec, input, to);
   const range = "condition" in start ? { start: null, ...start } : { ...start, ...await readCommits(exec, input, start.from, to), diffCommand };
   return { to, range, uncommitted };
+}
+
+/** whether Git keeps this file now. any failure but its absence is thrown */
+async function isFile(path: string): Promise<boolean> {
+  try { return (await stat(path)).isFile(); }
+  catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
+    throw error;
+  }
 }
 
 type FoundStart = Pick<SpanRange, "start" | "from">;

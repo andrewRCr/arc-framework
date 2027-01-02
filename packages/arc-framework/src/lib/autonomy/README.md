@@ -29,7 +29,7 @@ everything is back as it was.
 `span.ts` reads what a stop asks about: the commits since the last answered stop, the grant's starting commit or the
 place review starts the change, and the uncommitted work apart. Only the last of those fetches the base. The answered
 stop is the one whose head is nearest in the branch's history, since neither an entry's time nor its place says which
-came last.
+came last. It also says when a merge is in progress, since the uncommitted work then holds the base's changes too.
 
 `stop-report.ts` is pure and gives that span, the log and the caller's own facts as the text for the person: whole for a
 stop, or as the part above an ask composed elsewhere. It shows log entries past the last answered stop only where one
@@ -114,6 +114,14 @@ request`, through `review-act.ts` in the review gate. `review-run.ts` beside it 
 command. The cap on complete passes is applied there and nowhere else, and it holds until the run ends.
 `run-break-out.ts` logs a stop where review's own answer asks for a person, with the code that
 `arc autonomy note --break-out` uses.
+
+A run's next step after an answer that is short of ready is decided in `scripts/integration/run-step.ts` from the
+answer's type, and logged by `run-step-log.ts` in the review gate. A new result needs its step there, and does not
+compile without one. An answer that the grant does not cover stops the run.
+
+`errand-base-run.ts` checks and logs the base merge that a merge result names. A conflict stops the run with its merge
+in progress, and both ways on from it wait for that stop's answer. A base merge the session makes by hand is the
+session's to raise with `arc autonomy note --break-out`, before its commit.
 
 `publication.ts` keeps the change request that a run opened as the grant's own, which changes neither its ID nor its
 generation. It also logs the suspension where the host shows another request. No record in a clone holds that, so only a

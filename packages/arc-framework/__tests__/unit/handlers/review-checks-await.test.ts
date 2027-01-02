@@ -23,7 +23,7 @@ it.each([
   const output: string[] = [];
   const headSha = "a".repeat(40);
   await handleReviewChecksAwait({ repository: "owner/repo", pullRequest: "42", headSha }, {
-    readTimingSettings: configuredTiming,
+    readTimingSettings: configuredTiming, logEnd: () => Promise.resolve(),
     awaitChecks: async () => ({
       schemaVersion: 1, mode: "review-checks-await", repository: "owner/repo", pullRequest: 42, headSha,
       ...observation, checks: [{ name: "merge-ok", state: "pending" }], diagnosticFailures: [], elapsedMs: 500,
@@ -86,7 +86,7 @@ describe("handleReviewChecksAwait exact-target log stops", () => {
       timeoutMs: "2000",
       pollIntervalMs: "500",
     }, {
-      readTimingSettings: configuredTiming,
+      readTimingSettings: configuredTiming, logEnd: () => Promise.resolve(),
       awaitChecks: async () => ({
         schemaVersion: 1,
         mode: "review-checks-await",
@@ -263,9 +263,9 @@ describe("handleReviewChecksAwait for a merge", () => {
   /** run the command over a wait that ends as given, and read its result against the registered schema */
   async function run(options: Partial<ReviewChecksAwaitOptions>, end: ChecksAwaitResult | Error) {
     const output: string[] = [];
-    const waitedForMerge: boolean[] = [];
+    const waitedForMerge: boolean[] = [], logged: string[] = [];
     await handleReviewChecksAwait({ ...target, ...options }, {
-      readTimingSettings: configuredTiming,
+      readTimingSettings: configuredTiming, logEnd: ({ state }) => { logged.push(state); return Promise.resolve(); },
       awaitChecks: async ({ forMerge }) => {
         waitedForMerge.push(forMerge === true);
         if (end instanceof Error) throw end;
@@ -280,6 +280,8 @@ describe("handleReviewChecksAwait for a merge", () => {
     });
     const printed = JSON.parse(output.join("")) as Record<string, unknown>;
     expect(createProductionSchemaRegistry().get("review-checks-await-result")?.parse(printed)).toEqual(printed);
+    // however a wait ends, the run it is part of hears of it once, before the answer is out
+    expect(logged).toEqual([printed.state]);
     return { printed, waitedForMerge };
   }
 

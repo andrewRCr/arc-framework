@@ -26,6 +26,15 @@ describe("a printed generation", () => {
   it.each(["git push origin HEAD", "arc errand merge x -", "arc review status --target x", "arc review launch -"])("is not on a step that takes none: %s", argv => {
     expect(stampSteps({ continuation: step(argv) }, GENERATION)).toEqual({ continuation: step(argv) });
   });
+  it("is on the base merge that a result starts, also where a refusal holds that step, and on no other input of the same command", () => {
+    const merge = (kind: string) => step("arc errand merge x - --json", { kind, request: { identity: { generation: "errand-v1/x/1" } } }), start = merge("reconcile-base");
+    const stamped = { ...start, stdin: { ...start.stdin, autonomyGeneration: GENERATION } };
+    expect(stampSteps({ continuation: start }, GENERATION)).toEqual({ continuation: stamped });
+    expect(stampSteps({ continuation: { kind: "remedy", remedy: start } }, GENERATION)).toEqual({ continuation: { kind: "remedy", remedy: stamped } });
+    for (const other of [merge("continue-conflict"), merge("after-conflict-push"), step("arc errand merge x - --json")]) {
+      expect(stampSteps({ continuation: other, retry: { kind: "remedy", remedy: other } }, GENERATION)).toEqual({ continuation: other, retry: { kind: "remedy", remedy: other } });
+    }
+  });
   it("is nowhere where no grant releases anything, and leaves the result as it is", () => {
     const result = { state: "ready", continuation: step("arc review resolve -") };
     expect(withGeneration(result, undefined)).toBe(result);

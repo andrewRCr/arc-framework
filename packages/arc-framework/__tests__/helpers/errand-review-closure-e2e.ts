@@ -33,7 +33,7 @@ export const resolveArgv = ["review", "resolve", "-"];
 export const mergeArgv = ["errand", "merge", slug, "-", "--json"];
 
 export async function errand(withPriorReview = true, candidateHistory?: "absent" | "retained", checks?: object, incremental = false, ceiling = 8,
-  config: { reviewOff?: boolean; extra?: string } = {}) {
+  config: { reviewOff?: boolean; extra?: string; sources?: string } = {}) {
   const { sibling: cwd, primary, origin, cleanup } = await setupWorktreeSiblings({ siblingBranch: branch });
   onTestFinished(cleanup);
   const exec = makeGitExec(cwd);
@@ -43,7 +43,7 @@ export async function errand(withPriorReview = true, candidateHistory?: "absent"
   await git("config", `url.${origin}.insteadOf`, url);
   await git("remote", "set-url", "origin", url);
   await mkdir(join(cwd, ".arc", "system"), { recursive: true });
-  const sources = config.reviewOff === true ? "" : candidateHistory === "retained" ? "delegated-agent, codex-pr" : "delegated-agent";
+  const sources = config.sources ?? (config.reviewOff === true ? "" : candidateHistory === "retained" ? "delegated-agent, codex-pr" : "delegated-agent");
   await writeFile(join(cwd, ".arc", "system", "arc-config.yml"),
     `branch.base: main\nbranch.protection: full\nreview.standard_sources: [${sources}]\nreview.standard_max_passes: ${ceiling}\n${config.extra ?? ""}`);
   if (checks !== undefined) await writeFile(join(cwd, ".arc", "system", "arc-checks.yml"), JSON.stringify({ checks }));

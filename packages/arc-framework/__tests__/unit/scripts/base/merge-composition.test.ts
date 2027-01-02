@@ -39,6 +39,26 @@ describe("base merge composition", () => {
     expect(state.head).toBe(oid("d"));
   });
 
+  it.each(["merges", "fails", "finds a dirty checkout", "only reproduces a conflict"] as const)("does what comes before the commit right before the merge, where it %s", async what => {
+    const ran: string[] = [], ok = (stdout = ""): ExecResult => ({ stdout, stderr: "" });
+    const exec: GitExec = async (_command, rawArgs) => {
+      const args = rawArgs.slice(rawArgs.findIndex((arg, index) => arg !== "-c" && rawArgs[index - 1] !== "-c"));
+      ran.push(args[0] ?? "");
+      if (args[0] === "status") return ok(what === "finds a dirty checkout" ? " M a.ts\n" : "");
+      if (args[0] === "merge") return ok();
+      if (args.includes("MERGE_HEAD")) throw makeGitProcessError({ command: "git", args, exitCode: 1, stderr: "" });
+      if (args[0] === "rev-parse") return ok(`${oid(ran.includes("merge") ? "d" : "c")}\n`);
+      if (args[0] === "rev-list") return ok(`${oid("d")} ${oid("c")} ${oid("a")}\n`);
+      throw new Error(`unexpected Git invocation: ${args.join(" ")}`);
+    };
+    const port = createBaseMergePort({ cwd: "/repo", baseBranch: "main", exec, conflictMode: what === "only reproduces a conflict" ? "require" : "preserve",
+      beforeCommit: () => { ran.push("before"); return what === "fails" ? Promise.reject(new Error("It could not be logged.")) : Promise.resolve(); } });
+    const merging = port.mergeAppendOnly(oid("a"), oid("c"));
+    await (what === "merges" ? expect(merging).resolves.toMatchObject({ status: "merged" }) : expect(merging).rejects.toThrow(what === "fails" ? "It could not be logged." : undefined));
+    const order = ran.filter(step => step === "before" || step === "merge");
+    expect(order).toEqual({ merges: ["before", "merge"], fails: ["before"], "finds a dirty checkout": [], "only reproduces a conflict": ["merge"] }[what]);
+  });
+
   it("removes only an unexpected merge proven to start at the guarded head", async () => {
     const state = { head: oid("c"), clean: true };
     const updates: string[][] = [];

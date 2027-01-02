@@ -244,6 +244,16 @@ describe("Errand merge handler", () => {
     });
   });
 
+  it("ends with the whole ask of a stop that the command logged on the run, for a merge and for a base merge", () => {
+    const breakOut = { entry: "1a2b3c4d", ask: "**merge-ready autonomy**\n\n**Question:** Shall the work go on?" };
+    const ending = "\nThe run stopped, and its log holds the stop as 1a2b3c4d. Show the person all that follows, unchanged:\n\n**merge-ready autonomy**\n\n**Question:** Shall the work go on?";
+    const blocked = { ...blockedBaseMergeResult({ reason: "operational-failure", detail: "It stopped.", expectedBase: oid("b"), expectedHead: oid("c") }), breakOut };
+    for (const result of [blocked, { ...errandMergeOperationRefusal(request, "It stopped."), breakOut }]) {
+      expect(formatErrandMergeResult(result, false).text.endsWith(ending)).toBe(true);
+      expect(JSON.parse(formatErrandMergeResult(result, true).text)).toMatchObject({ breakOut });
+    }
+  });
+
   it("reads a base merge's stop first, with its JSON behind the flag", () => {
     const result = blockedBaseMergeResult({ reason: "invalid-input", detail: "The expected base is not an object ID.",
       expectedBase: null, expectedHead: oid("c") });

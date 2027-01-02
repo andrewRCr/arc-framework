@@ -19,6 +19,7 @@ import {
   type ChangeRequestMergeObservation,
 } from "../review-gate/change-request.js";
 import { ReviewCommandDiagnosticSchema } from "../review-gate/core/review-command-envelope.js";
+import { ReviewBreakOutShape } from "../review-gate/core/run-fields.js";
 import { ReviewClosureSchema, standingAcceptedRisk, type ReviewClosure } from "../review-gate/review-closure-schema.js";
 import { AcceptedReviewRiskSchema, type AcceptedReviewRisk } from "../../lib/store/kinds/review/decision/accepted-stop-schema.js";
 import type { MergeLockReleaseEnvelope } from "../review-gate/merge-lock-command-envelope.js";
@@ -107,6 +108,7 @@ const nonSuccess = {
   detail: DetailSchema,
   coordinates,
   continuation,
+  ...ReviewBreakOutShape,
 };
 const HostEvidenceSchema = CheckpointHostEvidenceSchema.omit({ detail: true });
 /** the host's answer, where a result always follows one */

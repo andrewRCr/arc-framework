@@ -90,6 +90,8 @@ export function createBaseMergePort(input: {
   conflictMode?: "preserve" | "require";
   recordedConflictPaths?: readonly string[];
   expectedBranch?: string;
+  /** runs once nothing is left to check, right before a merge that commits. a failure here leaves the checkout as it was */
+  beforeCommit?: () => Promise<void>;
 }): BaseMergePort {
   const remoteBaseRef = `refs/remotes/origin/${input.baseBranch}`;
   return {
@@ -145,6 +147,7 @@ export function createBaseMergePort(input: {
           throw new Error(`The checkout switched branches. Run the base merge in the checkout for ${input.expectedBranch}.`);
         }
       }
+      if (input.conflictMode !== "require") await input.beforeCommit?.();
       try {
         await input.exec("git", [
           "-c", "merge.directoryRenames=false",

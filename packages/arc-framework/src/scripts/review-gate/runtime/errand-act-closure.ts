@@ -20,7 +20,9 @@ import { projectReviewTerms } from "../review-resolve-envelope.js";
 import { closureStepWithReturn, resolveAgain } from "../review-resolve-continuations.js";
 import { readReviewLaunchHead } from "./review-launch-source.js";
 import type { ReviewInvocationContext, ReviewInvocationInput } from "./invocation.js";
+import { stepForClosure, stepForMergeAct } from "../../integration/run-step.js";
 import { readLanePolicy, readReviewRun } from "./review-run.js";
+import { takeRunStep } from "./run-step-log.js";
 import { StaleReviewTargetError } from "./review-policy-remedy.js";
 import { createReviewCompositionContext } from "./composition-context.js";
 import { answerErrandMergeAct, mergeMethodSupply, type ErrandMergeActReads, type ErrandMergeDraft } from "./errand-merge-act.js";
@@ -187,7 +189,7 @@ async function openErrandAct(input: Invocation, requested: Request) {
     readLocalReviewLiveContext(input), readReviewLaunchHead(input), readConfigSettings(input.cwd),
   ]);
   const owner = corroborateLocalReviewOwner(input.workItem, live);
-  await readReviewRun({ ...input, workItem: owner });
+  const run = await readReviewRun({ ...input, workItem: owner });
   const errand = live.errandRecord;
   if (owner === undefined || errand === undefined || errand.branch !== branch || settings["branch.protection"] !== "full") {
     throw wrongErrand("An Errand act requires an active stored claim on a full-protection branch.");
@@ -195,7 +197,7 @@ async function openErrandAct(input: Invocation, requested: Request) {
   if (headSha !== request.target.headSha) throw new StaleReviewTargetError(request.target, headSha);
   const port = await checkActRepository(input, request);
   const { sources } = resolveConfiguredLanePolicy({ lane: "standard", settings });
-  return { input, request, branch, headSha, settings, owner, errand, port, sources };
+  return { input, request, branch, headSha, settings, owner, errand, port, sources, run };
 }
 
 type OpenedAct = Awaited<ReturnType<typeof openErrandAct>>;
@@ -233,14 +235,14 @@ function openClosureResult(closure: ReviewClosure, { request, sources }: OpenedA
 /** project the closure before a push while leaving ordinary lane routing available */
 export async function resolveErrandPushAct(input: Invocation, requested: Request) {
   const opened = await openErrandAct(input, requested);
-  const { request, branch, headSha, settings, sources } = opened;
+  const { request, branch, headSha, settings, sources, run } = opened;
   const baseTipSha = await readErrandBaseTip(input, settings["branch.base"], headSha);
   const deferred = sourcesAfterPublication(request, sources);
   const closure = await readActClosure(opened, "publish", baseTipSha,
     { first: deferred.first !== undefined, later: deferred.later !== undefined });
   const facts = { ...actFacts(opened, "push"), baseTipSha, closure };
   const open = openClosureResult(closure, opened);
-  if (open !== undefined) return { ...facts, ...open };
+  if (open !== undefined) return { ...facts, ...open, ...await takeRunStep(run, stepForClosure(closure, headSha)) };
   const comparison = closure.comparison?.kind ?? "none";
   const deferredSources = closure.owedOnPullRequest?.sources
     ?? (comparison === "carries" ? undefined : comparison === "none" ? deferred.first : deferred.later);
@@ -252,7 +254,7 @@ export async function resolveErrandPushAct(input: Invocation, requested: Request
 /** answer a merge from everything its merge command reads before it would send it */
 export async function resolveErrandMergeAct(input: Invocation, requested: Request, reads: ErrandMergeActReads) {
   const opened = await openErrandAct(input, requested);
-  const { request, branch, headSha, settings, errand: { slug, claimId }, port } = opened;
+  const { request, branch, headSha, settings, errand: { slug, claimId }, port, run } = opened;
   const baseRef = settings["branch.base"];
   const pullRequest = await checkActPullRequest(port, request, branch, baseRef);
   const draft: ErrandMergeDraft = { schemaVersion: 1,
@@ -266,7 +268,7 @@ export async function resolveErrandMergeAct(input: Invocation, requested: Reques
     throw answer.headSha === headSha ? wrongErrand(answer.detail) : new StaleReviewTargetError(request.target, answer.headSha);
   }
   const facts = { ...actFacts(opened, "merge"), ...answer };
-  if (answer.state === "closure-open") return { ...facts, ...openClosureResult(answer.closure, opened) };
+  if (answer.state === "closure-open") return { ...facts, ...openClosureResult(answer.closure, opened), ...await takeRunStep(run, stepForClosure(answer.closure, headSha)) };
   if (answer.state === "act-ready") return { ...facts, nextAction: "request-approval", continuation: errandMergeContinuation(draft) };
-  return facts;
+  return { ...facts, ...await takeRunStep(run, stepForMergeAct(answer)) };
 }

@@ -55,6 +55,7 @@ import { launchOwedReadAt, type ReviewClosure } from "../scripts/review-gate/rev
 import { projectReviewResolveCommandResult, projectReviewTerms } from "../scripts/review-gate/review-resolve-envelope.js";
 import { resolveErrandMergeAct, resolveErrandPushAct } from "../scripts/review-gate/runtime/errand-act-closure.js";
 import { createErrandMergeActReads, errandMergeActFacts } from "./errand-merge-act.js";
+import { logWaitEnd } from "../scripts/integration/errand-run.js";
 import { allocateFreshReviewPass } from "../scripts/review-gate/core/review-pass-allocation.js";
 import { readResolveNextPassContext, readHostedErrandNextPassContext } from "./review-next-pass-context.js";
 import { createNativeMemberTerminusBindings } from "../scripts/review-gate/runtime/native-member-terminus.js";
@@ -1259,6 +1260,8 @@ export interface ReviewChecksAwaitHandlerDependencies {
   readTimingSettings(): Promise<ChecksAwaitTimingSettings>;
   awaitChecks(input: z.infer<typeof ChecksAwaitInputSchema>): Promise<ChecksAwaitResult>;
   retrieveFailureLogs(input: FailedCheckLogsInput): Promise<FailedCheckLogsResult>;
+  /** put a wait that settled nothing in the log of the run it is part of, before its result is printed */
+  logEnd(result: z.infer<typeof ChecksAwaitCommandResultSchema>): Promise<void>;
   write(text: string): void;
   setExitCode(code: number): void;
 }
@@ -1362,6 +1365,7 @@ export async function handleReviewChecksAwait(
       store: failedCheckLogStore,
       signal: AbortSignal.timeout(60_000),
     }),
+    logEnd: result => logWaitEnd(result, { exec: createGitExec(suppliedContext?.subprocess), warn: text => { process.stderr.write(text); } }),
     write: (text) => { writeCommandResult(text, hostVerdictFacts); },
     setExitCode: (code) => { process.exitCode = code; },
     ...overrides,
@@ -1404,11 +1408,12 @@ export async function handleReviewChecksAwait(
       );
     }
     const { diagnostics } = parsed;
+    await dependencies.logEnd(result);
     dependencies.write(`${JSON.stringify(ChecksAwaitPrintedResultSchema.parse(continueChecksAwait(ChecksAwaitCommandResultSchema.parse(
       diagnostics.length === 0 ? result : { ...result, diagnostics }), options)))}\n`);
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
-    dependencies.write(`${JSON.stringify(ChecksAwaitCommandResultSchema.parse({
+    const blocked = ChecksAwaitCommandResultSchema.parse({
       schemaVersion: 1,
       mode: "review-checks-await",
       repository: parsed.data.repository,
@@ -1419,7 +1424,9 @@ export async function handleReviewChecksAwait(
       reason: "checks-unavailable",
       detail,
       remedy: checksAwaitRemedy(parsed.data, options),
-    }))}\n`);
+    });
+    await dependencies.logEnd(blocked);
+    dependencies.write(`${JSON.stringify(blocked)}\n`);
     dependencies.setExitCode(1);
   }
 }

@@ -65,6 +65,25 @@ describe("the work of a span", () => {
       changed: ["src/gone.ts", "src/moved.ts", "src/old.ts", "src/renamed.ts", "src/staged.ts"], added: ["src/new folder/a b.ts", "src/é.ts"] });
     expect(range).toMatchObject({ from: head, commits: [] });
   });
+  it("says that a merge is in progress, a clean one and one in conflict, with no other Git process, and not once it is committed", async () => {
+    const { cwd, commit, git, initialBase } = await history(), plain = (await readSpan(cwd, { spanStart: initialBase })).calls.length;
+    await git("switch", "-q", "-c", "feat/work");
+    await commit("feat: one", { one: "1\n" });
+    await git("switch", "-q", "main");
+    await commit("base: two", { two: "2\n" });
+    await git("switch", "-q", "feat/work");
+    await git("merge", "--no-commit", "--no-ff", "main");
+    const clean = await readSpan(cwd, { spanStart: initialBase });
+    expect(clean.uncommitted).toEqual({ changed: ["two"], added: [], merging: true });
+    expect(clean.calls).toHaveLength(plain);
+    await git("commit", "-q", "-m", "Merge the base");
+    expect((await readSpan(cwd, { spanStart: initialBase })).uncommitted).toEqual({ changed: [], added: [] });
+    await git("switch", "-q", "main");
+    await commit("base: three", { one: "3\n" });
+    await git("switch", "-q", "feat/work");
+    await expect(git("merge", "main")).rejects.toThrow();
+    expect((await readSpan(cwd, { spanStart: initialBase })).uncommitted).toEqual({ changed: ["one"], added: [], merging: true });
+  });
   it("holds the person's own command for showing a range", async () => {
     const { cwd, git, initialBase } = await history();
     await expect(readSpan(cwd, { spanStart: initialBase })).resolves.toMatchObject({ range: { diffCommand: null } });

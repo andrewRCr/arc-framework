@@ -24,9 +24,11 @@ import { selectLaterReviewSource } from "../review-gate/policy/review-source-eli
 import { STANDARD_REVIEW_RUBRIC_IDENTITY } from "../review-gate/policy/standard-review.js";
 import { createReviewCompositionContext } from "../review-gate/runtime/composition-context.js";
 import { readAcceptedStopComparison } from "../review-gate/runtime/accepted-stop-policy.js";
-import { StandingAcceptedStopSchema } from "../review-gate/review-closure-schema.js";
+import { StandingAcceptedStopSchema, type ReviewClosure } from "../review-gate/review-closure-schema.js";
+import type { ReviewRun } from "../review-gate/runtime/review-run.js";
 import { IntegrationMergeTargetSchema, type IntegrationMergeTarget } from "./merge.js";
 import { SpineRemedySchema, type SpineRemedy } from "./spine-refusal.js";
+import { holdsPush } from "./errand-base-run.js";
 
 const oid = BaseMergeInputSchema.shape.expectedHead;
 const paths = z.array(z.string().min(1)).min(1);
@@ -57,7 +59,13 @@ export const ResolvedErrandConflictSchema = MergedBaseResultSchema.extend({
 });
 
 type ReviewContext = import("../review-gate/runtime/invocation.js").ReviewInvocationInput;
-type ComparisonContext = ReviewContext & { baseTipSha: string; currentHeadSha: string };
+type ComparisonContext = ReviewContext & { baseTipSha: string; currentHeadSha: string; /** the Errand's run, or null where it has none */ run?: ReviewRun | null };
+type Uncompared = Extract<NonNullable<ReviewClosure["comparison"]>, { kind: "could-not-run" | "reconcile-first" }>;
+
+/** the resolution could not be compared with what was reviewed, so the review it owes is not known */
+export class ConflictComparisonError extends Error {
+  constructor(message: string, readonly comparison: Uncompared, readonly headSha: string) { super(message); }
+}
 type ReviewRoutingInput = {
   target: IntegrationMergeTarget;
   conflictedPaths: readonly string[];
@@ -86,19 +94,24 @@ async function compareStandingReview(context: ComparisonContext, startingPoint: 
       exec: context.reads?.rawExec() ?? createRawGitExec(context.cwd), left: context.baseTipSha, right: context.currentHeadSha,
     });
     if (composition.state === "conflict") {
-      throw new Error(`The resolution conflicts with the observed base ${context.baseTipSha} in ${composition.paths.join(", ")}. Preserve the resolution and restart the Errand reconcile from its original head against the new base, or retry this continuation once the conflict is cleared on base.`);
+      const detail = `The resolution conflicts with the observed base ${context.baseTipSha} in ${composition.paths.join(", ")}.`;
+      const remedy = "Preserve the resolution and restart the Errand reconcile from its original head against the new base, or retry this continuation once the conflict is cleared on base.";
+      throw new ConflictComparisonError(`${detail} ${remedy}`, { kind: "reconcile-first", detail, remedy }, context.currentHeadSha);
     }
-    if (composition.state === "unavailable") throw new Error(`${composition.detail} Repair the Git observation and retry.`);
+    if (composition.state === "unavailable") {
+      const { detail } = composition, remedy = "Repair the Git observation and retry.";
+      throw new ConflictComparisonError(`${detail} ${remedy}`, { kind: "could-not-run", reason: "git-failure", detail, recovery: { kind: "retry", remedy } }, context.currentHeadSha);
+    }
     return null;
   }
   return compareReviewToHead({ ...context, startingPoint, treatmentContext: {} });
 }
 
-function requireReviewableComparison(comparison: Awaited<ReturnType<typeof compareStandingReview>>) {
+function requireReviewableComparison(comparison: Awaited<ReturnType<typeof compareStandingReview>>, headSha: string) {
   if (comparison === null) return null;
-  if (comparison.kind === "could-not-run") throw new Error(`${comparison.detail} ${comparison.recovery.remedy}`);
+  if (comparison.kind === "could-not-run") throw new ConflictComparisonError(`${comparison.detail} ${comparison.recovery.remedy}`, comparison, headSha);
   if (comparison.kind === "reconcile-first") {
-    throw new Error(`${comparison.detail} Preserve the resolution and restart from the original Errand head against the new base, or retry once the conflict is cleared on base.`);
+    throw new ConflictComparisonError(`${comparison.detail} Preserve the resolution and restart from the original Errand head against the new base, or retry once the conflict is cleared on base.`, comparison, headSha);
   }
   return comparison;
 }
@@ -109,7 +122,7 @@ export async function planErrandConflictReview(
 ): Promise<z.infer<typeof ConflictReviewSchema>> {
   const standing = await readStandingReview(context, input.target.baseRef);
   const startingPoint = standing?.startingPoint ?? null;
-  const comparison = requireReviewableComparison(standing?.stop?.comparison ?? await compareStandingReview(context, startingPoint));
+  const comparison = requireReviewableComparison(standing?.stop?.comparison ?? await compareStandingReview(context, startingPoint), context.currentHeadSha);
   const acceptedStop = standing?.stop?.acceptedStop;
   if (comparison?.kind === "carries") return { kind: "not-required", reason: "carries", acceptedStop };
   const { settings } = await readConfigSettings(context.cwd);
@@ -133,14 +146,14 @@ export async function planErrandConflictReview(
   };
 }
 
-async function planConflictPush(context: ReviewContext, target: IntegrationMergeTarget, continuation: SpineRemedy) {
+async function planConflictPush(context: ComparisonContext, target: IntegrationMergeTarget, continuation: SpineRemedy) {
   const [push, optedIn] = await Promise.all([resolvePushInterlock(context), resolveReleaseOptedIn(context)]);
   const route = resolveReleaseRouting({ pushInterlock: push.value, releaseOptedIn: optedIn.value === "true",
     commitInterlock: "manual" }).workflowPush;
   const argv = route === "wrapper"
     ? ["arc", "release", "push", "origin", target.headRef]
     : ["git", "push", "origin", `${target.headSha}:refs/heads/${target.headRef}`];
-  return { kind: "push-for-hosted" as const, push: { requiresApproval: push.value !== "on-workflow", argv }, continuation };
+  return { kind: "push-for-hosted" as const, push: { requiresApproval: await holdsPush(context.run, push.value), argv }, continuation };
 }
 
 async function routeHostedConflictReview(input: ReviewRoutingInput, context: ComparisonContext, provider: HostedProviderId | undefined,
