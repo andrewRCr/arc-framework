@@ -9,6 +9,11 @@ import { dirtyState } from "../../helpers/session-init-fixtures.js";
 import { entry } from "../../helpers/inbox-harness.js";
 import { MALFORMED_ENTRY_REMEDY } from "../../../src/lib/store/kinds/entry-list.js";
 import { createSignalAgendaFixture } from "../../helpers/agenda-signal-fixtures.js";
+import { wholeEntryGrant } from "../../fixtures/autonomy-grant.js";
+import { put } from "../../helpers/store/shared-errand.js";
+import { resolveQueueExecutionOffer } from "../../../src/lib/inbox/offer.js";
+import { SlugSchema } from "../../../src/lib/kernel/index.js";
+import { entryGrantReference, writeEntryGrant } from "../../../src/lib/store/kinds/autonomy/index.js";
 
 async function compile(input: AgendaCompileInput) {
   const result = await compileSessionInitAgenda(input);
@@ -23,7 +28,7 @@ describe("Errand signal entry", () => {
     const { input, inbox } = await createSignalAgendaFixture(undefined, {
       dirty: async () => dirtyState({ state: "dirty", fileCount: 3 }),
     });
-    if (refused) inbox.fixture.store.read = async () => { throw new Error("Queue read denied"); };
+    if (refused) inbox.fixture.store.list = async () => { throw new Error("Queue read denied"); };
     input.signals = { errand: true, next: true };
     const agenda = await compile(input);
     const surfaces = agenda.steps.filter(step => step.type === "render" || step.type === "note");
@@ -67,10 +72,15 @@ describe("Errand signal entry", () => {
     ]));
   });
 
-  it("resolves the queue head and hands its exact key to launch", async () => {
+  it.each([["", false], [", and launches one that has an approval as the person's own start", true]])("resolves the queue head and hands its exact key to launch%s", async (_what, approved) => {
     const { input, inbox } = await createSignalAgendaFixture(entry("11111111", "Queued concern"));
     expect(await setQueue(inbox.context, personal("11111111")))
       .toMatchObject({ state: "set" });
+    if (approved) {
+      const given = wholeEntryGrant({ source: [{ entry: "11111111", version: "v1:0123456789abcdef" }] }), { identity, store } = inbox.context;
+      await put(store, entryGrantReference(SlugSchema.parse(identity), "11111111"), writeEntryGrant({ ...given, giver: { ...given.giver, identity: SlugSchema.parse(identity) } }));
+      expect(await resolveQueueExecutionOffer(inbox.context)).toMatchObject({ result: { nextOffer: { approved: true } } });
+    }
     input.signals = { errand: true, next: true, isolate: true };
     const agenda = await compile(input);
     expect(agenda.orientation).toEqual({ shape: "subject", subject: { kind: "errand", key: "personal:11111111" } });
@@ -109,7 +119,7 @@ describe("Errand signal entry", () => {
 
   it("keeps a queue read failure inside a typed recovery instruction", async () => {
     const { input, inbox } = await createSignalAgendaFixture();
-    inbox.fixture.store.read = async () => { throw new Error("queue unavailable"); };
+    inbox.fixture.store.list = async () => { throw new Error("queue unavailable"); };
     input.signals = { errand: true, next: true };
     const agenda = await compile(input);
     const step = agenda.steps.find(step => step.type === "render" && step.surface === "errand-next");

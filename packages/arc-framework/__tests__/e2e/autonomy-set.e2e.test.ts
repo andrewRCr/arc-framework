@@ -231,6 +231,64 @@ it("starts an approved entry with its run, and one edited since with none until 
   expect(await setting(checkout)(command, 0)).toMatchObject({ outcome: "applied", change: "given", replaced: null, grant: { level: "merge-ready" } });
 }, 180_000);
 
+describe("a queue that the person approved", () => {
+  const ids = ["5e6f7a8b", "6f7a8b9c"] as const;
+  /** a project whose two queued entries are approved, with a way to run each command that a result prints */
+  async function approvedQueue() {
+    const repo = await runnableProject(), { setQueue } = await entriesToQueue(repo, ...ids);
+    await setQueue(...ids);
+    const run = async (command: string, exitCode: number, cwd = repo.root): Promise<unknown> =>
+      resultJson(await runArcNoTty([...command.split(" ").slice(1), ...command.endsWith(" --json") ? [] : ["--json"]], cwd), exitCode);
+    const asked = AutonomyEntriesResultSchema.parse(await run(`arc autonomy set merge-ready --entries ${ids.join(" ")}`, 1));
+    if (asked.outcome !== "confirmation-required") throw new Error(JSON.stringify(asked));
+    await run(`arc autonomy set merge-ready --entries ${ids.join(" ")} --confirm ${asked.confirmation.id}`, 0);
+    const open = async (command: string, exitCode: number) => ErrandOperationResultSchema.parse(await run(command, exitCode));
+    return { repo, run, open, next: async () => printedStart(await run("arc errand next", 0)) };
+  }
+  /** the open that a close or `arc errand next` prints for an entry that needs no ask */
+  function printedStart(result: unknown): (slug: string) => string {
+    const { nextOffer, recommendedPromptText } = result as { nextOffer: unknown; recommendedPromptText: string };
+    expect(nextOffer).toMatchObject({ approved: true });
+    const command = /`(arc errand open <slug> [^`]+)`/u.exec(recommendedPromptText)?.[1];
+    if (command === undefined) throw new Error(`No start is printed for an approved entry: ${recommendedPromptText}`);
+    return slug => command.replace("<slug>", slug);
+  }
+  const commandsIn = (text: string) => [...text.matchAll(/`(arc [^`]+)`/gu)].map(([, command = ""]) => command);
+
+  it("goes from one Errand to the next by the commands that each result prints, and asks once where an entry has changed", async () => {
+    const { repo, run, open } = await approvedQueue(), { checkout } = await openErrand(repo, "first", "--intent", "Nothing to change.");
+    const start = printedStart(await run("arc errand close first", 0, checkout))("tidy-imports"), started = await open(start, 0);
+    expect(started).toMatchObject({ outcome: "applied", originEntry: `personal:${ids[0]}`, approval: { state: "moved", entry: ids[0] } });
+    expect(await open(start, 0)).toMatchObject({ outcome: "idempotent", subject: started.outcome === "applied" ? started.subject : null });
+
+    const { version } = await repo.read(personalInbox);
+    await repo.put(personalInbox, `## Errand\n\n${capture("Cut the whole log", ids[1])}`, version);
+    const again = printedStart(await run("arc errand close tidy-imports", 0))("cut-log"), asked = await open(again, 1);
+    if (asked.outcome !== "refused" || !("condition" in asked)) throw new Error(JSON.stringify(asked));
+    expect(asked).toMatchObject({ reason: "approval-not-used", approval: { because: "changed", changed: ["concern"], question: { confirmation: { text: expect.stringContaining("Cut the whole log") } } } });
+    const [yes = "", retry = ""] = commandsIn(asked.recommendedPromptText);
+    expect(retry).toBe(again);
+    expect(await run(yes, 0)).toMatchObject({ outcome: "applied", change: "approved", replaced: [expect.any(String)] });
+    expect(await open(retry, 0)).toMatchObject({ outcome: "applied", approval: { state: "moved", entry: ids[1] } });
+  }, 180_000);
+
+  it("names a setting that forbids a run, and starts the entry with none on the commands it prints", async () => {
+    const { repo, run, open, next } = await approvedQueue(), config = join(repo.root, ".arc", "system", "arc-config.yml");
+    await writeFile(config, (await readFile(config, "utf8")).replace("autonomy.ceiling: merge-ready", "autonomy.ceiling: task"));
+    await repo.git(["commit", "-am", "Give no more runs"]);
+    await repo.git(["push", "origin", "main"]);
+    const start = (await next())("tidy-imports"), asked = await open(start, 1);
+    if (asked.outcome !== "refused" || !("condition" in asked)) throw new Error(JSON.stringify(asked));
+    expect(asked).toMatchObject({ reason: "approval-not-used", condition: expect.stringContaining("autonomy.ceiling is task"), approval: { because: "setting", question: null } });
+    const [takenBack = "", named = "", ...more] = commandsIn(asked.recommendedPromptText);
+    expect(more).toEqual([]);
+    expect(await run(takenBack, 0)).toMatchObject({ outcome: "applied", change: "withdrawn" });
+    const started = await open(named, 0);
+    expect(started).toMatchObject({ outcome: "applied", originEntry: `personal:${ids[0]}` });
+    expect(started).not.toHaveProperty("approval");
+  }, 180_000);
+});
+
 describe("a run whose Errand was left, resumed in another clone", () => {
   const address = `https://github.com/${new URL(pullRequest.url).pathname.split("/").slice(1, 3).join("/")}.git`;
   /** leave the Errand with its work pushed, and give the other clone its branch */

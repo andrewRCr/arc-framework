@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 
-import { StartApprovalSchema } from "../autonomy/start-result.js";
+import { StartApprovalSchema, UnusedApprovalSchema } from "../autonomy/start-result.js";
 import type { EntryRefusal } from "../inbox/left-entry.js";
 import { ErrandOfferSchema } from "../inbox/offer-reference.js";
 import { SlugSchema } from "../kernel/index.js";
@@ -63,7 +63,9 @@ const ordinaryResult = z.discriminatedUnion("outcome", [
 ]);
 export const ErrandOperationResultSchema = z.union([
   ordinaryResult,
-  ErrandEntryRefusalSchema.extend({ ...common, outcome: z.literal("refused") }),
+  ErrandEntryRefusalSchema.extend({ ...common, outcome: z.literal("refused"),
+    /** the approval that a start with nobody asked could not use, with what the person is asked; absent for any other refusal */
+    approval: UnusedApprovalSchema.optional() }),
 ]).superRefine((value, context) => {
   if (value.outcome !== "applied" && value.outcome !== "idempotent") return;
   if (value.operation === "errand-link") {

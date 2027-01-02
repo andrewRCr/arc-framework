@@ -13,17 +13,18 @@ import { findNamedEntry } from "./named-entry.js";
 import { formatErrandOffer } from "./offer-reference.js";
 import { selectQueueExecutionOffer, type QueueExecutionOffer } from "./offer.js";
 import { dropStartedQueueMember } from "./errand-queue-drop.js";
-import { readQueueAndGrant } from "./queue-grants.js";
+import { readQueueWithApprovals } from "./queue-grants.js";
 import type { QueueState } from "./queue-storage.js";
 import type { QueueReference } from "./queue-ranks.js";
 import { leavingReceipt, listCoordinate } from "./receipts.js";
-import { failure } from "./refusals.js";
+import { failure, withProvenance } from "./refusals.js";
 import type { InboxContext, InboxOutcome, InboxRow } from "./types.js";
-import { planStartGrant, type StartApproval, type StartPlace } from "../autonomy/start-grant.js";
+import { forbidsRun, planStartGrant, type StartApproval, type StartPlace, type UnusedApproval } from "../autonomy/start-grant.js";
+import { findStartedErrand } from "../autonomy/started-errand.js";
 import type { OrdinaryErrandRecord } from "../errand/identity-transitions.js";
 import { SlugSchema } from "../kernel/schema/slug.js";
 import { sameReference } from "../store/identity.js";
-import { entryGrantReference, sameEntryGrant, type EntryGrantRecords } from "../store/kinds/autonomy/index.js";
+import { entryGrantReference, holdsApproval, sameEntryGrant, type EntryGrantRecords } from "../store/kinds/autonomy/index.js";
 import { writePullNotices } from "../store/pull-consumption.js";
 import type { StoreRecord } from "../store/read.js";
 import type { Mutation, RecordObservation } from "../store/write.js";
@@ -35,15 +36,21 @@ export interface ErrandEntryPlan { writes: readonly Mutation[]; observations: re
 /** what an Errand's claim says of itself, as the open that makes it hands it to the plan */
 export type StartClaim = Pick<OrdinaryErrandRecord, "claimId" | "intent">;
 /** the entry and generation named by a full start */
-export interface FullErrandEntryRequest { slug: string; from: string; ownerUid: string; expectedVersion?: string; fromOffer?: boolean }
+export interface FullErrandEntryRequest extends OfferedStart { slug: string; from: string; ownerUid: string }
 /** entry admission ready to go again in the claim's transaction, or an existing generation to resume */
-export interface FullErrandEntryAdmission extends ErrandAdoption { ownerUid: string; planCompanions?: (primary: StoreRecord | null, claim?: StartClaim) => Promise<EntryVerdict<ErrandEntryPlan>>;
+export interface FullErrandEntryAdmission extends ErrandAdoption { ownerUid: string;
+  /** whether the Errand to resume is one that an earlier run of this same start made */
+  repeated?: true;
+  planCompanions?: (primary: StoreRecord | null, claim?: StartClaim) => Promise<EntryVerdict<ErrandEntryPlan>>;
   /** say why the start may not resume an Errand that names this entry as its origin; absent when the entry had already left
    * its inbox for that Errand, which the start then resumes */
   refuseRecorded?: () => Promise<LeftVerdict> }
 
+/** the version and the offer a start's caller goes by. `onApproval` says that nobody was asked about the start, so that it goes
+ * ahead on the entry's approval or not at all */
+export interface OfferedStart { expectedVersion?: string; fromOffer?: boolean; onApproval?: boolean }
 /** the capture named by an Errand start and any version or offer its caller expects */
-export type StartEntry = QueueReference & { expectedVersion?: string; fromOffer?: boolean };
+export type StartEntry = QueueReference & OfferedStart;
 /** `grant` is what the person's records hold of an approval for the entry, or null where they hold nothing */
 type StartRecords = { source: ResolvedEntryList; queue: QueueState; grant: EntryGrantRecords | null; readings: EntryReadings };
 /** which command takes the entry. only a start has anything to do with its approval, as the start first read it */
@@ -51,7 +58,7 @@ export type EntryTaker = { readonly command: "link" } | { readonly command: "ope
 
 /** bind a full start to its capture's version before claim, and carry the same identity and version into each attempt */
 export async function prepareFullErrandStart(input: FullErrandEntryRequest, context: InboxContext): Promise<EntryVerdict<FullErrandEntryAdmission>> {
-  const named = parseStartEntry(input.from, input.expectedVersion, input.fromOffer);
+  const named = parseStartEntry(input.from, input);
   if (named.status === "refused") return named;
   const entry = named.result;
   const notices = new Set<string>();
@@ -59,6 +66,9 @@ export async function prepareFullErrandStart(input: FullErrandEntryRequest, cont
     if (!notices.has(line)) writePullNotices([line], context.writeNotice);
     notices.add(line);
   } };
+  // the offer has moved on once the entry has started, so this comes before it is read
+  const started = await resumeStarted(input, entry, bound);
+  if (started !== null) return started;
   const read = await readErrandStartRecords(entry, bound);
   if (read.status === "refused") return read;
   const checked = await judgeErrandStartEntry(entry, read.result, bound);
@@ -77,6 +87,7 @@ export async function prepareFullErrandStart(input: FullErrandEntryRequest, cont
   if (prior.status === "refused") return prior;
   const version = checked.result.version;
   const resumed = resuming(destination.result.primary);
+  if (entry.onApproval && resumed.resumes !== undefined) return slugTaken(input.slug);
   return { status: "ok", result: { origin: { title: input.from, sourceDigest: null, executeBound: false, version },
     writes: [], ownerUid: input.ownerUid, ...resumed, ...prior.result,
     refuseRecorded: () => refuseAvailableEntry({ ...entry, expectedVersion: version }, { command: "open", slug: input.slug }, bound),
@@ -85,6 +96,21 @@ export async function prepareFullErrandStart(input: FullErrandEntryRequest, cont
       return planErrandCapture({ ...entry, expectedVersion: version }, bound, () => ({ status: "ok", result: { list: destination.result } }),
         { command: "open", approval: read.result.grant, claim });
     } } : {}) } };
+}
+
+/** go on with the Errand that an earlier run of a start with nobody asked made, or null where there is none to go on with */
+async function resumeStarted({ slug, from, ownerUid }: FullErrandEntryRequest, { id, expectedVersion: version, onApproval }: StartEntry,
+  { store, identity }: InboxContext): Promise<EntryVerdict<FullErrandEntryAdmission> | null> {
+  if (!onApproval || version === undefined) return null;
+  const started = await findStartedErrand(store, { slug: SlugSchema.parse(slug), entry: id, version, identity });
+  if (started.status === "refused") return { status: "refused", refusal: withProvenance(started.refusal) };
+  return started.result === null ? null
+    : { status: "ok", result: { origin: { title: from, sourceDigest: null, executeBound: false, version }, writes: [], ownerUid, resumes: started.result, repeated: true } };
+}
+
+function slugTaken(slug: string): LeftVerdict {
+  return failure("slug-taken", `Errand ${slug} is open already, and this start did not open it.`,
+    "Choose another slug and run the same command with it. The slug is yours to choose, so nobody has to be asked.");
 }
 
 /** say why an Errand that names an entry as its origin may not be resumed for it, when the caller read that entry in its
@@ -102,11 +128,11 @@ export async function refuseAvailableEntry(entry: StartEntry, caller: { command:
 }
 
 /** read a qualified capture name with the version and offer the caller expects */
-export function parseStartEntry(from: string, expectedVersion?: string, fromOffer?: boolean): EntryVerdict<StartEntry> {
+export function parseStartEntry(from: string, { expectedVersion, fromOffer, onApproval }: OfferedStart = {}): EntryVerdict<StartEntry> {
   const match = /^(personal|project):([0-9a-f]{8})$/u.exec(from);
   if (match === null) return failure("invalid-input", "An inbox origin must be personal:<id> or project:<id>.",
     "Read arc inbox personal or arc inbox project and use its qualified ID.");
-  return { status: "ok", result: { inbox: match[1] === "personal" ? "personal" : "project", id: match[2] ?? "", expectedVersion: expectedVersion, fromOffer: fromOffer } };
+  return { status: "ok", result: { inbox: match[1] === "personal" ? "personal" : "project", id: match[2] ?? "", expectedVersion, fromOffer, onApproval } };
 }
 
 /** decide which version a partial Errand will hold before it occupies the checkout */
@@ -115,30 +141,44 @@ export async function preparePartialErrandStart(from: string, entry: StartEntry,
   if (read.status === "refused") return read;
   const checked = await judgeErrandStartEntry(entry, read.result, context);
   if (checked.status === "refused") return checked;
+  if (entry.onApproval) return refuseForbidden(entry, read.result.grant, context);
   const prior = await priorEndedErrand(entry, read.result, context);
   if (prior.status === "refused") return prior;
   return { status: "ok", result: { origin: { title: from, sourceDigest: null, executeBound: false, version: checked.result.version },
     writes: [], ...prior.result } };
 }
 
+/** refuse a partial start with nobody asked. the protection that makes it partial lets no run be given, whatever its entry's approval */
+async function refuseForbidden(entry: StartEntry, grant: EntryGrantRecords | null, context: InboxContext): Promise<LeftVerdict> {
+  if (!holdsApproval(grant, context.identity)) return approvalGone(entry);
+  const forbidden = await forbidsRun(entry.id, placeOf(context).checkoutRoot);
+  return forbidden === null ? approvalChanged(entry) : approvalUnused(entry, forbidden);
+}
+
 /** read a start's inbox and queue, and confirm an offered entry is still the queue's selection */
 export async function readErrandStartRecords(entry: StartEntry, context: InboxContext): Promise<EntryVerdict<StartRecords>> {
   const readings = shareEntryReadings(context);
-  const read = await readQueueAndGrant(entry.id, context);
+  const read = await readQueueWithApprovals(context);
   if (read.status === "refused") return read;
-  const { queue, grant } = read.result;
+  const { queue } = read.result, grant = await read.result.approvalOf(entry.id);
+  if (grant.status === "refused") return grant;
   if (entry.fromOffer) {
-    const { nextOffer } = await selectQueueExecutionOffer(queue, context, null, readings);
-    if (nextOffer?.key !== `${entry.inbox}:${entry.id}`) return offerChanged(nextOffer);
+    const { nextOffer } = await selectQueueExecutionOffer(read.result, context, null, readings);
+    // with nobody asked the entry's new text may have an approval of its own, which only a new offer names with its version
+    if (nextOffer?.key !== nameStart(entry) || (entry.onApproval && nextOffer.version !== entry.expectedVersion)) return offerChanged(nextOffer, entry);
   }
   const source = await readings.list(entry.inbox);
-  return source.status === "refused" ? source : { status: "ok", result: { source: source.result, queue, grant, readings } };
+  return source.status === "refused" ? source : { status: "ok", result: { source: source.result, queue, grant: grant.result, readings } };
 }
 
-function offerChanged(currentOffer: QueueExecutionOffer["nextOffer"]): LeftVerdict {
+function nameStart({ inbox, id }: QueueReference): string { return `${inbox}:${id}`; }
+
+const READ_OFFER_AGAIN = "Nothing was started. Read arc errand next --json again and go by what it offers then.";
+
+function offerChanged(currentOffer: QueueExecutionOffer["nextOffer"], { onApproval }: OfferedStart): LeftVerdict {
   const condition = currentOffer === null ? "The queue has no current offer." : `The queue now offers ${formatErrandOffer(currentOffer)}.`;
-  const refused = failure("offer-changed", condition,
-    "Read arc errand next --json and decide again. To start the current offer, pass its key and version with --from-offer.");
+  const refused = failure("offer-changed", condition, onApproval ? READ_OFFER_AGAIN
+    : "Read arc errand next --json and decide again. To start the current offer, pass its key and version with --from-offer.");
   return { status: "refused", refusal: { ...refused.refusal, currentOffer } };
 }
 
@@ -216,17 +256,34 @@ interface PlannedStart extends Omit<Extract<EntryTaker, { command: "open" }>, "c
  * approval given, changed or taken back meanwhile is passed over or left behind */
 async function planApproval(entry: StartEntry, { approval, found, claim, queue, list, row, writes, observed }: PlannedStart,
   context: InboxContext): Promise<InboxOutcome<DecisionPlan<StartEntry, StartApproval | undefined>>> {
-  if (!sameEntryGrant(approval, found)) return failure("approval-changed", `The approval of entry ${entry.inbox}:${entry.id} changed while it was being started, so nothing was written.`,
-    "Run the same command again. It goes by the approval that stands then.");
+  if (entry.onApproval && !holdsApproval(found, context.identity)) return approvalGone(entry);
+  if (!sameEntryGrant(approval, found)) return approvalChanged(entry);
   const held = { reference: entryGrantReference(SlugSchema.parse(context.identity), entry.id), saved: found?.saved ?? null };
   if (found === null) return { status: "ok", result: { result: undefined, writes, observed: [...observed, held] } };
   const description = writes.find(write => sameReference(write.reference, list.reference));
   if (description?.action !== "put") throw new Error("A start writes the description its entry goes to");
   const started = await planStartGrant({ approval: found, version: row.version, queued: queue.members.some(({ id, inbox }) => id === entry.id && inbox === entry.inbox),
     errand: { ...claim, owner: list.reference.owner }, description: description.content }, placeOf(context));
+  if (entry.onApproval && started.outcome.state === "not-used") return approvalUnused(entry, started.outcome);
   // a conflict with no grant beside it goes only where another write names it
   const naming = writes.map(write => write === description && started.unresolved.length > 0 ? { ...write, resolves: [...write.resolves ?? [], ...started.unresolved] } : write);
   return { status: "ok", result: { result: started.outcome, writes: [...naming, ...started.writes], observed: [...observed, held] } };
+}
+
+function approvalChanged(entry: StartEntry): LeftVerdict {
+  return failure("approval-changed", `The approval of entry ${nameStart(entry)} changed while it was being started, so nothing was written.`,
+    "Run the same command again. It goes by the approval that stands then.");
+}
+
+function approvalGone(entry: StartEntry): LeftVerdict {
+  return failure("approval-gone", `Entry ${nameStart(entry)} has no approval of yours any more, and nobody was asked about this start.`, READ_OFFER_AGAIN);
+}
+
+/** hand an approval that can't be used to the command, which puts the question to it */
+function approvalUnused(entry: StartEntry, unused: UnusedApproval): LeftVerdict {
+  const { refusal } = failure("approval-not-used", `Nothing was opened: nobody was asked about this start, and the approval of entry ${nameStart(entry)} can't be used. ${unused.condition}`,
+    "Ask the person how the entry is to start.");
+  return { status: "refused", refusal: { ...refusal, unused } };
 }
 
 function placeOf({ checkout, identity, now, random = Math.random }: InboxContext): StartPlace {

@@ -59,6 +59,14 @@ export function describeEntryGrant({ entry, saved, alone }: Omit<EntryGrantRecor
   return conflicts.length > 0 ? { status: "in-conflict", version, conflicts } : { status: "usable", grant: reading.grant, version };
 }
 
+/** whether a person's records hold an approval of their own for an entry, whatever can be made of it. one that can't be read
+ * counts, since it is theirs as far as anyone can tell, and one that names another giver does not */
+export function holdsApproval(found: EntryGrantRecords | null, person: string): boolean {
+  if (found === null) return false;
+  const reading = found.saved === null ? null : readEntryGrant(found.saved.content, found.entry);
+  return reading?.status === "whole" ? reading.grant.giver.identity === person : reading !== null || found.alone.length > 0;
+}
+
 /** whether two readings of one entry's records show the same grant, at the same version, with the same conflicts over it */
 export function sameEntryGrant(one: EntryGrantRecords | null, other: EntryGrantRecords | null): boolean {
   const state = (found: EntryGrantRecords | null): string => canonicalize({ version: found?.saved?.version ?? null,
@@ -107,7 +115,7 @@ function groupByEntry(records: readonly StoreRecord[], about: (saved: StoreRecor
 }
 
 /** the entries whose grant a listing names only as one it could not decode, as where a newer build wrote it */
-function undecodedEntries({ diagnostics }: Extract<ListingOutcome, { status: "complete" }>, giver: Slug): string[] {
+export function undecodedEntries({ diagnostics }: Extract<ListingOutcome, { status: "complete" }>, giver: Slug): string[] {
   const place = "<entry>", [before = "", after = ""] = expandStoredPath(entryGrantReference(giver, place)).path.split(place);
   return diagnostics.flatMap(({ key }) => key.startsWith(before) && key.endsWith(after) ? [key.slice(before.length, key.length - after.length)] : []);
 }

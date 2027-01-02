@@ -39,9 +39,10 @@ import type { ErrandErrorCode, ErrandRefusalReason } from "./result-common.js";
 import { DEFAULT_ERRAND_BRANCH_TYPE, errandBranch, errandBranchType, type ErrandBranchType } from "./branch-type.js";
 import type { CapturedOpenEntry, OpenClaimRollback } from "./open-rollback.js";
 import { reportFailedOpenEntry, type OpenRollback } from "./open-recovery-report.js";
+import { findOpenHere } from "./repeated-open.js";
 import type { SpawnLock } from "../git/worktree-removal.js";
 import type { RunEndNews } from "../autonomy/run-end.js";
-import type { StartApproval } from "../autonomy/start-grant.js";
+import type { StartApproval, UnusedApproval } from "../autonomy/start-grant.js";
 
 /** accepted slug format and retry guidance shared by core and CLI input refusals */
 export const ERRAND_SLUG_INPUT_REMEDY = "Choose a valid, non-empty slug of lowercase alphanumeric segments joined by hyphens "
@@ -80,6 +81,8 @@ export interface OpenOrdinaryErrandExecution {
   readonly spawnLock?: { readonly checkoutPath: string; readonly lock: SpawnLock };
   /** what became of the approval that the claim's entry had; absent where it had none or this open made no claim */
   readonly approval?: StartApproval;
+  /** the approval that a start with nobody asked could not use, so that it opened nothing; absent for every other open */
+  readonly unused?: UnusedApproval;
   /** what a person has to hear of the run that ended where this open undid its claim; absent where there is nothing */
   readonly runEnd?: RunEndNews;
 }
@@ -127,6 +130,8 @@ export interface OpenOrdinaryErrandOptions {
   repo: string;
   /** placement posture; callers may require a fresh isolated checkout */
   isolation?: "prefer-primary" | "require-isolation";
+  /** whether an earlier run of this same start made the Errand, which can then be open in the checkout that asks */
+  repeated?: boolean;
   dependencies: OpenOrdinaryErrandDependencies;
 }
 
@@ -371,6 +376,8 @@ export async function openOrdinaryErrandWithDisposition(
   options: OpenOrdinaryErrandOptions,
 ): Promise<OpenOrdinaryErrandExecution> {
   let rollbackDisposition: OpenRollbackDisposition = "not-required";
+  const here = options.repeated === true ? await findOpenHere(options.slug, options.dependencies) : null;
+  if (here !== null) return { result: here, rollbackDisposition };
   const result = await openOrdinaryErrand({
     ...options,
     dependencies: {

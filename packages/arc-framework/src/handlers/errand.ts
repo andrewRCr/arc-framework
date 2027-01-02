@@ -575,7 +575,7 @@ async function runErrandOpenHandler(
   const store = openDefaultStore(cwd, io.exec);
   const inboxContext = { store, identity, now: () => new Date(), checkout: { root: cwd, exec: io.exec } };
   const prepared = await prepareErrandEntryOperation("errand-open", { slug, literal: input.fromInbox, intent: opts.intent, protection,
-    expectedVersion: input.expectedVersion, fromOffer: input.fromOffer }, inboxContext,
+    expectedVersion: input.expectedVersion, fromOffer: input.fromOffer, onApproval: input.onApproval, open: input }, inboxContext,
   () => resolveLiveInboxAdoption({ cwd, io, identity, literal: input.fromInbox }));
   if (prepared.kind === "finished") {
     emitErrandOpenResult(prepared.result, opts.json === true);
@@ -603,7 +603,7 @@ async function runErrandOpenHandler(
       ownerUid: adoption.ownerUid,
       planCompanions: adoption.planCompanions,
       refuseRecorded: adoption.refuseRecorded,
-      ...(plannedResume === undefined ? {} : { plannedResume }),
+      ...(plannedResume === undefined ? {} : { plannedResume }), repeated: adoption.repeated,
       provenanceVerb: "errand-open",
       planRollbackCompanions: planHandlerErrandReturn(slug, inboxContext),
       cwd,
@@ -625,7 +625,7 @@ async function runErrandOpenHandler(
       exec: io.exec,
       execInput: io.execInput,
     });
-    result = await reportStartedApproval(execution, inboxContext);
+    result = await reportStartedApproval(execution, inboxContext, input);
     warnSpawnLock(execution.spawnLock?.checkoutPath, execution.spawnLock?.lock);
   } catch (err) {
     result = createErrandOperationResult({
@@ -667,10 +667,12 @@ export function formatErrandOpenResult(
 function emitErrandOpenResult(result: ErrandOperationResult, json: boolean): void {
   const formatted = formatErrandOpenResult(result, json);
   if (json) process.stdout.write(formatted.text);
-  else if (formatted.stream === "stderr") p.log.error(formatted.text);
   else {
-    p.log.success(formatted.text);
-    p.outro("Done.");
+    if (formatted.stream === "stderr") p.log.error(formatted.text);
+    else {
+      p.log.success(formatted.text);
+      p.outro("Done.");
+    }
     // as plain text, since the person has to be shown it as it is
     const question = describeStartQuestion(result);
     if (question !== null) process.stdout.write(`${question}\n`);
@@ -1743,6 +1745,7 @@ export const errandCommandInputRegistrations = [
       "option.from-inbox": "fromInbox",
       "option.expected-version": "expectedVersion",
       "option.from-offer": "fromOffer",
+      "option.on-approval": "onApproval",
       "option.isolate": "isolate",
       "option.json": "json",
     },

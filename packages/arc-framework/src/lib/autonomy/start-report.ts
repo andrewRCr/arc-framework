@@ -6,11 +6,10 @@ import type { Store } from "../store/contract.js";
 import { raiseErrandGrant, type RaiseInput } from "./raise.js";
 import { tellRunEnd, type RunEndNews } from "./run-end.js";
 import type { StartApproval, StartPlace, UnusedApproval } from "./start-grant.js";
-import type { UnusedCause } from "./start-result.js";
+import { questionOf, type AskedRun, type UnusedCause } from "./start-result.js";
 
 /** where a question about the open Errand is composed: the store, and all of a start's place but its checkout */
 export interface StartReportPorts extends Omit<StartPlace, "checkoutRoot"> { readonly store: Store }
-type Question = Pick<Extract<Awaited<ReturnType<typeof raiseErrandGrant>>, { outcome: "confirmation-required" }>, "confirmation" | "preflight">;
 
 /**
  * add to an open's result what became of its entry's approval. the question is composed in the checkout that the Errand
@@ -29,7 +28,7 @@ export async function reportStartApproval(result: ErrandOperationResult, approva
   }
   const { because, changed, report } = approval, without = NOT_ASKED[because];
   const asked = without === undefined && result.allocation !== null ? await askAgain(result.allocation.checkoutPath, ports) : { without: without ?? "" };
-  const question = "without" in asked ? null : { confirmation: asked.confirmation, preflight: { commands: [...asked.preflight.commands], unusable: [...asked.preflight.unusable], text: asked.preflight.text } };
+  const question = "without" in asked ? null : questionOf(asked);
   const next = "without" in asked ? asked.without : `Show the person the approval's report, and then the confirmation's text whole and unchanged, with the pre-flight beside it. On their explicit yes to that text, run in the Errand's checkout: arc autonomy set merge-ready --confirm ${asked.confirmation.id}`;
   return { ...result, approval: { state: "not-used", entry, because, changed: [...changed], report, question }, recommendedPromptText: said(`${describeUnused(approval)} ${next}`) };
 }
@@ -63,7 +62,7 @@ function describeUnused({ entry, condition }: UnusedApproval): string {
 }
 
 /** compose the question for the open Errand. it is open whatever this finds, so a failure here is only said */
-async function askAgain(checkoutRoot: string, ports: StartReportPorts): Promise<Question | { readonly without: string }> {
+async function askAgain(checkoutRoot: string, ports: StartReportPorts): Promise<AskedRun | { readonly without: string }> {
   const input: RaiseInput = { ...ports, checkoutRoot, plan: null, reviewSource: null, move: false, confirm: null };
   try {
     const asked = await raiseErrandGrant(input);
@@ -77,6 +76,9 @@ async function askAgain(checkoutRoot: string, ports: StartReportPorts): Promise<
 /** what an open prints below its own words for the person to answer, or null where it asks nothing */
 export function describeStartQuestion(result: ErrandOperationResult): string | null {
   const approval = "approval" in result ? result.approval : undefined;
-  return approval?.state !== "not-used" || approval.question === null ? null
-    : [approval.report, approval.question.confirmation.text, "---", approval.question.preflight.text].join("\n\n");
+  if (approval?.state !== "not-used") return null;
+  const { report, question } = approval;
+  // a report with no text below it asks only where nothing opened
+  if (question === null) return result.outcome === "refused" ? report : null;
+  return [report, question.confirmation.text, "---", question.preflight.text].join("\n\n");
 }

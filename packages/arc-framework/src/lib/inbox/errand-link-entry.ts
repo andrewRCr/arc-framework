@@ -20,7 +20,7 @@ export interface ErrandLinkAdmission extends ErrandAdoption {
 /** bind the link to its capture's version after the pull */
 export async function prepareErrandLinkEntry(input: { slug: string; from: string; expectedVersion?: string },
   context: InboxContext): Promise<EntryVerdict<ErrandLinkAdmission>> {
-  const named = parseStartEntry(input.from, input.expectedVersion);
+  const named = parseStartEntry(input.from, { expectedVersion: input.expectedVersion });
   if (named.status === "refused") return named;
   const read = await readErrandStartRecords(named.result, context);
   if (read.status === "refused") return read;

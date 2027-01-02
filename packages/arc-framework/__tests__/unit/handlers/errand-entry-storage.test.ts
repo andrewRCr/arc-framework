@@ -65,6 +65,7 @@ it.each([false, true])("shows the designation question once before adoption: rea
 it.each([
   ["errand-open", { expectedVersion: "v1:0000000000000000" }, "--expected-version"],
   ["errand-open", { expectedVersion: "v1:0000000000000000", fromOffer: true }, "--from-offer"],
+  ["errand-open", { expectedVersion: "v1:0000000000000000", fromOffer: true, onApproval: true }, "--expected-version and --from-offer and --on-approval"],
   ["errand-link", { expectedVersion: "v1:0000000000000000" }, "--expected-version"],
 ] as const)("refuses %s options that a checkout inbox cannot check (%j), and still takes its title", async (operation, options, named) => {
   const { store } = createLifecycleHarness();

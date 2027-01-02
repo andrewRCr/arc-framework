@@ -75,6 +75,11 @@ where a yes could still give a run, composes the question for the open Errand th
 ends its run through `run-end.ts`, in the write that returns the entry. The entry is back with no approval, and the
 result says how to approve it again.
 
+`start-ask.ts` puts the one question of a start that nobody was asked about and that could not use its entry's approval.
+It asks about the entry in the queue, in the checkout that starts, so the same ID answers it. Neither answer leads to
+another question. `started-errand.ts` finds the Errand that an earlier run of that start made, by its slug and by the
+entry, version and giver in its grant.
+
 `run-end.ts` plans what the end of an Errand writes of its run: the end of the grant that stands, then the `close`
 entry. The plan joins the batch that retires the claim, and no earlier write. A record this build can't read never holds
 an end up. It stays as it is, and the result says so. An Errand that never had a grant costs one read and gets nothing.

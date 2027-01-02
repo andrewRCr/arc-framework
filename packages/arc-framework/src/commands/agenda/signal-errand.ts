@@ -4,6 +4,7 @@ import { SlugSchema } from "../../lib/kernel/index.js";
 import { basename } from "node:path";
 import { resolveArcPath } from "../../lib/layout/index.js";
 import { formatErrandQueueReport } from "../../handlers/errand-queue-report.js";
+import { describeNextOffer } from "../../lib/inbox/offer-reference.js";
 import { resolveErrandNext } from "../errand-next.js";
 import { describeMalformedEntry, MALFORMED_ENTRY_REMEDY } from "../../lib/store/kinds/entry-list.js";
 import { projectErrandCaptures, resolveErrandCapture, type ErrandCapture } from "./errand-captures.js";
@@ -84,13 +85,15 @@ async function compileProjectInbox(input: AgendaCompileInput, orientation: Agend
 async function compileQueueHead(input: AgendaCompileInput): Promise<SessionInitAgenda> {
   const result = await resolveErrandNext(input.entry);
   const key = result.nextOffer?.key ?? null, version = result.nextOffer?.version;
+  // the person asked for the next Errand here, so the launch below is theirs and not one that nobody was asked about
+  const shown = result.nextOffer === null ? result : { ...result, recommendedPromptText: describeNextOffer({ ...result.nextOffer, approved: undefined }) };
   const tail: AgendaStep = result.state === "available" ? { type: "fragment", target: {
     kind: "workflow", path: RUN_ERRAND_WORKFLOW_PATH,
   }, args: { mode: "launch", fromInbox: key, isolate: input.signals.isolate === true,
     ...(version === undefined ? {} : { expectedVersion: version, fromOffer: true }) } }
     : { type: "gate", kind: "stop", autoProceed: false };
   return createSessionInitAgenda(input, { shape: "subject", subject: { kind: "errand", key } }, carryAgendaAnswers(input, [
-    ...await compileUniversalReads(input), { type: "render", surface: "errand-next", text: formatErrandQueueReport(result) },
+    ...await compileUniversalReads(input), { type: "render", surface: "errand-next", text: formatErrandQueueReport(shown) },
     ...orderOrientationSurfaces(compileCheckoutSessionOrientation(input, "none", { next: true })), tail,
   ]));
 }

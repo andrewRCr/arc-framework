@@ -899,6 +899,7 @@ errand
   .option("--from-inbox <list:id>", "Adopt an inbox entry by personal:<id> or project:<id> from arc inbox")
   .option("--expected-version <version>", "Start only while the entry is at this listed version")
   .option("--from-offer", "Start only while the entry is still the queue's current offer (use with --from-inbox and --expected-version)")
+  .option("--on-approval", "Say that nobody was asked about this start: open only on the approval the queued entry has, and otherwise open nothing and ask (use with --from-offer and --expected-version)")
   .option("--isolate", "Always provision a transient worktree, leaving the primary free (full protection only)")
   .option("--json", "Emit the producer-validated mutation result")
   .action(withInteractionContext(

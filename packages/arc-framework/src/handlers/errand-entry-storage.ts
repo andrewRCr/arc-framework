@@ -2,20 +2,22 @@
 import { randomUUID } from "node:crypto";
 import { legacyInboxEntryDigest } from "../lib/store/legacy-inbox-origin.js";
 import type { OpenOrdinaryErrandExecution } from "../lib/errand/open.js";
-import { forbidsRun } from "../lib/autonomy/start-grant.js";
+import { forbidsRun, type UnusedApproval } from "../lib/autonomy/start-grant.js";
+import { askAboutStart } from "../lib/autonomy/start-ask.js";
 import { reportStartApproval, reportUndoneRun } from "../lib/autonomy/start-report.js";
 import { SlugSchema } from "../lib/kernel/index.js";
 import { removePartialOrigin, type EntryRemoval } from "../lib/inbox/partial-origin.js";
 import { selectCloseQueueOffer, type CloseQueueOffer } from "../lib/inbox/close-offer.js";
 import { dropPartialErrandQueueMember } from "../lib/inbox/errand-queue-drop.js";
-import { readQueueState } from "../lib/inbox/queue-storage.js";
+import { readQueueWithApprovals } from "../lib/inbox/queue-grants.js";
 import { resolveInboxEntryOperand } from "../lib/inbox-entry-operand.js";
 import { bindStoreSyncPort } from "../lib/store/operational-sync.js";
 import { consumePull, writePullNotices } from "../lib/store/pull-consumption.js";
-import { parseStartEntry, prepareFullErrandStart, preparePartialErrandStart } from "../lib/inbox/errand-start-entry.js";
+import { parseStartEntry, prepareFullErrandStart, preparePartialErrandStart, type OfferedStart } from "../lib/inbox/errand-start-entry.js";
 import { prepareErrandLinkEntry, type ErrandLinkAdmission } from "../lib/inbox/errand-link-entry.js";
 import { prepareErrandAdoption } from "../lib/inbox/errand-adoption.js";
 import { prepareErrandReturn, type ErrandReturn } from "../lib/inbox/errand-return.js";
+import type { ErrandOpenInput } from "../lib/errand/open-input.js";
 import type { ErrandStoreOptions } from "../lib/errand/store-runtime.js";
 import type { ErrandInboxOrigin } from "../lib/errand/inbox-origin.js";
 import { createErrandEntryRefusalResult, createErrandOperationResult, type ErrandOperationResult } from "../lib/errand/operation-result.js";
@@ -28,11 +30,12 @@ import type { StoreRecord } from "../lib/store/read.js";
 import type { Mutation } from "../lib/store/write.js";
 
 /** Invocation's capture basis and atomic companions. */
-export interface HandlerErrandAdoption { origin: ErrandInboxOrigin | null; writes: Mutation[]; closed?: string; resumes?: string; ownerUid?: string; planCompanions?: ErrandStoreOptions["planCompanions"];
+export interface HandlerErrandAdoption { origin: ErrandInboxOrigin | null; writes: Mutation[]; closed?: string; resumes?: string; repeated?: true; ownerUid?: string; planCompanions?: ErrandStoreOptions["planCompanions"];
   refuseRecorded?: ErrandLinkAdmission["refuseRecorded"] }
 /** a handler's selected entry or free-text concern */
-export interface HandlerErrandAdoptionInput { slug: string; literal?: string; intent?: string; protection?: "full" | "partial";
-  expectedVersion?: string; fromOffer?: boolean }
+export interface HandlerErrandAdoptionInput extends OfferedStart { slug: string; literal?: string; intent?: string; protection?: "full" | "partial";
+  /** the open as it was asked for, which its result can have to say again */
+  open?: ErrandOpenInput }
 
 /** pull state and select an exact adoption plan or entry refusal before lifecycle mutation */
 export async function prepareHandlerErrandAdoption(input: HandlerErrandAdoptionInput, context: InboxContext,
@@ -44,12 +47,12 @@ export async function prepareHandlerErrandAdoption(input: HandlerErrandAdoptionI
   const pulled = consumePull(await (context.sync ?? bindStoreSyncPort(context.store)).pull());
   writePullNotices(pulled.notices, context.writeNotice);
   if (pulled.kind === "stop") throw new Error(pulled.reason);
-  const { slug, expectedVersion, fromOffer, literal } = input;
+  const { slug, expectedVersion, fromOffer, onApproval, literal } = input;
   if (input.protection === "full" && literal !== undefined) {
-    return prepareFullErrandStart({ slug, from: literal, ownerUid: randomUUID(), expectedVersion, fromOffer }, context);
+    return prepareFullErrandStart({ slug, from: literal, ownerUid: randomUUID(), expectedVersion, fromOffer, onApproval }, context);
   }
   if (input.protection === "partial" && literal !== undefined) {
-    const named = parseStartEntry(literal, expectedVersion, fromOffer);
+    const named = parseStartEntry(literal, input);
     return named.status === "refused" ? named : preparePartialErrandStart(literal, named.result, context);
   }
   const from = selected ? resolveInboxEntryOperand({ literal, stateOffBranch: true }) : undefined;
@@ -58,8 +61,8 @@ export async function prepareHandlerErrandAdoption(input: HandlerErrandAdoptionI
 }
 
 /** refuse the entry options that an inbox kept in the checkout has nothing to check against */
-function refuseUncheckedOptions({ slug, expectedVersion, fromOffer }: HandlerErrandAdoptionInput, operation: "errand-open" | "errand-link"): LeftVerdict | null {
-  const given = [...(expectedVersion === undefined ? [] : ["--expected-version"]), ...(fromOffer ? ["--from-offer"] : [])];
+function refuseUncheckedOptions({ slug, expectedVersion, fromOffer, onApproval }: HandlerErrandAdoptionInput, operation: "errand-open" | "errand-link"): LeftVerdict | null {
+  const given = [...(expectedVersion === undefined ? [] : ["--expected-version"]), ...(fromOffer ? ["--from-offer"] : []), ...(onApproval ? ["--on-approval"] : [])];
   return given.length === 0 ? null : failure("invalid-input", `An inbox kept in the checkout has no entry versions, so ${given.join(" and ")} cannot be checked.`,
     `Run \`arc ${operation === "errand-open" ? "errand open" : "errand link"} ${slug} --from-inbox <title>\` with the capture's title and without ${given.join(" or ")}.`);
 }
@@ -69,8 +72,9 @@ export async function prepareErrandEntryOperation(operation: "errand-open" | "er
   legacy: () => Promise<ErrandInboxOrigin>): Promise<{ kind: "ready"; adoption: HandlerErrandAdoption } | { kind: "finished"; result: ErrandOperationResult }> {
   try {
     const prepared = await prepareHandlerErrandAdoption(input, context, legacy, operation);
-    return prepared.status === "ok" ? { kind: "ready", adoption: prepared.result }
-      : { kind: "finished", result: createErrandEntryRefusalResult(operation, prepared.refusal) };
+    if (prepared.status === "ok") return { kind: "ready", adoption: prepared.result };
+    const result = createErrandEntryRefusalResult(operation, prepared.refusal);
+    return { kind: "finished", result: await reportUnusedApproval(result, prepared.refusal.unused, context, input.open) };
   } catch (error) {
     return { kind: "finished", result: createErrandOperationResult({ outcome: "error", operation,
       error: { code: errandErrorCode(operation, "inbox"), message: error instanceof Error ? error.message : String(error) },
@@ -97,9 +101,19 @@ export async function completePartialQueueDrop(result: ErrandOperationResult, pa
     + "If the queue has an open conflict, the set asks you to settle it by name." };
 }
 
+/** put the question where a start with nobody asked could not use its entry's approval, and leave any other result as it is */
+async function reportUnusedApproval(result: ErrandOperationResult, unused: UnusedApproval | undefined, { store, identity, now, random = Math.random, checkout }: InboxContext,
+  open: ErrandOpenInput | undefined): Promise<ErrandOperationResult> {
+  if (unused === undefined) return result;
+  if (checkout === undefined || open === undefined) throw new Error("An open runs in a checkout, by its command line");
+  return askAboutStart(result, unused, { store, identity: SlugSchema.parse(identity), checkoutRoot: checkout.root, exec: checkout.exec, now, random, open });
+}
+
 /** say in an open's result what became of the approval its entry had and of a run that ended with it, where there is something to say */
-export async function reportStartedApproval({ result, approval, runEnd }: Pick<OpenOrdinaryErrandExecution, "result" | "approval" | "runEnd">,
-  { store, identity, now, random = Math.random, checkout }: InboxContext): Promise<ErrandOperationResult> {
+export async function reportStartedApproval({ result, approval, unused, runEnd }: Pick<OpenOrdinaryErrandExecution, "result" | "approval" | "unused" | "runEnd">,
+  context: InboxContext, open?: ErrandOpenInput): Promise<ErrandOperationResult> {
+  if (unused !== undefined) return reportUnusedApproval(result, unused, context, open);
+  const { store, identity, now, random = Math.random, checkout } = context;
   if (approval !== undefined && checkout === undefined) throw new Error("An open runs in a checkout");
   const reported = approval === undefined || checkout === undefined ? result
     : await reportStartApproval(result, approval, { store, identity: SlugSchema.parse(identity), exec: checkout.exec, now, random });
@@ -139,11 +153,11 @@ export async function settleStorePartialCapture(
   offer: CloseQueueOffer | null;
 }> {
   // An unreadable queue refuses before the capture is removed, so the refusal leaves the inbox as it found it.
-  const queue = await readQueueState(context);
-  if (queue.status === "refused") return { outcome: { kind: "refused", entryRefusal: queue.refusal }, disposition: "retained", offer: null };
+  const queued = await readQueueWithApprovals(context);
+  if (queued.status === "refused") return { outcome: { kind: "refused", entryRefusal: queued.refusal }, disposition: "retained", offer: null };
   const removed = await removePartialOrigin(binding, context, legacyDigest);
   if (removed.status === "refused") return { outcome: { kind: "refused", entryRefusal: removed.refusal }, disposition: "retained", offer: null };
-  const offer = await selectCloseQueueOffer(queue.result, context, binding.parentCheckoutPath, { partial: binding.errand,
+  const offer = await selectCloseQueueOffer(queued.result, context, binding.parentCheckoutPath, { partial: binding.errand,
     ...(removed.result.disposition === "removed" ? { removed: removed.result.entry } : {}) });
   return { outcome: { kind: removed.result.disposition === "removed" ? "applied" : "idempotent", nextOffer: offer.nextOffer }, disposition: removed.result.disposition, offer };
 }

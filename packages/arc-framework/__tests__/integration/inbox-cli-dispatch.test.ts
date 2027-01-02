@@ -317,11 +317,12 @@ it.each(["full", "partial"] as const)("preserves the queue remedy and resumable 
     .toMatchObject({ result: { outcome: "applied" } });
   const branch = (await h.exec("git", ["branch", "--show-current"])).stdout;
   const beforeRefusal = await h.h.context.store.version();
-  const read = h.h.context.store.read.bind(h.h.context.store);
+  const { store } = h.h.context, read = store.read.bind(store), list = store.list.bind(store);
+  const unavailable = { status: "refused" as const, refusal: { code: "namespace-corrupt" as const, class: "terminal" as const, namespace: "personal" as const,
+    condition: "Execution queue is unavailable.", remedy: { text: "Restore the queue namespace and retry close." } } };
   let broken = true;
-  h.h.context.store.read = input => broken && input.reference.kind === "personal/errand-queue"
-    ? Promise.resolve({ status: "refused", refusal: { code: "namespace-corrupt", class: "terminal", namespace: "personal",
-      condition: "Execution queue is unavailable.", remedy: { text: "Restore the queue namespace and retry close." } } }) : read(input);
+  store.read = input => broken && input.reference.kind === "personal/errand-queue" ? Promise.resolve(unavailable) : read(input);
+  store.list = input => broken && input.kinds?.includes("personal/errand-queue") === true ? Promise.resolve(unavailable) : list(input);
   const refused = await invokeRegistered(h, ["errand", "close", slug, "--json"]);
   expect(JSON.stringify(refused.result)).toContain("Execution queue is unavailable.");
   expect(JSON.stringify(refused.result)).toContain("Restore the queue namespace and retry close.");

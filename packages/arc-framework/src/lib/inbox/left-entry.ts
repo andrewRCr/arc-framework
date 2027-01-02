@@ -1,4 +1,5 @@
 /** why a command left an entry where it was, and what its caller can do next */
+import type { UnusedApproval } from "../autonomy/start-grant.js";
 import type { ErrandOffer } from "./offer-reference.js";
 import type { RoutingCoordinate } from "./receipts.js";
 import { failure } from "./refusals.js";
@@ -7,8 +8,9 @@ import type { InboxRefusal } from "./types.js";
 /** an entry as a request names it: by its list's selector and its ID there */
 export interface EntryName { list: string; id: string }
 
-/** a refusal about one entry, with the new home or the Errand's name as data where the reason names one */
-export interface EntryRefusal extends InboxRefusal { home?: RoutingCoordinate; errand?: string; currentOffer?: ErrandOffer | null }
+/** a refusal about one entry, with the new home or the Errand's name as data where the reason names one. `unused` is the approval
+ * that a start with nobody asked could not use, which its command asks the person about */
+export interface EntryRefusal extends InboxRefusal { home?: RoutingCoordinate; errand?: string; currentOffer?: ErrandOffer | null; unused?: UnusedApproval }
 
 /** one entry's judgment: what its command goes on with, or why the entry is left */
 export type EntryVerdict<T> = { status: "ok"; result: T } | LeftVerdict;

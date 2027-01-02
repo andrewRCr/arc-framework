@@ -1,5 +1,5 @@
 /** Human Errand output retains every reported queue member and its supplied repair. */
-import { formatErrandOffer, type ErrandOffer } from "../lib/inbox/offer-reference.js";
+import { describeNextOffer, type ErrandOffer } from "../lib/inbox/offer-reference.js";
 import type { QueueReference } from "../lib/inbox/queue-ranks.js";
 import type { CloseQueueOffer } from "../lib/inbox/close-offer.js";
 import { ErrandTerminalResultSchema, type ErrandTerminalResult } from "../lib/errand/terminal-result.js";
@@ -22,9 +22,9 @@ export function formatErrandQueueReport(result: {
   finished?: readonly QueueReference[];
 }): string {
   const lines = [result.recommendedPromptText];
-  if (result.operation === "errand-close" && result.nextOffer?.version !== undefined) {
-    lines.push(`Next queued Errand: ${formatErrandOffer(result.nextOffer)}.`);
-  }
+  const next = result.operation === "errand-close" && result.nextOffer?.version !== undefined ? describeNextOffer(result.nextOffer) : null;
+  // a close says by itself how to start an entry that has an approval, where its text has room for it
+  if (next !== null && !result.recommendedPromptText.endsWith(next)) lines.push(next);
   lines.push(...describeFinishedEntries(result.finished ?? []));
   for (const [label, problems] of [["Left out", result.leftOut ?? []], ["Skipped", result.skipped ?? []]] as const) {
     for (const problem of problems) lines.push(`${label} ${problem.inbox}:${problem.id}: ${problem.reason} ${problem.remedy.text}`);
@@ -33,11 +33,18 @@ export function formatErrandQueueReport(result: {
 }
 
 
-/** attach a close's tentative queue report only after its terminal result confirms success */
+/** attach a close's tentative queue report only after its terminal result confirms success, and say how the next entry is started
+ * where nobody has to be asked about it */
 export function withCloseQueueReport(result: ErrandTerminalResult, offer: CloseQueueOffer | null): ErrandTerminalResult {
   if (offer === null || (result.outcome !== "applied" && result.outcome !== "idempotent")) return result;
   const { leftOut, skipped, finished } = offer;
-  return ErrandTerminalResultSchema.parse({ ...result, leftOut, skipped, ...(finished.length === 0 ? {} : { finished }) });
+  return ErrandTerminalResultSchema.parse({ ...result, leftOut, skipped, recommendedPromptText: addContinuation(result), ...(finished.length === 0 ? {} : { finished }) });
+}
+
+/** add how to start the next entry where nobody has to be asked about it. the Errand is closed by now, so text that would not fit is left to the offer itself */
+function addContinuation({ recommendedPromptText: said, nextOffer }: Extract<ErrandTerminalResult, { outcome: "applied" | "idempotent" }>): string {
+  const whole = nextOffer?.approved === undefined ? said : `${said} ${describeNextOffer(nextOffer)}`;
+  return whole.length <= MAX_LOCUS_OPAQUE_CHARS ? whole : said;
 }
 
 /** tell last what became of the Errand's run, in the room that everything else has left in the result */

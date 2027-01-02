@@ -61,11 +61,12 @@ it.each(["capture", "queue"])("retains the provider condition and remedy when pa
   const h = createInboxHarness(); await h.inbox("personal");
   const listed = await listInbox({ list: "personal" }, h.context);
   if (listed.state === "refused" || !listed.entries[0]) throw new Error("No partial capture");
-  const row = listed.entries[0], read = h.context.store.read.bind(h.context.store);
+  const row = listed.entries[0], { store } = h.context, read = store.read.bind(store), list = store.list.bind(store);
+  const unavailable = { status: "refused" as const, refusal: { code: "namespace-corrupt" as const, class: "terminal" as const, namespace: "personal" as const,
+    condition: "Capture state needs repair.", remedy: { text: "Restore the personal namespace, then retry this close." } } };
   let broken = true;
-  h.context.store.read = input => broken && input.reference.kind === (boundary === "capture" ? "personal/inbox" : "personal/errand-queue")
-    ? Promise.resolve({ status: "refused", refusal: { code: "namespace-corrupt", class: "terminal", namespace: "personal",
-      condition: "Capture state needs repair.", remedy: { text: "Restore the personal namespace, then retry this close." } } }) : read(input);
+  store.read = input => broken && input.reference.kind === (boundary === "capture" ? "personal/inbox" : "personal/errand-queue") ? Promise.resolve(unavailable) : read(input);
+  store.list = input => broken && boundary === "queue" && input.kinds?.includes("personal/errand-queue") === true ? Promise.resolve(unavailable) : list(input);
   const binding = { errand: "small-fix", originEntry: boundary === "capture" ? `personal:${row.id}` : null,
     originEntryVersion: row.version, parentCheckoutPath: null };
   const before = success(await h.context.store.version());

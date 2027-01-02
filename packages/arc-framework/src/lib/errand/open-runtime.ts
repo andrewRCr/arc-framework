@@ -12,7 +12,7 @@ import { runDerivedLocusStateProbe } from "../../handlers/derived-locus-state-pr
 import type { GitExec } from "../git/exec.js";
 import { planGrantCarry } from "../autonomy/carry.js";
 import type { RunEndNews } from "../autonomy/run-end.js";
-import type { StartApproval } from "../autonomy/start-grant.js";
+import type { StartApproval, UnusedApproval } from "../autonomy/start-grant.js";
 import type { ErrandEntryPlan } from "../inbox/errand-start-entry.js";
 import { normalizeGitRejection } from "../git/process-error.js";
 import { plannedErrandOwnerUid, transformStoreErrand, type ErrandStoreOptions } from "./store-runtime.js";
@@ -69,6 +69,8 @@ export interface OpenOrdinaryErrandRuntimeOptions extends ErrandRuntimeStorageOp
   /** owner UID of the live Errand the open's description plan expects to resume. the plan wrote no description for a
    * new generation, so reaching a fresh claim instead refuses, as does reading or resuming another live generation. */
   readonly plannedResume?: string;
+  /** whether that Errand is one that an earlier run of this same start made */
+  readonly repeated?: boolean;
   readonly refuseRecorded?: OpenOrdinaryErrandDependencies["refuseRecorded"];
   /** what a resume says of the Errand's grant, for a caller that relays no other words of its result */
   readonly onGrantNote?: (note: string) => void;
@@ -98,7 +100,7 @@ export async function openOrdinaryErrandAtRuntimeWithDisposition(
   options: OpenOrdinaryErrandRuntimeOptions,
 ): Promise<OpenOrdinaryErrandExecution> {
   let spawnLock: OpenOrdinaryErrandExecution["spawnLock"];
-  let capturedEntry: CapturedOpenEntry | undefined, approval: StartApproval | undefined, runEnd: RunEndNews | undefined;
+  let capturedEntry: CapturedOpenEntry | undefined, approval: StartApproval | undefined, unused: UnusedApproval | undefined, runEnd: RunEndNews | undefined;
   const ownerUid = planOpenOwnerUid(options);
   const planned = options.plannedResume === undefined ? {} : { plannedGeneration: options.plannedResume };
   const execution = await openOrdinaryErrandWithDisposition({
@@ -114,6 +116,7 @@ export async function openOrdinaryErrandAtRuntimeWithDisposition(
     locationTemplate: options.locationTemplate,
     repo: options.repo,
     isolation: options.isolation,
+    repeated: options.repeated,
     dependencies: {
       readFrame: () => runDerivedLocusStateProbe({
         cwd: options.cwd,
@@ -156,9 +159,9 @@ export async function openOrdinaryErrandAtRuntimeWithDisposition(
           }
           return { kind: claimed.kind, record: claimed.value };
         }
-        return claimed.kind === "refused"
-          ? claimed
-          : { kind: "error", message: claimed.message };
+        if (claimed.kind === "error") return { kind: "error", message: claimed.message };
+        unused = claimed.entryRefusal?.unused;
+        return claimed;
       },
       resume: (record, authorization, updatedAt) => resumeWithGrant({ ...options, ...planned }, { kind: "resume", previous: record, authorization, updatedAt }),
       rollbackClaim: async (record) => {
@@ -203,7 +206,7 @@ export async function openOrdinaryErrandAtRuntimeWithDisposition(
       },
     },
   });
-  return { ...execution, ...(spawnLock === undefined ? {} : { spawnLock }), ...(approval === undefined ? {} : { approval }), ...(runEnd === undefined ? {} : { runEnd }) };
+  return { ...execution, ...(spawnLock === undefined ? {} : { spawnLock }), ...(approval === undefined ? {} : { approval }), ...(unused === undefined ? {} : { unused }), ...(runEnd === undefined ? {} : { runEnd }) };
 }
 
 /** resume an Errand that was left, and take its grant to this clone in the same batch where one stands */

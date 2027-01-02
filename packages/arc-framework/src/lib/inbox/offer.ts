@@ -1,7 +1,7 @@
 /** queue offers are read-only selections with separate left-out and conflict reports */
 import { z } from "zod";
 import type { ErrandOffer } from "./offer-reference.js";
-import { readQueueState, type QueueState } from "./queue-storage.js";
+import { readQueueWithApprovals, type QueueWithApprovals } from "./queue-grants.js";
 import type { ResolvedEntryList } from "./lists.js";
 import { rowsInList } from "./listing.js";
 import { latestReceiptFrom, listCoordinate } from "./receipts.js";
@@ -11,6 +11,7 @@ import { errandHome } from "./errand-home.js";
 import { conflictReasons } from "./conflicts.js";
 import { leaveInFlight } from "./in-flight-check.js";
 import { describeWaitValues, readReadiness, type EntryReadiness } from "./readiness.js";
+import { holdsApproval } from "../store/kinds/autonomy/index.js";
 import type { StoreRecord } from "../store/read.js";
 import type { QueueReference } from "./queue-ranks.js";
 import type { InboxContext, InboxOutcome, InboxRefusal } from "./types.js";
@@ -30,20 +31,24 @@ export interface QueueExecutionOffer {
  * @returns first offer and individual reports, or unreadable queue evidence
  */
 export async function resolveQueueExecutionOffer(context: InboxContext, parentCheckoutPath: string | null = null): Promise<InboxOutcome<QueueExecutionOffer>> {
-  const queue = await readQueueState(context);
-  if (queue.status === "refused") return queue;
-  return { status: "ok", result: await selectQueueExecutionOffer(queue.result, context, parentCheckoutPath) };
+  const queued = await readQueueWithApprovals(context);
+  if (queued.status === "refused") return queued;
+  return { status: "ok", result: await selectQueueExecutionOffer(queued.result, context, parentCheckoutPath) };
 }
 
 /** select an offer from the validated queue using the current inbox entries. it stops at the first ready member, and what
- * the members before it have in common is read once. */
-export async function selectQueueExecutionOffer(queue: QueueState, context: InboxContext, parentCheckoutPath: string | null,
+ * the members before it have in common is read once. it says whether that member has an approval and judges nothing about it,
+ * since a start goes by what its own checkout finds then. */
+export async function selectQueueExecutionOffer({ queue, approvalOf }: QueueWithApprovals, context: InboxContext, parentCheckoutPath: string | null,
   readings = shareEntryReadings(context)): Promise<QueueExecutionOffer> {
   const result: QueueExecutionOffer = { nextOffer: null, leftOut: [], skipped: [] };
   for (const member of queue.members) {
     const inspected = await inspectMember(member, queue.saved, readings, context);
     if (inspected.kind === "ready") {
       result.nextOffer = { kind: "errand", key: `${member.inbox}:${member.id}`, version: inspected.version, parentCheckoutPath };
+      // an approval that can't be looked up is not offered as one. the person is asked, and the open says what is wrong
+      const found = await approvalOf(member.id);
+      if (found.status === "ok" && holdsApproval(found.result, context.identity)) result.nextOffer.approved = true;
       break;
     }
     result[inspected.kind === "skipped" ? "skipped" : "leftOut"].push({ inbox: member.inbox, id: member.id, reason: inspected.reason,
