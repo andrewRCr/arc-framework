@@ -19,6 +19,7 @@ describe("the head a stop was shown at", () => {
   it.each<[string, AutonomyEntry, boolean]>([
     ["its own stop there", stopAt("commit", SHOWN), true], ["the gate there", stopAt("commit", SHOWN, "task"), true], ["a stop at another head", stopAt("commit", ONE), false],
     ["the gate at the publication of that head, which showed no such commit", stopAt("publish", SHOWN, "task"), false], ["a suspension", { ...ENTRIES.suspension, boundary: "commit", head: SHOWN }, false],
+    ["a look's findings there, whose fixes are committed by the grant and the settings", { ...ENTRIES.findings, head: SHOWN }, false],
   ])("has its commit approved only where that was asked: %s", (_what, stop, approves) => { expect(approvesCommit(logOf(...approval(stop)), SHOWN, [])).toBe(approves); });
   it("takes an answer that approves, and no other", () => {
     expect(approvesCommit(logOf([STOP, stopAt("commit", SHOWN)]), SHOWN, [])).toBe(false);

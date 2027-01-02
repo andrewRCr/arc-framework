@@ -519,7 +519,19 @@ describe("an Errand whose grant ended partway", { timeout: BOUNDARIES_MS }, () =
     expect(told(await ask(errand, a, "commit"))).toMatchObject({ state: "continue", next: { generation: later.generation } });
     const made = await commitFile(a, "one.txt");
     await errand.add(a, "00000021", { ...ENTRIES.ended, grant: later.id });
-    expect(told(await ask(errand, a, "publish", { result: readyPush(made) }))).toMatchObject({ state: "stop", stop: { kind: "progress", reason: expect.stringContaining("no answer covers this publication") } });
+    expect(told(await ask(errand, a, "publish", { result: readyPush(made) }))).toMatchObject({ state: "stop", stop: { kind: "progress", reason: expect.stringContaining("no answer covers this change as it stands") } });
+  });
+  it("gets it for a review that the approval of a publication alone does not cover, while that publication still goes ahead", async () => {
+    const errand = await runErrand(), { h: { a }, head } = errand, result = readyPush(head);
+    await errand.give(a);
+    await answer(errand, a, told(await ask(errand, a, "publish", { result })), "approve");
+    await end(errand, a);
+    expect(told(await ask(errand, a, "publish", { result }))).toMatchObject({ state: "continue", written: [], next: { generation: null } });
+    const gate = told(await ask(errand, a, "publish"));
+    expect(gate).toMatchObject({ state: "stop", stop: { kind: "progress", reason: "The run of this Errand has ended, and no answer covers this change as it stands. So the change gate that the run passed over is due now." }, written: [{ type: "stop" }] });
+    expect(gate.report).toContain("A yes releases the review it still owes and, where it is not published yet, its publication");
+    await answer(errand, a, gate, "approve");
+    expect(await ask(errand, a, "publish")).toMatchObject({ outcome: "refused", reason: "result-needed" });
   });
   it("has its merge asked about on its own, with no gate before it", async () => {
     const errand = await runErrand(), { h: { a }, head } = errand;
@@ -529,6 +541,106 @@ describe("an Errand whose grant ended partway", { timeout: BOUNDARIES_MS }, () =
     expect(stop).toMatchObject({ state: "stop", stop: { kind: "merge" }, written: [{ type: "stop", kind: "merge" }] });
     await answer(errand, a, stop, "approve");
     expect(told(await ask(errand, a, "merge", { result: readyMerge(head) }))).toMatchObject({ state: "continue", next: { generation: null } });
+  });
+});
+
+describe("the fixes of a look, which a person approved", { timeout: BOUNDARIES_MS }, () => {
+  /** log the ask for a look's findings, as its session does before it puts them to the person */
+  const askForFixes = async (errand: RunErrand, client: Client): Promise<string> => {
+    const noted = await noteOnRun(errand.input(client), AutonomyNoteRequestSchema.parse({ schemaVersion: 1, kind: "ask", stop: "gate", reason: "Three findings wait for an answer.", imposedBy: "arc", decision: true, releasesFixes: true }));
+    if (noted.outcome !== "noted") throw new Error(JSON.stringify(noted));
+    return noted.entry;
+  };
+  const say = async (errand: RunErrand, client: Client, entry: string, choice: string): Promise<void> => {
+    expect(await answerOnRun(errand.input(client), { entry, choice, words: "Yes.", changedDirection: false, surprise: null, completePass: null })).toMatchObject({ outcome: "answered" });
+  };
+  it("are committed, reviewed and published with no other ask once the run has ended, and a second commit is asked about once", async () => {
+    const errand = await runErrand(), { h: { a } } = errand;
+    await errand.give(a);
+    await say(errand, a, await askForFixes(errand, a), "approve");
+    await end(errand, a);
+    const before = await errand.stored(a);
+    expect(told(await ask(errand, a, "commit"))).toMatchObject({ state: "continue", report: "", written: [], next: { command: { argv: ["git", "commit"] }, generation: null } });
+    const fix = await commitFile(a, "fix.txt");
+    expect(told(await ask(errand, a, "publish", { result: readyPush(fix) }))).toMatchObject({ state: "continue", written: [], next: { generation: null } });
+    // a review that came here would have nothing to ask for
+    expect(await ask(errand, a, "publish")).toMatchObject({ outcome: "refused", reason: "result-needed" });
+    expect(await errand.stored(a)).toEqual(before);
+
+    const later = await commitFile(a, "later.txt"), gate = told(await ask(errand, a, "publish", { result: readyPush(later) }));
+    expect(gate).toMatchObject({ state: "stop", stop: { kind: "progress" }, written: [{ type: "stop" }] });
+    await answer(errand, a, gate, "approve");
+    expect(told(await ask(errand, a, "publish", { result: readyPush(later) }))).toMatchObject({ state: "continue", written: [] });
+  });
+  it("are asked about on their own where the person had none of them made", async () => {
+    const errand = await runErrand(), { h: { a } } = errand;
+    await errand.give(a);
+    await say(errand, a, await askForFixes(errand, a), "go-on");
+    await end(errand, a);
+    for (const boundary of ["commit", "publish"] as const) {
+      const gate = told(await ask(errand, a, boundary));
+      expect(gate).toMatchObject({ state: "stop", stop: { kind: "progress" }, written: [{ type: "stop" }] });
+      await say(errand, a, gate.stop?.entry ?? "", "end");
+    }
+  });
+  it("go by the grant and the settings while it is in force, which the approval changes nothing of", async () => {
+    const errand = await runErrand(), { h: { a } } = errand;
+    await errand.give(a);
+    await say(errand, a, await askForFixes(errand, a), "approve");
+    const held = told(await ask(errand, a, "commit"));
+    expect(held).toMatchObject({ state: "stop", stop: { kind: "progress", reason: "arc.commitInterlock is not set, which holds this commit." } });
+    await answer(errand, a, held, "approve");
+    expect(told(await ask(errand, a, "commit"))).toMatchObject({ state: "continue", next: { generation: GIVEN } });
+    const fix = await commitFile(a, "fix.txt"), result = readyPush(fix);
+    expect(told(await ask(errand, a, "publish", { result }))).toMatchObject({ state: "stop", stop: { reason: "arc.pushInterlock is not set, which holds this publication." } });
+  });
+  it("take the change gate where the grant released their commit itself before it ended", async () => {
+    const errand = await runErrand(), { h: { a } } = errand;
+    await release(a);
+    await errand.give(a);
+    await say(errand, a, await askForFixes(errand, a), "approve");
+    expect(told(await ask(errand, a, "commit"))).toMatchObject({ state: "continue", next: { generation: GIVEN } });
+    const fix = await commitFile(a, "fix.txt");
+    await end(errand, a);
+    for (const request of [{}, { result: readyPush(fix) }]) expect(told(await ask(errand, a, "publish", request))).toMatchObject({ state: "stop", stop: { kind: "progress" } });
+  });
+  it("are asked for again in another session, which is told what each answer means", async () => {
+    const errand = await runErrand(), { h: { a }, head } = errand;
+    await errand.give(a);
+    await end(errand, a);
+    const entry = await askForFixes(errand, a), again = told(await ask(errand, a, "commit"));
+    expect(again).toMatchObject({ state: "stop", stop: { entry, kind: "gate" }, written: [], next: { waiting: [{ entry, answers: commandsFor(entry, "approve", "go-on", "end") }], text: expect.stringContaining("Record approve where they approve fixes that the ask names, and go-on where none of them is made.") } });
+    expect(again.report).toContain(`**Question:** Do you approve the fixes that this ask names? A yes releases one commit of them on top of \`${head.slice(0, 12)}\``);
+  });
+});
+
+describe("what a run left owed", { timeout: BOUNDARIES_MS }, () => {
+  it.each<[how: string, change: (errand: RunErrand, client: Client) => Promise<unknown>, kind: string]>([
+    ["suspended", (_errand, { root }) => configure(root, { "review.standard_sources": "[codex-pr]" }), "suspension"],
+    ["ended", (errand, client) => end(errand, client), "progress"],
+    ["replaced", async (errand, client) => { await end(errand, client); await errand.give(client, { id: "abababab", generation: "00000020" }); }, "progress"],
+  ])("leads every ask after the grant was %s", async (_how, change, kind) => {
+    const errand = await runErrand(), { h: { a }, head } = errand;
+    await errand.give(a);
+    await errand.add(a, FIRST, ENTRIES.provisional);
+    await errand.add(a, SECOND, { ...ENTRIES.gate, reason: "Three findings wait." });
+    await change(errand, a);
+    const leads = ({ report }: BoundaryAnswered): void => { expect(report.split("\n\n").slice(1, 3)).toEqual(["**To confirm or reverse**", expect.stringContaining(`1. **${ENTRIES.provisional.text}**`)]); };
+    // the stop comes back first, whichever act is asked about
+    for (const boundary of ["commit", "publish", "merge"] as const) {
+      const waiting = told(await ask(errand, a, boundary));
+      expect(waiting).toMatchObject({ state: "stop", stop: { entry: SECOND, kind: "gate" }, written: [] });
+      leads(waiting);
+    }
+    await errand.add(a, THIRD, answerTo(SECOND));
+    const next = told(await ask(errand, a, "commit"));
+    expect(next).toMatchObject({ state: "stop", stop: { kind }, written: expect.arrayContaining([{ id: next.stop?.entry, type: "stop", kind }]), next: { waiting: [{ entry: next.stop?.entry }, { entry: FIRST, answers: commandsFor(FIRST, "confirm", "reverse") }] } });
+    leads(next);
+    if (kind === "suspension") return;
+    await answer(errand, a, next, "approve");
+    const merge = told(await ask(errand, a, "merge", { result: readyMerge(head) }));
+    expect(merge).toMatchObject({ state: "stop", stop: { kind: "merge" } });
+    leads(merge);
   });
 });
 

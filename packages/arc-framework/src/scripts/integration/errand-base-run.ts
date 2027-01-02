@@ -1,6 +1,6 @@
 /** the run an Errand's base merge is part of: what it checks and logs before the merge, and the stop it makes at a conflict */
 import { checkAutonomyAct, enterAutonomyAct, type ActAdmission } from "../../lib/autonomy/act-check.js";
-import type { LoggedAct } from "../../lib/autonomy/act-decision.js";
+import type { LoggedAct, PublishAct } from "../../lib/autonomy/act-decision.js";
 import { readLevelFacts } from "../../lib/autonomy/level-facts.js";
 import { decideAutonomyRelease } from "../../lib/autonomy/level-rule.js";
 import { shorten } from "../../lib/autonomy/stop-report.js";
@@ -12,9 +12,11 @@ import type { ReviewBreakOut } from "../review-gate/core/run-fields.js";
 import { ReviewRunRefusalError } from "../review-gate/runtime/review-act.js";
 import type { ReviewRun } from "../review-gate/runtime/review-run.js";
 import { isRunning, logBreakOut } from "../review-gate/runtime/run-step-log.js";
+import type { IntegrationMergeTarget } from "./merge.js";
 
 type BaseMergeAct = Extract<LoggedAct, { readonly kind: "base-merge" }>;
 type Conflict = Extract<BaseMergeResult, { state: "conflict" }>;
+type PushTarget = Pick<IntegrationMergeTarget, "repository" | "baseRef" | "headSha">;
 
 /** one base merge as its command was asked for it */
 export interface AskedBaseMerge {
@@ -70,6 +72,20 @@ function namePaths(paths: readonly string[]): string {
 export async function holdsPush(run: ReviewRun | null | undefined, pushInterlock: PushInterlock): Promise<boolean> {
   if (!isRunning(run)) return pushInterlock !== "on-workflow";
   return decideAutonomyRelease("push", await readLevelFacts(run.input, run.standing.state)).state !== "released";
+}
+
+/**
+ * check the push of a resolution as the publication it is, before its command is given to anyone. the change request is open
+ * already, so nothing else looks at the run between the resolution and its push. while a grant is in force here `holdsPush`
+ * decides instead, and an Errand that never had a grant costs no more than the reading it has
+ * @param to - the change request it goes to, and the resolution's own commit
+ * @throws the run's refusal, which names the boundary to ask
+ */
+export async function checkPush(run: ReviewRun | null | undefined, { repository, baseRef, headSha }: PushTarget): Promise<void> {
+  if (run == null || run.standing.release !== null) return;
+  const act: PublishAct = { kind: "publish", target: { repository, base: baseRef, head: headSha } };
+  const checked = await checkAutonomyAct(run.input, { act, namedBy: "arc errand merge", generation: null, approval: null });
+  if (checked.outcome === "refused") throw new ReviewRunRefusalError(checked);
 }
 
 /** whether a stop has its answer, whatever that answer was and whatever has become of the grant since */

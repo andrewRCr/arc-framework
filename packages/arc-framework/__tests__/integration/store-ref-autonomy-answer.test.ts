@@ -28,6 +28,8 @@ describe("an answer that its entry offers", () => {
   it.each<[what: string, entry: AutonomyEntry, choice: string, next: RegExp]>([
     ["a break-out", ENTRIES.breakOut, "go-on", /^Do what the person said, then go on under the same grant\.$/u],
     ["an ask no boundary made", ENTRIES.design, "go-on", /go on under the same grant/u],
+    ["fixes to make", ENTRIES.findings, "approve", /^The person approved the fixes\. Make them, then go on under the same grant\. Their commit, its review and its publication each go by that grant/u],
+    ["fixes to leave", ENTRIES.findings, "go-on", /^Do what the person said, then go on under the same grant\.$/u],
     ["a held commit", ENTRIES.progress, "approve", /approved this act/u],
     ["a merge ask", ENTRIES.mergeAsk, "approve", /approved this exact merge request/u],
     ["a decision to keep", ENTRIES.provisional, "confirm", /^The decision stands/u],
@@ -43,6 +45,15 @@ describe("an answer that its entry offers", () => {
     expect(wrote()).toEqual([["work-item/autonomy-log"]]);
     expect((await errand.stored(a))[0]).toEqual(grant);
     expect(await errand.standing(a)).toMatchObject({ state: "in-force", owed: { unansweredStops: [], owedDecisions: [] }, release: { generation: GIVEN } });
+  });
+  it("says what a yes to a look's fixes covers by what has become of the grant since", async () => {
+    const errand = await asked(ENTRIES.findings), { a, grant } = errand;
+    await errand.add(a, OTHER, { ...ENTRIES.suspended, grant: grant.id });
+    const { next } = answered(await answer(errand, a, "approve"));
+    expect(next).toMatch(/^The person approved the fixes\. Make them once the run can go on\. The grant is suspended, so nothing is released/u);
+    const ended = await asked(ENTRIES.findings);
+    await ended.add(ended.a, OTHER, { ...ENTRIES.ended, grant: ended.grant.id });
+    expect(answered(await answer(ended, ended.a, "approve"))).toMatchObject({ generation: null, next: `The person approved the fixes. Make them in one commit on top of ${ENTRIES.findings.head}. This answer covers that commit, the review it owes and its publication. A second commit is asked about.` });
   });
   it("records a change of direction, a surprise and another complete pass where the person named them", async () => {
     const errand = await asked(ENTRIES.gate), { a } = errand;

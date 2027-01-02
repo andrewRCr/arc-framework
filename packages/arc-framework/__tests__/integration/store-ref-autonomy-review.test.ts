@@ -1,6 +1,6 @@
 /** what one review command reads of a run in a real store, the cap it gives review, and the look it checks first and logs once its launch is stored */
 import { describe, expect, it, vi } from "vitest";
-import { ENTRIES } from "../fixtures/autonomy-log.js";
+import { answerTo, ENTRIES } from "../fixtures/autonomy-log.js";
 import { errandToRaise, type Client, type ErrandToRaise } from "../helpers/store/errand-to-raise.js";
 import { configure } from "../helpers/store/shared-errand.js";
 import type { Store } from "../../src/lib/store/index.js";
@@ -108,6 +108,31 @@ describe("a look under a grant", () => {
     await expect(act.enter(LAUNCH)).rejects.toThrow("checked before it is logged");
     await act.check(generation);
     await expect(act.enter(undefined)).rejects.toMatchObject(reason("entry-refused"));
+  });
+});
+
+describe("a look at an Errand whose run has ended", () => {
+  it("is refused until the change is approved at the head it reads, and is then the person's own, with nothing logged", async () => {
+    const errand = await errandToRaise(), { h: { a } } = errand, { grant } = await errand.give(a), other = "f".repeat(40);
+    await errand.end(a);
+    const before = await errand.stored(a), head = (await a.exec("git", ["rev-parse", "HEAD"], { cwd: a.root })).stdout.trim(), refused = command(errand, a), act = createReviewAct(refused.input);
+    for (const at of [undefined, head, other]) await expect(act.check(undefined, at)).rejects.toMatchObject({ ...reason("change-gate-owed"), message: expect.stringContaining(at ?? head) });
+    await expect(act.check(grant.generation)).rejects.toMatchObject(reason("no-grant"));
+    await act.enter(LAUNCH);
+    expect(refused.batch).not.toHaveBeenCalled();
+    expect(await errand.stored(a)).toEqual(before);
+
+    await errand.add(a, STOPPED, { ...ENTRIES.progress, boundary: "publish", level: "task", head });
+    await expect(createReviewAct(command(errand, a).input).check(undefined)).rejects.toMatchObject(reason("stop-unanswered"));
+    await errand.add(a, "cccccccc", answerTo(STOPPED, "approve"));
+    for (const at of [undefined, head]) {
+      const approved = command(errand, a), look = createReviewAct(approved.input);
+      await look.check(undefined, at);
+      await look.enter(LAUNCH);
+      expect(approved.batch).not.toHaveBeenCalled();
+    }
+    await expect(createReviewAct(command(errand, a).input).check(undefined, other)).rejects.toMatchObject(reason("change-gate-owed"));
+    expect(await looks(errand, a)).toEqual([]);
   });
 });
 

@@ -19,7 +19,7 @@ function objectsIn(value: Json, path: readonly string[] = []): { path: readonly 
   return [{ path, at: value }, ...Object.entries(value).flatMap(([member, held]) => objectsIn(held, [...path, member]))];
 }
 /** the members an entry may go without, by the path to each */
-const MAY_LACK: Record<string, readonly string[]> = { reversalMade: ["reverses"], overlap: ["overlap", "overlap.0.uid", "recommendation"], approve: ["completePass"], mergeByGrant: ["evidence"], decisionCommit: ["decision"] };
+const MAY_LACK: Record<string, readonly string[]> = { reversalMade: ["reverses"], overlap: ["overlap", "overlap.0.uid", "recommendation"], approve: ["completePass"], mergeByGrant: ["evidence"], decisionCommit: ["decision"], findings: ["releasesFixes"] };
 const FORMS = Object.entries(ENTRIES) as [keyof typeof ENTRIES, AutonomyEntry][];
 
 describe("an entry of an autonomy log", () => {

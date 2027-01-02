@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ENTRIES } from "../fixtures/autonomy-log.js";
 import { reviewedPath, reviewRequest, scenarioTimeout } from "../helpers/errand-review-closure-e2e.js";
-import { after, answer, grantedErrand, resumeRun, runReads, stopOf } from "../helpers/granted-errand.js";
+import { after, answer, askBoundary, grantedErrand, resumeRun, runReads, stopOf } from "../helpers/granted-errand.js";
 import { createCrisscross } from "../helpers/hosted-admission-e2e.js";
 import { errandPath, type ErrandFixture, type ErrandSession } from "../helpers/landing-errand.js";
 import { follow } from "../helpers/landing-reads.js";
@@ -117,6 +117,30 @@ describe("a conflict with the base after publication", () => {
     expect([asked.continuation.stdin.autonomyGeneration, asked.review.continuation.stdin.autonomyGeneration]).toEqual([now, now]);
   }, scenarioTimeout);
 });
+
+it("asks for the change before it gives the push of a resolution where the run has ended, and then pushes and requests its review on that one answer", async () => {
+  const { f, log } = await grantedMerge({ sources: "delegated-agent, codex-pr", reviewed: false });
+  // with this setting nothing else would ask before the push
+  await f.git("config", "arc.pushInterlock", "on-workflow");
+  await conflictOnBase(f);
+  const { started } = await startBaseMerge(f), { entry } = stopOf(started), goOn = (exit = 0) => run(f, started.continuation.remedy, { localCodeReaderUnavailable: true }, exit);
+  await resolveByHand(f);
+  await answer(f, entry, "end", "Commit it as you showed it, and take it from there by hand.");
+  const head = await commitMerge(f), before = await log.read(), held = await goOn(1);
+  expect(held, JSON.stringify(held)).toMatchObject({ state: "blocked", detail: expect.stringContaining(`no approval covers this publication at ${head}`), continuation: { remedy: { argv: ["arc", "autonomy", "boundary", "publish"] } } });
+  expect(JSON.stringify(held)).not.toContain(`"push"`);
+  expect(await log.read()).toBe(before);
+
+  const gate = await askBoundary(f, "publish");
+  expect(gate).toMatchObject({ state: "stop", stop: { kind: "progress", reason: expect.stringContaining("The run of this Errand has ended") } });
+  await answer(f, gate.stop?.entry ?? "", "approve");
+  const planned = await goOn();
+  expect(planned.review, JSON.stringify(planned)).toMatchObject({ kind: "push-for-hosted", push: { requiresApproval: false, argv: ["git", "push", "origin", expect.stringContaining(head)] } });
+  await f.git(...(planned.review.push.argv as string[]).slice(1));
+  const asked = await run(f, planned.review.continuation);
+  expect(asked, JSON.stringify(asked)).toMatchObject({ review: { kind: "hosted-request" } });
+  expect((await log.stops()).map(({ id }) => id)).toEqual([entry, gate.stop?.entry]);
+}, scenarioTimeout);
 
 it("stops a clean merge made by hand before its commit, and then asks for the merge as before", async () => {
   const granted = await grantedMerge(), { f, generation, log } = granted;

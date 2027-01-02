@@ -64,7 +64,7 @@ describe("the change gate of an Errand with no grant", () => {
     expect(text).toContain("At most 3 complete passes are spent.");
     expect(question(gate, none)).toMatch(/A yes releases its commit on top of `a{12}`, the review it owes, and its publication once its local review is clean\. The merge is asked about on its own/u);
   });
-  it("covers what is still to come where the change is committed", () => { expect(question({ ...gate, boundary: "publish" }, none)).toMatch(/as it stands at `a{12}`\? A yes releases the review it still owes, and its publication/u); });
+  it("covers what is still to come where the change is committed", () => { expect(question({ ...gate, boundary: "publish" }, none)).toMatch(/as it stands at `a{12}`\? A yes releases the review it still owes and, where it is not published yet, its publication once its local review is clean\. The merge is asked about on its own/u); });
   it.each<[string, AskFacts["review"]["sources"], string, string]>([
     ["review off", [], "switched off in this project", "with review off"], ["a source that reads the change request", ["codex-pr"], "`codex-pr`", "before its review, since `codex-pr` reads the change request"],
     ["a list that can't be read", null, "can't be read", "once it is reviewed"],
@@ -93,6 +93,14 @@ describe("an ask put again that its session composed", () => {
     const text = composeBoundaryAsk({ ...ENTRIES.gate, reason: "Three findings wait." }, facts());
     expect(text).toContain("**What stopped the run:** Three findings wait.");
     expect(question({ ...ENTRIES.gate, reason: "Three findings wait." })).toContain("Shall the work go on?");
+  });
+  it("asks for its fixes where a yes releases them, and says what that yes covers by what has become of the grant", () => {
+    const findings: AutonomyStop = { ...ENTRIES.findings, head: HEAD }, ended: GrantState = { state: "none", because: "ended" };
+    expect(question(findings)).toBe("**Question:** Do you approve the fixes that this ask names? On a yes the run goes on under the same grant, to the merge ask. You can also have none of them made, ask for something else, or end the run.");
+    expect(question(findings, { state: ended })).toBe("**Question:** Do you approve the fixes that this ask names? A yes releases one commit of them on top of `aaaaaaaaaaaa`, the review that owes, and its publication. "
+      + "The merge is asked about on its own, with what review then says. You can also have none of them made, or ask for something else.");
+    expect(question(findings, { state: { state: "suspended", changed: ["owner"], logged: [] } })).toContain("The grant itself waits for your answer too");
+    expect(question(findings, { state: ended, span: { ...facts().span, to: commit("e") } })).toContain("The branch has moved on since this was first asked");
   });
   it("is a break-out's own ask where it was one", () => { expect(question(ENTRIES.overlap)).toContain("Do you approve what is recommended above?"); });
 });

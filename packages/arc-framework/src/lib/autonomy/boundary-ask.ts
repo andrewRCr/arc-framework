@@ -8,6 +8,7 @@ import { listHeldDecisions, planDecisionCommits } from "./commit-approval.js";
 import { COORDINATE_NAMES } from "./coordinates.js";
 import { decideAutonomyRelease, type SettingHold } from "./level-rule.js";
 import type { LoggedSuspension } from "./log-reading.js";
+import { isFixAsk } from "./offered-answers.js";
 import type { GrantState } from "./standing.js";
 import { asCode, asText, composeStopReport, shorten, type StopCheck, type StopFacts } from "./stop-report.js";
 
@@ -39,6 +40,7 @@ export function composeBoundaryAsk(stop: AutonomyStop, facts: AskFacts): string 
   if (stop.kind === "suspension") return composeAsk(report, null, askAboutGrant(facts.state));
   // a level of task hands nothing over, so a boundary's own stop there is the change gate
   if (stop.boundary !== null && stop.level === "task") return composeAsk(report, describeReview(facts.review), askAtGate(stop, facts));
+  if (isFixAsk(stop)) return composeAsk(report, null, askForFixes(stop, facts));
   return composeAsk(report, null, stop.boundary === null ? askAgain(facts.state) : askHeldAct(stop, facts));
 }
 
@@ -50,6 +52,15 @@ const OR_ELSE = "You can also ask for something else, or end the run.";
 
 /** put an ask again that a session composed, of which the log keeps the reason alone */
 function askAgain({ state }: GrantState): string[] { return [`Shall the work go on? ${afterYes(state)} ${OR_ELSE}`]; }
+
+/** put an ask for a look's fixes again. a yes covers their commit, its review and its publication only where no grant does */
+function askForFixes({ head }: AutonomyStop, facts: AskFacts): string[] {
+  const { state } = facts.state, asks = "Do you approve the fixes that this ask names?";
+  if (state !== "none") return [asks, afterYes(state), "You can also have none of them made, ask for something else, or end the run."];
+  return [asks, `A yes releases one commit of them on top of ${asCode(shorten(head))}, the review that owes, and its publication.`, MERGE_APART, describeMove(head, facts), "You can also have none of them made, or ask for something else."];
+}
+
+const MERGE_APART = "The merge is asked about on its own, with what review then says.";
 
 function askHeldAct({ boundary, head }: AutonomyStop, facts: AskFacts): string[] {
   const at = asCode(shorten(head));
@@ -87,8 +98,8 @@ function describeMove(head: string, { span: { to } }: AskFacts): string {
 function askAtGate({ boundary, head }: AutonomyStop, facts: AskFacts): string[] {
   const at = asCode(shorten(head)), time = describePublicationTime(facts.review);
   return [boundary === "commit" ? `Do you approve this change as it stands? A yes releases its commit on top of ${at}, the review it owes, and its publication ${time}.`
-    : `Do you approve this change as it stands at ${at}? A yes releases the review it still owes, and its publication ${time}.`,
-  "The merge is asked about on its own, with what review then says.", describeMove(head, facts), "You can also ask for something else."];
+    : `Do you approve this change as it stands at ${at}? A yes releases the review it still owes and, where it is not published yet, its publication ${time}.`,
+  MERGE_APART, describeMove(head, facts), "You can also ask for something else."];
 }
 
 function describePublicationTime({ sources }: ReviewTerms): string {

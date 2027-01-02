@@ -15,8 +15,11 @@ export type LoggedAct = UnderGrant<AutonomyEntry>;
 type LoggedReview = Extract<LoggedAct, { readonly kind: "review" }>;
 /** the ID of a review's launch, which is its target in the log */
 export type ReviewLaunchId = LoggedReview["target"]["launch"];
-/** a review as it is checked, with no target: its launch is stored, or found already stored, only after the check */
-export type ReviewAct = Omit<LoggedReview, "target"> & { readonly target?: never };
+/**
+ * a review as it is checked, with no target: its launch is stored, or found already stored, only after the check. so it
+ * names the commit it reads, by its ID or as `HEAD`, which no entry holds
+ */
+export type ReviewAct = Omit<LoggedReview, "target"> & { readonly head: string; readonly target?: never };
 /** a publication, whose target is a head and where it goes. its change request can have no number yet */
 export type PublishAct = Extract<LoggedAct, { readonly kind: "publish" }>;
 /** an act as it is checked. each one but a review brings its exact target */
@@ -37,7 +40,7 @@ export interface ActRequest<Act extends AutonomyAct = AutonomyAct> {
 }
 
 /** why an act can't go ahead. a store's own refusal keeps its code */
-export type ActRefusalReason = "log-unreadable" | "stop-unanswered" | "approval-not-taken" | "decision-owed" | "no-grant" | "other-clone" | "grant-suspended"
+export type ActRefusalReason = "log-unreadable" | "stop-unanswered" | "approval-not-taken" | "decision-owed" | "change-gate-owed" | "no-grant" | "other-clone" | "grant-suspended"
   | "grant-in-conflict" | "grant-unreadable" | "generation-missing" | "generation-not-in-force" | "act-not-listed" | "held" | "never-released"
   | "records-changed" | "entry-refused" | StoreRefusal["code"];
 
@@ -72,6 +75,12 @@ const BOUNDARY: Readonly<Record<AutonomyAct["kind"], NonNullable<AutonomyStop["b
 /** refuse an act, naming the boundary that its command's caller asks next */
 export function refuseAct({ kind }: AutonomyAct, reason: ActRefusalReason, condition: string, remedy: Remedy): ActRefusal {
   return { outcome: "refused", reason, condition, remedy, boundary: ["arc", "autonomy", "boundary", BOUNDARY[kind]] };
+}
+
+/** refuse a review or a publication of an Errand whose run has ended, where no approval covers it at its head. nobody has seen there what the run did */
+export function refuseUnseen(act: AutonomyAct, head: string): ActRefusal {
+  return refuseAct(act, "change-gate-owed", `The run of this Errand has ended, and no approval covers this ${act.kind === "publish" ? "publication" : act.kind} at ${head}.`,
+    { text: "Ask the boundary, which shows the person the change with what the run did, and asks for it as it stands. Once its stop is answered with approve, run this command again." });
 }
 
 /**

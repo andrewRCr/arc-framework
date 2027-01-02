@@ -99,6 +99,14 @@ describe("an ask that no boundary makes", () => {
       { entry: FIRST, about: ENTRIES.provisional.text, answers: commandsFor(FIRST, "confirm", "reverse") }]);
     expect(await errand.standing(a)).toMatchObject({ state: "in-force", owed: { unansweredStops: [{ id: entry }] } });
   });
+  it("says in the log that a yes releases its fixes, and takes that yes apart from a word to go on with none", async () => {
+    const errand = await runErrand(), { h: { a }, head } = errand;
+    await errand.give(a);
+    const { entry, report, waiting } = noted(await note(errand, a, { ...ASK, releasesFixes: true }));
+    expect((await errand.entriesOf(a)).at(-1)).toEqual({ id: entry, type: "stop", kind: "gate", boundary: null, reason: ASK.reason, level: "merge-ready", head, imposedBy: "arc", decision: true, releasesFixes: true });
+    expect(waiting).toEqual([{ entry, about: ASK.reason, answers: commandsFor(entry, "approve", "go-on", "end") }]);
+    expect(report.endsWith("\n\n---")).toBe(true);
+  });
   it("says above it which other stop still waits", async () => {
     const errand = await runErrand(), { h: { a } } = errand;
     await errand.give(a);

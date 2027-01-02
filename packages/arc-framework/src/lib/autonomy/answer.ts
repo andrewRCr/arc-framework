@@ -4,7 +4,7 @@ import { unreadRecordRemedy } from "../store/unread-record-remedy.js";
 import type { HeldErrand } from "./errand-in-hand.js";
 import { logRunEnd } from "./grant-change.js";
 import { readAutonomyLog, type AutonomyLogFacts } from "./log-reading.js";
-import { listWaiting, offerAnswers, type AnswerableEntry, type AnswerChoice, type OfferedAnswer, type WaitingEntry } from "./offered-answers.js";
+import { isFixAsk, listWaiting, offerAnswers, type AnswerableEntry, type AnswerChoice, type OfferedAnswer, type WaitingEntry } from "./offered-answers.js";
 import { canResume, resumeErrandGrant } from "./resume.js";
 import { addToLog, refuseTooLong, withRunLog, writeRunLog, type OpenRunLog, type RunLogInput } from "./run-log.js";
 import { refuse, refuseChanged, type RunRefusal } from "./run-refusal.js";
@@ -199,10 +199,22 @@ function leadOf({ state, question, choice, endedBefore, inForce }: { state: Stat
   if (choice === "confirm") return "The decision stands, and nothing more is owed on it.";
   if (choice === "reverse") return `Make the correction before anything else. Then log it with arc autonomy note, as a correction with reverses set to ${question.id}. `
     + "This answer gives no merge and no promotion. Each is asked for again after the correction, in an ask that leads with what was done.";
-  if (choice === "approve") return question.type === "stop" && question.kind === "merge" ? "The person approved this exact merge request, and no later one. Ask the merge boundary again, and it names the command."
-    : "The person approved this act, at the head that its stop records. Ask the same boundary again, and it names the command.";
+  if (choice === "approve") return approvedLead(state, question);
   if (state === "in-force") return "Do what the person said, then go on under the same grant.";
   return state === "none" ? "Do what the person said, then go on at the stops this Errand has with no grant." : "Do what the person said.";
+}
+
+/** what an approval lets the session do: make the fixes a look asked for, merge exactly what was asked about, or make the one act that was held */
+function approvedLead(state: State, question: Question): string {
+  if (question.type === "stop" && isFixAsk(question)) return `The person approved the fixes. ${nextForFixes(state, question.head)}`;
+  return question.type === "stop" && question.kind === "merge" ? "The person approved this exact merge request, and no later one. Ask the merge boundary again, and it names the command."
+    : "The person approved this act, at the head that its stop records. Ask the same boundary again, and it names the command.";
+}
+
+/** where approved fixes go: one commit that the answer covers where no grant stands, and otherwise whatever the grant and the settings say of each act */
+function nextForFixes(state: State, head: string): string {
+  if (state === "none") return `Make them in one commit on top of ${head}. This answer covers that commit, the review it owes and its publication. A second commit is asked about.`;
+  return state === "in-force" ? "Make them, then go on under the same grant. Their commit, its review and its publication each go by that grant and the settings." : "Make them once the run can go on.";
 }
 
 /** what still holds the run whatever this answer was */

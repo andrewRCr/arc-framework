@@ -20,7 +20,7 @@ const COMMIT = { kind: "commit", target: { parent: commit("a") } } as const sati
 const PUBLISH = { kind: "publish", target: ENTRIES.publish.target } as const satisfies AutonomyAct;
 const MERGE = { kind: "merge", target: ENTRIES.mergeAnswered.target } as const satisfies AutonomyAct;
 /** a review as it is checked, and the launch that its command stores or finds after that */
-const REVIEW = { kind: "review" } as const satisfies AutonomyAct, { launch: LAUNCH } = ENTRIES.review.target;
+const REVIEW = { kind: "review", head: commit("a") } as const satisfies AutonomyAct, { launch: LAUNCH } = ENTRIES.review.target;
 /** an act as its entry holds it */
 const loggedAs = (act: AutonomyAct): object => act.kind === "review" ? { kind: "review", target: { launch: LAUNCH } } : act;
 type AskedWith = Partial<Omit<ActRequest, "act">>;
@@ -123,8 +123,9 @@ describe("an act under a grant", () => {
   });
 
   it("brings its exact target to its check, but for a review, whose launch is known only at its entry", async () => {
-    expectTypeOf<{ kind: "review" }>().toExtend<AutonomyAct>();
-    expectTypeOf<{ kind: "review"; target: { launch: string } }>().not.toExtend<AutonomyAct>();
+    expectTypeOf<{ kind: "review"; head: string }>().toExtend<AutonomyAct>();
+    expectTypeOf<{ kind: "review" }>().not.toExtend<AutonomyAct>();
+    expectTypeOf<{ kind: "review"; head: string; target: { launch: string } }>().not.toExtend<AutonomyAct>();
     expectTypeOf<{ kind: "commit" }>().not.toExtend<AutonomyAct>();
     expectTypeOf<{ admission: ActAdmission<ReviewAct>; launch: string }>().toExtend<ActToEnter>();
     expectTypeOf<{ admission: ActAdmission<typeof COMMIT> }>().toExtend<ActToEnter>();
@@ -160,13 +161,75 @@ describe("an act where no grant stands", () => {
     expect(batch).not.toHaveBeenCalled();
     expect(await errand.readLog(a)).toBeNull();
   });
-  it("is left to the person once a log says the grant ended, and the log is not written", async () => {
-    const errand = await errandToAct(), { h: { a } } = errand;
+  it("is left to the person for a commit, a base merge and a merge once a log says the grant ended, and the log is not written", async () => {
+    const errand = await errandToAct(), { h: { a } } = errand, baseMerge = { kind: "base-merge", target: ENTRIES.baseMerge.target, movement: "disjoint" } as const;
     await errand.give(a);
     await errand.add(a, FIRST, ENTRIES.ended);
     const before = await errand.readLog(a);
-    expect(await errand.enter(a, admitted(await errand.check(a, PUBLISH, { generation: null })))).toEqual({ outcome: "entered", act: null, approval: null });
+    for (const act of [COMMIT, baseMerge, MERGE]) expect(await errand.pass(a, act, { generation: null })).toEqual({ released: { by: "person" }, entered: { outcome: "entered", act: null, approval: null } });
     expect(await errand.readLog(a)).toBe(before);
+  });
+});
+
+describe("a review or a publication of an Errand whose run has ended", () => {
+  const PERSON = { generation: null }, UNSEEN = { ...refused("change-gate-owed"), boundary: ["arc", "autonomy", "boundary", "publish"], remedy: { text: expect.stringContaining("Once its stop is answered with approve, run this command again.") } };
+  const atHead = (head: string): readonly AutonomyAct[] => [{ kind: "review", head }, { ...PUBLISH, target: { ...PUBLISH.target, head } }];
+  /** add a commit to the checkout's branch and give its head */
+  const commitOn = async ({ exec, root }: Client, ...args: string[]): Promise<string> => {
+    const at = { cwd: root }, parents = args.length === 0 ? ["-p", "HEAD"] : args.flatMap(parent => ["-p", parent]);
+    const made = (await exec("git", ["-c", "user.name=a", "-c", "user.email=a@example.com", "commit-tree", "HEAD^{tree}", ...parents, "-m", "change"], at)).stdout.trim();
+    await exec("git", ["reset", "-q", "--soft", made], at);
+    return made;
+  };
+  const headOf = async ({ exec, root }: Client): Promise<string> => (await exec("git", ["rev-parse", "HEAD"], { cwd: root })).stdout.trim();
+  const approve = async ({ add }: ErrandToAct, client: Client, stop: AutonomyEntry): Promise<void> => { await add(client, SECOND, stop); await add(client, THIRD, answerTo(SECOND, "approve")); };
+
+  it.each<[how: string, ends: (errand: ErrandToAct, client: Client) => Promise<unknown>]>([
+    ["its log ends it", async ({ give, add }, client) => { await give(client); await add(client, FIRST, ENTRIES.ended); }],
+    ["its log is all that is left of it", ({ add }, client) => add(client, FIRST, ENTRIES.given)],
+    ["the claim it was given for is not open", ({ give, given }, client) => give(client, { subject: { ...given().subject, claimId: "cd".repeat(16) } })],
+  ])("is refused with the boundary that asks for the change, and goes ahead once that is approved: %s", async (_how, ends) => {
+    const errand = await errandToAct(), { h: { a } } = errand, head = await headOf(a);
+    await ends(errand, a);
+    const before = await errand.readLog(a), batch = vi.spyOn(a.store, "batch");
+    for (const act of atHead(head)) expect(await errand.check(a, act, PERSON)).toMatchObject({ ...UNSEEN, condition: `The run of this Errand has ended, and no approval covers this ${act.kind === "review" ? "review" : "publication"} at ${head}.` });
+    expect(batch).not.toHaveBeenCalled();
+    expect(await errand.readLog(a)).toBe(before);
+    batch.mockRestore();
+    await approve(errand, a, { ...ENTRIES.progress, boundary: "publish", level: "task", head });
+    const approved = await errand.readLog(a);
+    for (const act of atHead(head)) expect(await errand.pass(a, act, PERSON)).toEqual({ released: { by: "person" }, entered: { outcome: "entered", act: null, approval: null } });
+    expect(await errand.readLog(a)).toBe(approved);
+  });
+  it.each<[what: string, stop: AutonomyEntry]>([["a change gate at its commit", { ...ENTRIES.progress, boundary: "commit", level: "task" }], ["a look's fixes", ENTRIES.findings]])(
+    "goes ahead at the head that an approval was given on and at its one commit, and no further: %s", async (_what, stop) => {
+      const errand = await errandToAct(), { h: { a } } = errand, shown = await headOf(a);
+      await errand.add(a, FIRST, ENTRIES.given);
+      await approve(errand, a, { ...stop, head: shown } as AutonomyEntry);
+      for (const act of atHead(shown)) admitted(await errand.check(a, act, PERSON));
+      const fix = await commitOn(a);
+      for (const act of [...atHead(fix), { kind: "review", head: "HEAD" } as const]) admitted(await errand.check(a, act, PERSON));
+      const later = await commitOn(a);
+      for (const act of [...atHead(later), { kind: "review", head: "HEAD" } as const]) expect(await errand.check(a, act, PERSON)).toMatchObject({ ...UNSEEN, condition: expect.stringContaining(later) });
+      // the head that is read counts, and not where the checkout stands
+      admitted(await errand.check(a, { kind: "review", head: fix }, PERSON));
+    });
+  it("is refused where a merge came on top of the approval, since that brings in more than one commit", async () => {
+    const errand = await errandToAct(), { h: { a } } = errand, shown = await headOf(a), side = await commitOn(a);
+    await a.exec("git", ["reset", "-q", "--soft", shown], { cwd: a.root });
+    await errand.add(a, FIRST, ENTRIES.given);
+    await approve(errand, a, { ...ENTRIES.findings, head: shown });
+    const merge = await commitOn(a, shown, side);
+    for (const act of atHead(merge)) expect(await errand.check(a, act, PERSON)).toMatchObject(UNSEEN);
+  });
+  it("is refused at a head this clone does not hold, and where a publication alone was approved only its review is", async () => {
+    const errand = await errandToAct(), { h: { a } } = errand, head = await headOf(a), [review, publication] = atHead(head);
+    await errand.add(a, FIRST, ENTRIES.given);
+    await approve(errand, a, { ...ENTRIES.progress, boundary: "publish", head });
+    for (const act of atHead(commit("f"))) expect(await errand.check(a, act, PERSON)).toMatchObject({ ...UNSEEN, condition: expect.stringContaining(commit("f")) });
+    if (review === undefined || publication === undefined) throw new Error("Each head has two acts");
+    admitted(await errand.check(a, publication, PERSON));
+    expect(await errand.check(a, review, PERSON)).toMatchObject(UNSEEN);
   });
 });
 

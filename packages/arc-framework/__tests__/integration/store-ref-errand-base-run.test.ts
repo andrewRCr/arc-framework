@@ -1,10 +1,10 @@
 /** a base merge's check, its entry, its stop and its push, on the run of an Errand in a real store */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ENTRIES } from "../fixtures/autonomy-log.js";
+import { answerTo, ENTRIES } from "../fixtures/autonomy-log.js";
 import { errandToRaise, type Client, type ErrandToRaise } from "../helpers/store/errand-to-raise.js";
 import { RELEASE_COMMANDS_ALWAYS_ON } from "../../src/lib/autonomy/level-rule.js";
 import type { Store } from "../../src/lib/store/index.js";
-import { checkBaseMerge, enterBaseMerge, holdsPush, stopAtConflict } from "../../src/scripts/integration/errand-base-run.js";
+import { checkBaseMerge, checkPush, enterBaseMerge, holdsPush, stopAtConflict } from "../../src/scripts/integration/errand-base-run.js";
 import { readErrandRun } from "../../src/scripts/integration/errand-run.js";
 import { readReviewCheckoutErrandSelection } from "../../src/scripts/review-gate/hosts/local/review-errand.js";
 import { ReviewCommandReads } from "../../src/scripts/review-gate/runtime/command-reads.js";
@@ -93,5 +93,41 @@ describe("the push of a resolution", () => {
     }
     Object.assign(RELEASE_COMMANDS_ALWAYS_ON, { push: alwaysOn });
     expect(await holdsPush((await running(errand, a)).run, chosen ?? "manual")).toBe(held);
+  });
+
+  const at = (headSha: string) => ({ repository: "owner/repo", baseRef: "main", headSha });
+  const refusal = (why: string) => ({ diagnostics: [{ code: `autonomy-${why}` }], remedy: { argv: ["arc", "autonomy", "boundary", "publish"] } });
+  it("waits for an approval of the change at that head once the run has ended, and for no other ask after it", async () => {
+    const errand = await errandToRaise(), { h: { a } } = errand, head = (await a.exec("git", ["rev-parse", "HEAD"], { cwd: a.root })).stdout.trim();
+    await errand.give(a);
+    // the answer at the conflict was to its resolution, and shows nobody what the run did before it
+    await errand.add(a, STOPPED, { ...ENTRIES.breakOut, head });
+    await errand.add(a, "cccccccc", answerTo(STOPPED, "go-on"));
+    await errand.end(a);
+    const before = await errand.stored(a), { run, batch } = await running(errand, a);
+    await expect(checkPush(run, at(head))).rejects.toMatchObject(refusal("change-gate-owed"));
+    expect(batch).not.toHaveBeenCalled();
+    expect(await errand.stored(a)).toEqual(before);
+    await errand.add(a, "dddddddd", { ...ENTRIES.progress, boundary: "publish", level: "task", head });
+    await errand.add(a, "eeeeeeee", answerTo("dddddddd", "approve"));
+    await checkPush((await running(errand, a)).run, at(head));
+    await expect(checkPush((await running(errand, a)).run, at("f".repeat(40)))).rejects.toMatchObject(refusal("change-gate-owed"));
+  });
+  it("is refused while the grant is suspended, whatever the setting says", async () => {
+    const errand = await errandToRaise(), { h: { a } } = errand, { grant } = await errand.give(a);
+    await errand.add(a, "aaaaaaaa", { ...ENTRIES.suspended, grant: grant.id });
+    await expect(checkPush((await running(errand, a)).run, at(HEAD))).rejects.toMatchObject(refusal("grant-suspended"));
+  });
+  it("is left to the level while the grant is in force, and to the setting where there never was one, with no Git process and no write", async () => {
+    const errand = await errandToRaise(), { h: { a } } = errand;
+    for (const given of [false, true]) {
+      if (given) await errand.give(a);
+      const { run, batch } = await running(errand, a), before = await errand.stored(a), exec = vi.fn(a.exec);
+      if (run === null) throw new Error("The Errand's run was not read.");
+      await checkPush({ ...run, input: { ...run.input, exec } }, at(HEAD));
+      expect([exec.mock.calls, batch.mock.calls]).toEqual([[], []]);
+      expect(await errand.stored(a)).toEqual(before);
+    }
+    await checkPush(null, at(HEAD));
   });
 });

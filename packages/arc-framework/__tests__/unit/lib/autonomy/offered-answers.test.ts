@@ -13,6 +13,7 @@ describe("the choices an entry offers", () => {
     ["a break-out over an overlap", ENTRIES.overlap, ["go-on", "end"]],
     ["a design ask no boundary made", ENTRIES.design, ["go-on", "end"]],
     ["a gate ask no boundary made", ENTRIES.gate, ["go-on", "end"]],
+    ["an ask whose yes releases its fixes, which can also go on with none made", ENTRIES.findings, ["approve", "go-on", "end"]],
     ["a progress ask no boundary made", { ...ENTRIES.progress, boundary: null }, ["go-on", "end"]],
     ["a held commit", ENTRIES.progress, ["approve", "end"]],
     ["a held publication", { ...ENTRIES.progress, boundary: "publish" }, ["approve", "end"]],

@@ -15,7 +15,8 @@ import { runArcNoTty, runArcWithStdin } from "./helpers.js";
 const ADDRESS = "https://github.com/example/project.git";
 type Answered = Extract<AutonomyBoundaryResult, { outcome: "answered" }>;
 
-it("holds a commit for its answer, releases it, and then releases its publication", async () => {
+/** a project where a run can be given, whose remote has a host's address */
+async function projectWithRuns() {
   const repo = await errandRepository(), config = join(repo.root, ".arc", "system", "arc-config.yml");
   const kept = (await readFile(config, "utf8")).split("\n").filter(line => !/^(?:autonomy\.ceiling|review\.standard_sources):/u.test(line)).join("\n");
   await writeFile(config, `${kept.trimEnd()}\nautonomy.ceiling: merge-ready\nreview.standard_sources: [delegated-agent]\n`);
@@ -23,6 +24,11 @@ it("holds a commit for its answer, releases it, and then releases its publicatio
   await repo.git(["push", "origin", "main"]);
   await repo.git(["config", `url.${repo.remote}.insteadOf`, ADDRESS]);
   await repo.git(["config", "remote.origin.url", ADDRESS]);
+  return repo;
+}
+
+it("holds a commit for its answer, releases it, and then releases its publication", async () => {
+  const repo = await projectWithRuns();
   // nobody has chosen a commit setting here, and the push is released
   await repo.git(["config", "arc.pushInterlock", "on-workflow"]);
   const { checkout } = await openErrand(repo, "tidy-imports", "--intent", "Sort the imports.");
@@ -74,4 +80,30 @@ it("holds a commit for its answer, releases it, and then releases its publicatio
   expect(await told("publish", { result })).toMatchObject({ state: "continue", report: "", recorded: null, continuation: { command: result.continuation.argv, stdin: result.continuation.stdin, grantGeneration: generation } });
   expect(await entries()).toEqual(before);
   expect(await ask("deploy", undefined, 1)).toMatchObject({ outcome: "error", error: { code: "locus.autonomy-boundary.input" } });
+}, ERRAND_TIMEOUT_MS);
+
+it("leaves an Errand that never had a grant at today's stops, with an overlap at its launch as advice and nothing written", async () => {
+  const repo = await projectWithRuns(), { checkout: other } = await openErrand(repo, "sort-exports", "--intent", "Sort the exports.", "--isolate");
+  const commitIn = async (checkout: string): Promise<string> => {
+    await writeFile(join(checkout, "order.txt"), `${checkout}\n`);
+    await repo.git(["add", "order.txt"], checkout);
+    await repo.git(["commit", "-m", "Order them"], checkout);
+    return repo.git(["rev-parse", "HEAD"], checkout);
+  };
+  await commitIn(other);
+  // the check before an open says what overlaps, and nothing waits for a word on it
+  expect(resultJson(await runArcNoTty(["errand", "check", "--target", "order.txt", "--json"], repo.root), 0)).toMatchObject({ overlaps: [{ workItem: "sort-exports", matchedPaths: ["order.txt"] }] });
+  const { checkout } = await openErrand(repo, "tidy-imports", "--intent", "Sort the imports."), { owner } = (await repo.read(primaryReference("tidy-imports"))).reference;
+  const run = async (args: string[], stdin?: object, exitCode = 0) => resultJson(stdin === undefined ? await runArcNoTty(["autonomy", ...args, "--json"], checkout) : await runArcWithStdin(["autonomy", ...args, "--json"], checkout, JSON.stringify(stdin)), exitCode);
+  // a session that settles its approach first can show a plan with the run it would ask for, and nobody gives that run
+  await writeFile(join(repo.root, ".git", "plan.md"), "Sort each group by its path.\n");
+  expect(await run(["set", "merge-ready", "--plan", join(repo.root, ".git", "plan.md")], undefined, 1)).toMatchObject({ outcome: "confirmation-required" });
+
+  const gate = AutonomyBoundaryResultSchema.parse(await run(["boundary", "commit"]));
+  expect(gate).toMatchObject({ state: "stop", stop: { entry: null, kind: "progress", reason: "The change is complete, and its change gate comes before its commit." }, recorded: null, continuation: { command: null, waiting: [] } });
+  const head = await commitIn(checkout), result = readyPush(head);
+  const published = AutonomyBoundaryResultSchema.parse(await run(["boundary", "publish", "-"], { schemaVersion: 1, result }));
+  expect(published).toMatchObject({ state: "continue", report: "", recorded: null, continuation: { command: result.continuation.argv, grantGeneration: null } });
+  for (const answered of [gate, published]) expect(JSON.stringify(answered)).not.toMatch(/overlap/iu);
+  for (const kind of ["work-item/autonomy-grant", "work-item/autonomy-log"] as const) await expect(repo.read(recordReferences[kind](owner))).rejects.toThrow();
 }, ERRAND_TIMEOUT_MS);

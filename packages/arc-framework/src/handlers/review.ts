@@ -3303,7 +3303,7 @@ async function readHostedRequestContext(input: ReviewInvocationInput & {
   const context = createReviewCompositionContext(selected);
   const act = createReviewAct({ ...input, ...context });
   // the run answers before any launch or request is looked for, so a look found again needs its release too
-  await act.check(input.generation);
+  await act.check(input.generation, input.request.target.headSha);
   await requireCurrentReviewPublication({ ...selected, ...context });
   const launchReplay = await readHostedLaunch(context, input.repositoryId, input.launchInput);
   const indexed = launchReplay === undefined ? legacy : await input.index.read(input.repositoryId, input.request, launchReplay.requestId);

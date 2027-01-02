@@ -30,6 +30,7 @@ export const ENTRIES = {
   progress: { type: "stop", kind: "progress", ...stop, boundary: "commit", imposedBy: "setting" },
   design: { type: "stop", kind: "design", ...stop, boundary: null, decision: true },
   gate: { type: "stop", kind: "gate", ...stop, boundary: null },
+  findings: { type: "stop", kind: "gate", ...stop, boundary: null, decision: true, releasesFixes: true },
   suspension: { type: "stop", kind: "suspension", ...stop },
   breakOut: { type: "stop", kind: "break-out", ...stop, level: "task", imposedBy: "person" },
   overlap: { type: "stop", kind: "break-out", ...stop, recommendation: "Wait for the other change to land.", overlap: [{ workItem: SlugSchema.parse("sort-exports"), uid: StoredUidSchema.parse("00000000-0000-4000-8000-000000000003"), paths: ["src/order.ts"] }] },

@@ -31,7 +31,7 @@ const HELD: Settings = { ...OPEN, commitInterlock: { state: "chosen", value: "ma
 const TODAY = { commit: false, push: false }, ALWAYS = { commit: true, push: false };
 
 const COMMIT: AutonomyAct = { kind: "commit", target: ENTRIES.commit.target }, PUBLISH: AutonomyAct = { kind: "publish", target: ENTRIES.publish.target };
-const REVIEW: AutonomyAct = { kind: "review" }, MERGE: AutonomyAct = { kind: "merge", target: ENTRIES.mergeAnswered.target };
+const REVIEW: AutonomyAct = { kind: "review", head: commit("a") }, MERGE: AutonomyAct = { kind: "merge", target: ENTRIES.mergeAnswered.target };
 const BASE_MERGE: AutonomyAct = { kind: "base-merge", target: ENTRIES.baseMerge.target, movement: "disjoint" };
 const ACTS = [COMMIT, PUBLISH, REVIEW, BASE_MERGE, MERGE], BELOW_MERGE = [COMMIT, PUBLISH, REVIEW, BASE_MERGE];
 const named = ({ kind }: AutonomyAct): string => kind;

@@ -193,6 +193,32 @@ describe("a publication that the run does not release", () => {
   }, testTimeout);
 });
 
+describe("an Errand whose run has ended", () => {
+  it("is not published, and its push is not asked for, until the change gate that the run passed over is answered", async () => {
+    const errand = await readyErrand(), { f, d, host, log, head } = errand, held = await d.act("push");
+    const ended = await d.cli(["autonomy", "set", "task", "--json"]);
+    expect(ended.exitCode, ended.stdout + ended.stderr).toBe(0);
+    const ready = await d.act("push"), before = await marks(errand), asked = (await host.calls()).length;
+    expect(ready).toMatchObject({ state: "act-ready" });
+    const refused = await open(errand, ready, {}, 1);
+    expect(refused).toMatchObject({ state: "blocked", reason: "autonomy-refused", detail: expect.stringContaining(`The run of this Errand has ended, and no approval covers this publication at ${head}.`), remedy: ASK_PUBLISH });
+    expect(refused).not.toHaveProperty("continuation");
+    // the command from before the end names a run that is over, and is refused for that
+    expect(await open(errand, held, {}, 1)).toMatchObject({ reason: "autonomy-refused", detail: expect.stringContaining("grant has ended"), remedy: ASK_PUBLISH });
+    expect([await marks(errand), (await host.calls()).length, await f.git("ls-remote", "--heads", "origin", f.branch)]).toEqual([before, asked, ""]);
+
+    const gate = await askBoundary(d, "publish", ready);
+    expect(gate).toMatchObject({ state: "stop", stop: { kind: "progress", reason: expect.stringContaining("The run of this Errand has ended") } });
+    await answer(d, gate.stop?.entry ?? "", "approve");
+    const released = await askBoundary(d, "publish", ready), owed = await open(errand, ready);
+    expect(released).toMatchObject({ state: "continue", continuation: { command: ready.continuation?.argv } });
+    expect(owed).toMatchObject({ state: "push-required", continuation: { argv: ["git", "push", "origin", `${head}:refs/heads/${f.branch}`] } });
+    expect(await d.next(owed)).toMatchObject({ state: "open", effect: "created", candidate: { number: 42 } });
+    // the person's answer released it, so the log holds no act for it
+    expect([await log.publications(), (await log.stops()).map(({ id }) => id)]).toEqual([[], [gate.stop?.entry]]);
+  }, testTimeout);
+});
+
 describe("an Errand with no grant", () => {
   it("gets today's results at each step, with nothing of a run on them and nothing written", async () => {
     const errand = await readyErrand({ granted: false, interlocks: HELD }), { d, log } = errand, ready = await d.act("push");

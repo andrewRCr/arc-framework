@@ -8,7 +8,7 @@ import { kindOf } from "../lib/autonomy/log-entries.js";
 import { AutonomyAnswerResultSchema, AutonomyNoteResultSchema, AutonomyShowResultSchema, type AutonomyAnswerResult, type AutonomyNoteResult, type AutonomyShowResult } from "../lib/autonomy/log-result.js";
 import { noteOnRun, type NoteResult } from "../lib/autonomy/note.js";
 import { AUTONOMY_BREAK_OUT_REQUEST_SCHEMA_ID, AUTONOMY_NOTE_REQUEST_SCHEMA_ID, AutonomyBreakOutRequestSchema, AutonomyNoteRequestSchema } from "../lib/autonomy/note-request.js";
-import { listWaiting, type WaitingEntry } from "../lib/autonomy/offered-answers.js";
+import { FIX_ASK_ANSWERS, listWaiting, type WaitingEntry } from "../lib/autonomy/offered-answers.js";
 import type { RunLogInput } from "../lib/autonomy/run-log.js";
 import { composeRunRecord } from "../lib/autonomy/show-text.js";
 import { readRunRecord, type RunRecord } from "../lib/autonomy/show.js";
@@ -135,15 +135,15 @@ async function logNote(root: string, file: string, breakOut: boolean, context?: 
   const parsed = (breakOut ? AutonomyBreakOutRequestSchema : AutonomyNoteRequestSchema).safeParse(request);
   if (!parsed.success) return noteFault({ fault: "input", message: `${z.prettifyError(parsed.error)}\nThe form is printed by arc autonomy note ${breakOut ? "--break-out " : ""}--schema.` });
   const opened = await openInput(root, context);
-  return "fault" in opened ? noteFault(opened) : describeNote(await noteOnRun(opened, parsed.data), root, breakOut);
+  return "fault" in opened ? noteFault(opened) : describeNote(await noteOnRun(opened, parsed.data), root, { breakOut, asksForFixes: "kind" in parsed.data && parsed.data.kind === "ask" && parsed.data.releasesFixes === true });
 }
 
-function describeNote(noted: NoteResult, root: string, breakOut: boolean): AutonomyNoteResult {
+function describeNote(noted: NoteResult, root: string, { breakOut, asksForFixes }: { readonly breakOut: boolean; readonly asksForFixes: boolean }): AutonomyNoteResult {
   const operation = "autonomy-note";
   if (noted.outcome === "refused") { const { errand, ...refusal } = noted; return { operation, ...errandOf(errand, root), ...refusal }; }
   const { errand, entry, kind, report, waiting } = noted, asks = waiting.length > 0;
   return { operation, outcome: "noted", ...heldErrandOf(errand, root), report, recorded: { entries: [{ id: entry, ...kind }], grant: null },
-    continuation: asks ? { text: `${breakOut ? "Show the person the report whole and unchanged." : "Show the person the report whole and unchanged, and put the ask you compose below it."} ${RECORD}${
+    continuation: asks ? { text: `${breakOut ? "Show the person the report whole and unchanged." : "Show the person the report whole and unchanged, and put the ask you compose below it."} ${RECORD}${asksForFixes ? ` ${FIX_ASK_ANSWERS}` : ""}${
       waiting.length > 1 ? " One reply can answer more than one of these." : ""}`, waiting: printed(waiting), grantGeneration: null } : null };
 }
 const RECORD = "Before you act on what they say, record it: run the command for their choice, with their own words on stdin. Nothing is released before then.";

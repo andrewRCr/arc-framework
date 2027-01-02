@@ -28,7 +28,7 @@ import { StandingAcceptedStopSchema, type ReviewClosure } from "../review-gate/r
 import type { ReviewRun } from "../review-gate/runtime/review-run.js";
 import { IntegrationMergeTargetSchema, type IntegrationMergeTarget } from "./merge.js";
 import { SpineRemedySchema, type SpineRemedy } from "./spine-refusal.js";
-import { holdsPush } from "./errand-base-run.js";
+import { checkPush, holdsPush } from "./errand-base-run.js";
 
 const oid = BaseMergeInputSchema.shape.expectedHead;
 const paths = z.array(z.string().min(1)).min(1);
@@ -147,6 +147,7 @@ export async function planErrandConflictReview(
 }
 
 async function planConflictPush(context: ComparisonContext, target: IntegrationMergeTarget, continuation: SpineRemedy) {
+  await checkPush(context.run, target);
   const [push, optedIn] = await Promise.all([resolvePushInterlock(context), resolveReleaseOptedIn(context)]);
   const route = resolveReleaseRouting({ pushInterlock: push.value, releaseOptedIn: optedIn.value === "true",
     commitInterlock: "manual" }).workflowPush;

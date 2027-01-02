@@ -22,7 +22,8 @@ export const AutonomyNoteRequestSchema = z.discriminatedUnion("kind", [
     undecided: text, chosen: text, setAside: text, commit: z.string().regex(/^[0-9a-f]{7,64}$/u).optional(), files: z.array(text).min(1).optional() })
     .refine(({ commit, files }) => (commit === undefined) !== (files === undefined), PROVISIONAL_PLACE).describe(PROVISIONAL_PLACE),
   z.strictObject({ schemaVersion, kind: z.literal("ask"), stop: z.enum(["progress", "design", "gate"]), reason: text,
-    imposedBy: z.enum(["setting", "person", "arc"]), decision: z.boolean().describe("Whether the ask has the person decide something.") }),
+    imposedBy: z.enum(["setting", "person", "arc"]), decision: z.boolean().describe("Whether the ask has the person decide something."),
+    releasesFixes: z.literal(true).optional().describe("Give this where the ask says that a yes releases the fixes it names, as an ask for a review's findings does.") }),
 ]);
 /** one thing to log */
 export type AutonomyNoteRequest = z.infer<typeof AutonomyNoteRequestSchema>;
@@ -71,7 +72,8 @@ export function deviationOf(request: AutonomyDeviationRequest, commit: string | 
  */
 export function stopOf(request: AutonomyAskRequest, { level, head }: Pick<AutonomyStop, "level" | "head">, overlap: readonly WorkOverlap[] = []): AutonomyStop {
   const stop = { type: "stop", boundary: null, level, head } as const;
-  if ("kind" in request) return { ...stop, kind: request.stop, reason: request.reason, imposedBy: request.imposedBy, decision: request.decision };
+  if ("kind" in request) return { ...stop, kind: request.stop, reason: request.reason, imposedBy: request.imposedBy, decision: request.decision,
+    ...request.releasesFixes === undefined ? {} : { releasesFixes: request.releasesFixes } };
   // ARC has these stop at every level, and the person decides how the work goes on
   return { ...stop, kind: "break-out", reason: request.found, recommendation: request.recommendation, imposedBy: "arc", decision: true,
     ...overlap.length === 0 ? {} : { overlap: [...overlap] } };

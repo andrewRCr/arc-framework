@@ -101,7 +101,7 @@ it("has an overlap found right after the open as the run's first stop, which hol
   await s.approve(a, ONE);
   await s.start(a, ONE);
   const generation = (await s.standing(a)).release?.generation ?? null, owner = await s.ownerOf(a);
-  const review = () => checkAutonomyAct({ store: a.store, owner, checkoutRoot: a.root, exec: a.exec, identity: "andrew" }, { act: { kind: "review" }, namedBy: "arc autonomy boundary", generation, approval: null });
+  const review = () => checkAutonomyAct({ store: a.store, owner, checkoutRoot: a.root, exec: a.exec, identity: "andrew" }, { act: { kind: "review", head: "HEAD" }, namedBy: "arc autonomy boundary", generation, approval: null });
   expect(await review()).toMatchObject({ outcome: "admitted", released: { by: "grant", generation } });
   const overlap = [{ workItem: "sort-exports", paths: ["src/order.ts"] }];
   const noted = await noteOnRun({ store: a.store, checkoutRoot: a.root, exec: a.exec, identity: andrew, ...s.drawing },

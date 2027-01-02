@@ -6,7 +6,6 @@ import { SpineRemedySchema, type SpineRemedy } from "../../integration/spine-ref
 import type { ReviewInvocationInput } from "./invocation.js";
 import { readReviewRun } from "./review-run.js";
 
-const REVIEW: ReviewAct = { kind: "review" };
 /** the result that names a look: the lane's, or the act's that owes one */
 const NAMED_BY = "arc review resolve";
 
@@ -26,16 +25,18 @@ export class ReviewRunRefusalError extends Error {
 
 /** refuse a review on the run's account, naming the boundary that an act of its kind asks */
 export function refuseReview({ reason, condition, remedy }: { readonly reason: string } & Pick<ActRefusal, "condition" | "remedy">): ReviewRunRefusalError {
-  return new ReviewRunRefusalError({ ...refuseAct(REVIEW, "entry-refused", condition, remedy), reason });
+  return new ReviewRunRefusalError({ ...refuseAct({ kind: "review", head: "HEAD" }, "entry-refused", condition, remedy), reason });
 }
 
 /** the two steps a command takes on the run for each look */
 export interface ReviewActPort {
   /**
-   * refuse the look unless the grant releases it, or no grant stands and the person's own word does
+   * refuse the look unless the grant releases it, or no grant stands and the person's own word does. once a run has ended,
+   * that word has to be an approval that covers the head
    * @param generation - what the request gave, or undefined where it gave none
+   * @param head - the commit the look reads, left out where that is the checkout's own HEAD
    */
-  check(generation: string | undefined): Promise<void>;
+  check(generation: string | undefined, head?: string): Promise<void>;
   /** log the look by its launch, stored or found stored. a command that comes back to the same launch logs it once */
   enter(launch: LaunchFound): Promise<void>;
 }
@@ -47,11 +48,11 @@ export function createReviewAct(input: ReviewInvocationInput): ReviewActPort {
   const entered = new Set<string>();
   let admission: ActAdmission<ReviewAct> | undefined, hasRun: boolean | undefined;
   return {
-    check: async generation => {
+    check: async (generation, head) => {
       const run = await readReviewRun(input);
       hasRun = run !== null;
       if (run === null) return;
-      admission = await checkReview(run.input, generation);
+      admission = await checkReview(run.input, generation, head);
     },
     enter: async launch => {
       if (hasRun === undefined) throw new Error("A look is checked before it is logged.");
@@ -68,9 +69,9 @@ export function createReviewAct(input: ReviewInvocationInput): ReviewActPort {
   };
 }
 
-/** check a review at a generation, with no launch yet, and throw what refuses it */
-export async function checkReview(input: Parameters<typeof checkAutonomyAct>[0], generation: string | undefined): Promise<ActAdmission<ReviewAct>> {
-  const checked = await checkAutonomyAct(input, { act: REVIEW, namedBy: NAMED_BY, generation: generation ?? null, approval: null });
+/** check a review of a head at a generation, with no launch yet, and throw what refuses it */
+export async function checkReview(input: Parameters<typeof checkAutonomyAct>[0], generation: string | undefined, head = "HEAD"): Promise<ActAdmission<ReviewAct>> {
+  const checked = await checkAutonomyAct<ReviewAct>(input, { act: { kind: "review", head }, namedBy: NAMED_BY, generation: generation ?? null, approval: null });
   if (checked.outcome === "refused") throw new ReviewRunRefusalError(checked);
   return checked;
 }

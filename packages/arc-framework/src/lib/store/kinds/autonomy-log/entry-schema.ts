@@ -37,7 +37,9 @@ const stop = {
   imposedBy: z.enum(["setting", "person", "arc"]), decision: z.boolean(),
 };
 const StopSchema = z.union([
-  z.strictObject({ type: z.literal("stop"), kind: z.enum(["progress", "design", "gate", "suspension"]), ...stop }),
+  // only an ask for a look's findings says that a yes to it releases its fixes, and a boundary's own stop never does
+  z.strictObject({ type: z.literal("stop"), kind: z.enum(["progress", "design", "gate"]), ...stop, releasesFixes: z.literal(true).optional() }),
+  z.strictObject({ type: z.literal("stop"), kind: z.literal("suspension"), ...stop }),
   // apart from what was found, so that the same ask can be put again whatever either text says
   z.strictObject({ type: z.literal("stop"), kind: z.literal("break-out"), ...stop, recommendation: text.optional(),
     overlap: z.array(WorkOverlapSchema).min(1).optional() }),

@@ -125,8 +125,9 @@ answer's type, and logged by `run-step-log.ts` in the review gate. A new result 
 compile without one. An answer that the grant does not cover stops the run.
 
 `errand-base-run.ts` checks and logs the base merge that a merge result names. A conflict stops the run with its merge
-in progress, and both ways on from it wait for that stop's answer. A base merge the session makes by hand is the
-session's to raise with `arc autonomy note --break-out`, before its commit.
+in progress, and both ways on from it wait for that stop's answer. The push of a resolution goes to a change request
+that is open already, so `checkPush` takes it to the shared check wherever no grant is in force here. A base merge the
+session makes by hand is the session's to raise with `arc autonomy note --break-out`, before its commit.
 
 `publication.ts` keeps the change request that a run opened as the grant's own, which changes neither its ID nor its
 generation. It also logs the suspension where the host shows another request. No record in a clone holds that, so only a
@@ -149,8 +150,9 @@ there.
 each confirmed decision's own commit, which the log's act names, and then over the change's one commit. The boundary,
 the act check and the ask all read it. A repeated call on one head names the same decision again.
 
-`boundary-cover.ts` says which answers cover a publication or a merge where no grant releases it. What the log can't say
-is asked again. A look's answer is one of those, since the log keeps an ask's reason and not what it released.
+`boundary-cover.ts` says which answers cover a commit, a review, a publication or a merge where no grant releases it. A
+change gate, and a look's ask whose yes released its fixes, cover the change at the head they were shown at and at the
+one commit on top of it. An approval of a publication alone covers no review. What the log can't say is asked again.
 
 `run-overlap.ts` reads which other work in flight changes a path of this change, from this clone alone. What it can't
 read is in its answer. Its Git boundary must be held to no checkout, since it reads the checkouts of other work too.
@@ -172,11 +174,13 @@ the summary, which then releases nothing.
 writes nothing, and gives an admission or a refusal with the boundary to ask. `enterAutonomyAct` takes only that
 admission and logs the act, where the command makes it or finds it already made. It writes over the two records as they
 were checked, and refuses where either has changed. With no grant standing and no generation given, the act is left to
-the person's own approval, which its command checks, and no act is logged.
+the person's own approval, and no act is logged. Once a run has ended, a review and a publication also need an approval
+that covers them at their head, and are refused with the boundary that asks for it. An Errand that never had a grant
+meets no such check.
 
-Each act brings its exact target to the check, but for a review. A review is checked before its launch is stored or
-found, so its command gives the launch's ID with the entry. The types refuse a review entered without one and any other
-act entered with one.
+Each act brings its exact target to the check, but for a review, which names the head it reads. A review is checked
+before its launch is stored or found, so its command gives the launch's ID with the entry. The types refuse a review
+entered without one and any other act entered with one.
 
 `act-decision.ts` holds that decision and reads nothing. It asks in one order: an entry this build doesn't know, an
 unanswered stop, what a merge owes, the standing, the generation, whether the grant lists the act, and the level rule.

@@ -33,6 +33,7 @@ describe("a request that can't be logged", () => {
     ["no text", { kind: "signal", text: "  " }], ["a kind no note has", { kind: "break-out", text: "x" }], ["a concern with no route", { kind: "concern", text: "x" }],
     ["a decision with no place", DECIDED], ["a decision with two places", { ...DECIDED, commit: "cccccccc", files: ["a.ts"] }], ["a decision with no files named", { ...DECIDED, files: [] }],
     ["a member no note has", { kind: "stall", text: "x", why: "y" }], ["an ask that says nothing of who imposed it", { kind: "ask", stop: "gate", reason: "x", decision: true }],
+    ["an ask that says its yes releases no fix", { kind: "ask", stop: "gate", reason: "x", imposedBy: "arc", decision: true, releasesFixes: false }],
     ["an ask of a kind only a boundary makes", { kind: "ask", stop: "suspension", reason: "x", imposedBy: "arc", decision: true }],
   ])("is turned down: %s", (_what, request) => { expect(AutonomyNoteRequestSchema.safeParse({ schemaVersion: 1, ...request }).success).toBe(false); });
   it("is turned down as a break-out without what was found, or what is recommended", () => {
@@ -49,6 +50,14 @@ describe("a request that stops the run", () => {
     const made = stopOf(request, WHERE);
     expect(made).toEqual({ type: "stop", kind: stop, boundary: null, reason: "Three findings wait for an answer.", ...WHERE, imposedBy: "person", decision: true });
     expect(AUTONOMY_ENTRY_SCHEMAS.stop.safeParse(made).success).toBe(true);
+  });
+  it.each(["progress", "design", "gate"] as const)("says in its entry that a yes releases its fixes, where the request did: a %s ask", stop => {
+    const request = note({ kind: "ask", stop, reason: "Three findings wait for an answer.", imposedBy: "arc", decision: true, releasesFixes: true });
+    if (request.kind !== "ask") throw new Error("An ask was parsed");
+    const made = stopOf(request, WHERE);
+    expect(made).toEqual({ type: "stop", kind: stop, boundary: null, reason: "Three findings wait for an answer.", ...WHERE, imposedBy: "arc", decision: true, releasesFixes: true });
+    expect(AUTONOMY_ENTRY_SCHEMAS.stop.safeParse(made).success).toBe(true);
+    for (const other of [ENTRIES.suspension, ENTRIES.breakOut, ENTRIES.mergeAsk]) expect(AUTONOMY_ENTRY_SCHEMAS.stop.safeParse({ ...other, releasesFixes: true }).success).toBe(false);
   });
   it("is logged as a break-out that holds the finding, the recommendation and the overlap", () => {
     const request = AutonomyBreakOutRequestSchema.parse({ schemaVersion: 1, found: "The fix needs a column.", recommendation: "Leave it out.",

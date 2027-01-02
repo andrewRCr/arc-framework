@@ -28,8 +28,15 @@ export interface WaitingEntry {
 export function offeredChoices(entry: AnswerableEntry): readonly AnswerChoice[] {
   // a decision is no stop, so its own answer never ends the run
   if (entry.type === "deviation") return ["confirm", "reverse"];
-  return [stopChoice(entry), "end"];
+  // a person can turn down every fix and still have the work go on
+  return isFixAsk(entry) ? ["approve", "go-on", "end"] : [stopChoice(entry), "end"];
 }
+
+/** whether a stop is an ask that its session composed, and a yes to it releases the fixes it names */
+export function isFixAsk(stop: AutonomyStop): boolean { return "releasesFixes" in stop && stop.releasesFixes === true; }
+
+/** tell a session which of a fix ask's answers is the yes */
+export const FIX_ASK_ANSWERS = "Record approve where they approve fixes that the ask names, and go-on where none of them is made.";
 
 function stopChoice({ kind, boundary }: AutonomyStop): AnswerChoice {
   if (kind === "suspension") return "resume";

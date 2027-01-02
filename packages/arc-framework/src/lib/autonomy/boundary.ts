@@ -11,15 +11,15 @@ import { checkReadAct, enterAutonomyAct, type ActAdmission } from "./act-check.j
 import { describeHold, type ActRefusal, type AutonomyAct, type ReviewAct } from "./act-decision.js";
 import { readReadyMerge, readReadyPublication, type ActCommand, type MergeAccount, type ReadyMerge, type ResultRefusal } from "./boundary-act.js";
 import { composeBoundaryAsk, isAboutPublication, type AskFacts } from "./boundary-ask.js";
-import { coversMerge, coversPublication } from "./boundary-cover.js";
+import { coversChange, coversCommit, coversMerge, coversPublication, readHeadAt, type HeadAt } from "./boundary-cover.js";
 import { refuseOpenText, type AutonomyBoundaryRequest } from "./boundary-request.js";
-import { approvesCommit, listHeldDecisions, planDecisionCommits, readCommitLine, type PlannedDecision } from "./commit-approval.js";
+import { listHeldDecisions, planDecisionCommits, readCommitLine, type PlannedDecision } from "./commit-approval.js";
 import { COORDINATE_NAMES } from "./coordinates.js";
 import type { HeldErrand } from "./errand-in-hand.js";
 import { logEntry } from "./grant-change.js";
 import { readLevelFacts } from "./level-facts.js";
 import { decideAutonomyRelease, type LevelRuleFacts } from "./level-rule.js";
-import { listWaiting, type WaitingEntry } from "./offered-answers.js";
+import { FIX_ASK_ANSWERS, isFixAsk, listWaiting, type WaitingEntry } from "./offered-answers.js";
 import { findNewOverlaps, stopForOverlaps } from "./overlap-stop.js";
 import { readRunOverlap } from "./run-overlap.js";
 import { everHadGrant, refuseWrite, withRun, writeRunLog, type OpenRunLog, type RunLogInput } from "./run-log.js";
@@ -68,15 +68,13 @@ export interface BoundaryAnswered {
 export type BoundaryAnswer = RunRefusal | BoundaryAnswered;
 
 /** one call at a boundary, with the run as it was read for it */
-interface Asked {
+interface Asked extends HeadAt {
   readonly run: OpenRunLog;
   readonly input: RunLogInput;
   /** Git as the caller gave it, for other checkouts, since the input's own is held to this one */
   readonly anywhere: GitExec;
   readonly boundary: Boundary;
   readonly request: AutonomyBoundaryRequest;
-  readonly head: string;
-  readonly parent: string | null;
 }
 type Answer = Promise<BoundaryAnswer | "moved-on">;
 
@@ -89,7 +87,7 @@ export async function askBoundary(input: RunLogInput, boundary: Boundary, reques
   const open = refuseOpenText(request);
   if (open !== null) return open;
   return withRun<BoundaryAnswer>(input, async (run, bound) => {
-    const asked: Asked = { run, input: bound, anywhere: input.exec, boundary, request, ...await readHead(bound) };
+    const asked: Asked = { run, input: bound, anywhere: input.exec, boundary, request, ...await readHeadAt(bound, "HEAD") };
     const held = await stopOnOwed(asked) ?? await stopOnGrant(asked);
     if (held !== null) return held;
     // with no grant in force an overlap is advice, which the check before an open gives
@@ -117,11 +115,6 @@ function describeUnsettled(unsettled: readonly string[]): string {
 }
 const SHOWN_GAPS = 3;
 
-async function readHead({ exec }: RunLogInput): Promise<Pick<Asked, "head" | "parent">> {
-  const [head = "", parent = null] = (await exec("git", ["rev-list", "--parents", "--max-count=1", "HEAD"], { objectAccess: "local-only" })).stdout.trim().split(" ");
-  return { head, parent };
-}
-
 // what the log says comes first, whatever has become of the grant
 
 async function stopOnOwed(asked: Asked): Promise<BoundaryAnswer | null> {
@@ -137,7 +130,7 @@ async function stopOnOwed(asked: Asked): Promise<BoundaryAnswer | null> {
 async function putAgain(asked: Asked, stop: LoggedEntry<AutonomyStop>): Promise<BoundaryAnswered> {
   const { run, input } = asked, waiting = run.facts.unansweredStops.filter(({ id }) => id !== stop.id), barred = await refuseWrite(run, input);
   const report = composeBoundaryAsk(stop, await readAskFacts(asked, { waiting, merge: stop.kind === "merge" ? accountOf(asked, stop.request) : null }));
-  return stopped(asked, { stop, report, written: [], more: [...stop.boundary !== null || stop.kind === "break-out" ? [] : ["A session composed this ask, and the log keeps its reason alone. Where you have that whole ask, put it below the report."],
+  return stopped(asked, { stop, report, written: [], more: [...stop.boundary !== null || stop.kind === "break-out" ? [] : ["A session composed this ask, and the log keeps its reason alone. Where you have that whole ask, put it below the report."], ...isFixAsk(stop) ? [FIX_ASK_ANSWERS] : [],
     ...barred === null ? [] : [`An answer can't be recorded from here as things are. ${barred.condition} ${barred.remedy.text}`]] });
 }
 
@@ -176,7 +169,7 @@ async function atCommit(asked: Asked): Answer {
   const { run: { text, errand, standing }, input, head, boundary } = asked, level = await readLevelFacts(input, standing.state), { next, unconfirmed } = await chooseDecision(asked);
   const checked = await checkAct(asked, { kind: "commit", target: { parent: head }, ...next === null ? {} : { decision: next.decision.id } }, level);
   if (checked.outcome === "refused") return onRefusal(asked, checked, level);
-  if (checked.released.by === "person" && !approvesCommit(text, head, await readCommitLine(input, text, head))) return putGate(asked);
+  if (checked.released.by === "person" && !coversCommit(text, head, await readCommitLine(input, text, head))) return putGate(asked);
   const { store, now, random } = input, entered = await enterAutonomyAct({ admission: checked }, { store, now, random, provenance: { verb: "autonomy-boundary", lifecycleAction: "boundary" } });
   if (entered.outcome === "refused") return entered.changed === true ? "moved-on" : refusalOf(entered, errand);
   return goOn(asked, { command: { argv: await readCommitCommand(input) }, by: checked.released, written: entered.act === null ? [] : [{ id: entered.act, type: "act", kind: boundary }],
@@ -207,9 +200,9 @@ async function readCommitCommand({ exec, checkoutRoot }: RunLogInput): Promise<s
 
 async function atPublish(asked: Asked): Answer {
   const { run, input, request, head, parent } = asked, { standing, text, errand } = run;
-  // the one ask this boundary gives with no result to go by, since a change that nobody approved has none to wait for
-  if (standing.state === "none" && everHadGrant(run) && !coversPublication(text, { head, parent })) return putGate(asked);
-  const ready = readReadyPublication(request.result, head);
+  const ready = readReadyPublication(request.result, head), covers = ready.outcome === "ready" ? coversPublication : coversChange;
+  // the one ask this boundary gives with no result to go by. a review that was refused leads here too, and an approval of the publication alone is none of it
+  if (standing.state === "none" && everHadGrant(run) && !covers(text, { head, parent })) return putGate(asked);
   if (ready.outcome === "refused") return refusalOf(ready, errand);
   const level = await readLevelFacts(input, standing.state), { settings } = await readConfigSettings(input.checkoutRoot);
   const checked = await checkAct(asked, { kind: "publish", target: { repository: ready.repository, base: settings["branch.base"].trim(), head } }, level);
@@ -269,7 +262,7 @@ async function onRefusal(asked: Asked, refused: ActRefusal, level: LevelRuleFact
 async function putGate(asked: Asked): Answer {
   const { run, boundary, head, input } = asked, before = nameAct(boundary), ended = everHadGrant(run);
   const stop = { type: "stop", kind: "progress", boundary, level: "task", head, imposedBy: "arc", decision: run.facts.owedDecisions.length > 0,
-    reason: ended ? `The run of this Errand has ended, and no answer covers this ${before}. So the change gate that the run passed over is due now.` : `The change is complete, and its change gate comes before its ${before}.` } as const;
+    reason: ended ? `The run of this Errand has ended, and no answer covers ${boundary === "publish" ? "this change as it stands" : `this ${before}`}. So the change gate that the run passed over is due now.` : `The change is complete, and its change gate comes before its ${before}.` } as const;
   return ended ? logStop(asked, stop) : askUnlogged(asked, stop, `commit with ${(await readCommitCommand(input)).join(" ")}`);
 }
 
