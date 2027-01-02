@@ -389,7 +389,8 @@ export async function writeHostedBoundary(bin: string, headSha: string, baseSha:
   const dispatched = join(bin, "dispatched");
   const host = `#!/usr/bin/env node
 const args = process.argv.slice(2);
-if (args[0] === "pr" && args[1] === "list") console.log(${JSON.stringify(JSON.stringify([candidate]))});
+if (args[0] === "pr" && args[1] === "list") console.log(args.some(arg => arg.includes("isCrossRepository"))
+  ? ${JSON.stringify(JSON.stringify([{ ...candidate, isCrossRepository: false }]))} : ${JSON.stringify(JSON.stringify([candidate]))});
 else if (args[0] === "repo" && args[1] === "view") console.log(${JSON.stringify(JSON.stringify({ nameWithOwner: repository, defaultBranchRef: { name: baseRef } }))});
 else if (args[0] === "pr" && args[1] === "view" && args[2] === ${JSON.stringify(candidate.url)}) {
   console.log(${JSON.stringify(JSON.stringify({ ...candidate, isCrossRepository: false }))});

@@ -24,6 +24,8 @@ async function commitMore(f: ErrandFixture, d: ErrandSession, line: string): Pro
   return d.commit("fix: add the follow-up");
 }
 
+// the change is published in the run, which a push setting that nobody chose holds
+const PUSH_RELEASED = { commit: "manual", push: "on-workflow" };
 describe("the first review of a run", () => {
   it.each(["released", "held"] as const)("is launched with no ask after a %s commit, and logged by the launch it stored", async how => {
     const f = await fullErrand(), d = f.session(), generation = await handOver(d), log = runLog(f), parent = await f.head();
@@ -65,7 +67,7 @@ describe("the first review of a run", () => {
 
 describe("a pass past the cap", () => {
   it("stops the run with the whole ask, refuses until it is answered, and then goes ahead and counts", async () => {
-    const { f, d, log, generation } = await grantedErrand({ sources: ["codex-pr"], ceiling: 1 }), values = runReads(d, []), commit = commitsErrandFix(f, d);
+    const { f, d, log, generation } = await grantedErrand({ sources: ["codex-pr"], ceiling: 1, interlocks: PUSH_RELEASED }), values = runReads(d, []), commit = commitsErrandFix(f, d);
     const opened = await follow(d, await d.act("push"), { values, before: async result => result.state === "open" ? "stop" : undefined });
     const recorded = await follow(d, opened, { values, before: async result => {
       if (result.state === "requested") await f.reviewer.deliver(await f.head(), errandPath);
@@ -180,7 +182,7 @@ it("reads a fix and a moved base at the cap with no ask, and leaves the count as
 }, testTimeout);
 
 it("reads a fix on the pull request with no ask where the cap has a pass left, and that read adds to the count", async () => {
-  const { f, d, log } = await grantedErrand({ sources: ["codex-pr"], ceiling: 2 }), values = runReads(d, []), commit = commitsErrandFix(f, d);
+  const { f, d, log } = await grantedErrand({ sources: ["codex-pr"], ceiling: 2, interlocks: PUSH_RELEASED }), values = runReads(d, []), commit = commitsErrandFix(f, d);
   let delivered = 0;
   const opened = await follow(d, await d.act("push"), { values, before: async result => result.state === "open" ? "stop" : undefined });
   const recorded = await follow(d, opened, { values, before: async result => {

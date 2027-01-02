@@ -12,6 +12,7 @@ import { AutonomyBoundaryRequestSchema } from "../../src/lib/autonomy/boundary-r
 import { endErrandGrant } from "../../src/lib/autonomy/end.js";
 import { noteOnRun } from "../../src/lib/autonomy/note.js";
 import { AutonomyNoteRequestSchema } from "../../src/lib/autonomy/note-request.js";
+import { withGeneration } from "../../src/scripts/review-gate/core/run-fields.js";
 
 const [FIRST, SECOND, THIRD] = ["11111111", "22222222", "33333333"] as const, END = "0000000f";
 type Changes = Parameters<RunErrand["input"]>[1];
@@ -122,6 +123,15 @@ describe("a grant that releases nothing", { timeout: BOUNDARIES_MS }, () => {
     expect(back.report).toContain("Everything it was approved for is as it was");
     expect(await answer(errand, a, back, "resume")).toMatchObject({ outcome: "answered" });
     expect(told(await ask(errand, a, "commit"))).toMatchObject({ state: "continue" });
+  });
+  it("says what only the host showed where that suspended it, and that the run looks there again", async () => {
+    const errand = await runErrand(), { h: { a } } = errand, { id } = await errand.give(a), reason = "Pull request #7 is from a fork.";
+    await errand.add(a, FIRST, { ...ENTRIES.suspended, grant: id, coordinates: ["publication"], reason });
+    const stop = told(await ask(errand, a, "publish"));
+    expect(stop).toMatchObject({ state: "stop", stop: { kind: "suspension", reason: `The grant was suspended, and nobody has let the run go on since. ${reason}` }, written: [{ type: "stop" }] });
+    for (const part of [reason, "as far as this clone can see. Only the host shows a change request, and the run looks there again before it publishes.", "end the run and approve a new one"]) expect(stop.report).toContain(part);
+    expect(await answer(errand, a, stop, "resume")).toMatchObject({ outcome: "answered" });
+    expect(await errand.standing(a)).toMatchObject({ state: "in-force" });
   });
   it("is not suspended twice for a change that the log holds already, and a person's own setting is named as theirs", async () => {
     const errand = await runErrand(), { h: { a } } = errand, { id } = await errand.give(a);
@@ -377,6 +387,17 @@ describe("the publish boundary", { timeout: BOUNDARIES_MS }, () => {
     const before = await errand.stored(a);
     expect(told(await ask(errand, a, "publish", { result }))).toMatchObject({ state: "continue", stop: null, report: "", written: [], next: { command: { argv: result.continuation.argv, stdin: result.continuation.stdin }, generation: GIVEN } });
     expect(await errand.stored(a)).toEqual(before);
+  });
+  it("takes a result as a run prints it, and hands on the generation that it read itself", async () => {
+    const errand = await runErrand(), { h: { a }, head } = errand, bare = readyPush(head), printed = withGeneration(bare, "0a0b0c0d") as typeof bare;
+    await release(a);
+    const grant = await errand.give(a), command = { argv: bare.continuation.argv, stdin: bare.continuation.stdin };
+    expect(printed).toMatchObject({ autonomyGeneration: "0a0b0c0d", continuation: { stdin: { autonomyGeneration: "0a0b0c0d" } } });
+    expect(told(await ask(errand, a, "publish", { result: printed })).next).toMatchObject({ generation: GIVEN, command: { ...command, stdin: { ...command.stdin, autonomyGeneration: GIVEN } } });
+    await errand.add(a, END, { ...ENTRIES.ended, grant: grant.id });
+    await answer(errand, a, told(await ask(errand, a, "publish", { result: printed })), "approve");
+    const { next } = told(await ask(errand, a, "publish", { result: printed }));
+    expect([next.generation, next.command]).toEqual([null, command]);
   });
   it("holds it by the push setting with its own stop, and releases it once that is approved", async () => {
     const errand = await runErrand(), { h: { a }, head } = errand, result = readyPush(head);

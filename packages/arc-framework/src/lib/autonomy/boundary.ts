@@ -10,7 +10,7 @@ import { unreadRecordRemedy } from "../store/unread-record-remedy.js";
 import { checkReadAct, enterAutonomyAct, type ActAdmission } from "./act-check.js";
 import { describeHold, type ActRefusal, type AutonomyAct, type ReviewAct } from "./act-decision.js";
 import { readReadyMerge, readReadyPublication, type ActCommand, type MergeAccount, type ReadyMerge, type ResultRefusal } from "./boundary-act.js";
-import { composeBoundaryAsk, type AskFacts } from "./boundary-ask.js";
+import { composeBoundaryAsk, isAboutPublication, type AskFacts } from "./boundary-ask.js";
 import { coversMerge, coversPublication } from "./boundary-cover.js";
 import { refuseOpenText, type AutonomyBoundaryRequest } from "./boundary-request.js";
 import { approvesCommit, listHeldDecisions, planDecisionCommits, readCommitLine, type PlannedDecision } from "./commit-approval.js";
@@ -163,7 +163,7 @@ async function stopOnGrant(asked: Asked): Promise<BoundaryAnswer | "moved-on" | 
 /** the stop of a suspended grant, after the change that suspended it where the log does not hold that yet */
 function suspend({ boundary, head, run: { standing: { records: { grant } } } }: Asked, { changed, logged }: Extract<GrantState, { state: "suspended" }>): readonly [AutonomyStop, { before: readonly AutonomyEntry[] }] {
   const known = logged.flatMap(({ coordinates }) => coordinates), added = changed.filter(name => !known.includes(name));
-  const reason = changed.length === 0 ? "The grant was suspended, and nobody has let the run go on since."
+  const reason = changed.length === 0 ? ["The grant was suspended, and nobody has let the run go on since.", ...logged.filter(isAboutPublication).map(each => each.reason)].join(" ")
     : `The grant is suspended, since ${changed.length === 1 ? "this" : "these"} changed after it was given: ${changed.map(name => COORDINATE_NAMES[name]).join(", ")}.`;
   const byChoice = changed.length > 0 && changed.every(name => SUSPENDING_SETTINGS.some(setting => setting === name));
   return [{ type: "stop", kind: "suspension", boundary, reason, level: "merge-ready", head, imposedBy: byChoice ? "setting" : "arc", decision: true },
@@ -215,7 +215,7 @@ async function atPublish(asked: Asked): Answer {
   const checked = await checkAct(asked, { kind: "publish", target: { repository: ready.repository, base: settings["branch.base"].trim(), head } }, level);
   if (checked.outcome === "refused") return onRefusal(asked, checked, level);
   // the command that opens the change request logs the act itself
-  return goOn(asked, { command: ready.command, by: checked.released,
+  return goOn(asked, { command: carryGeneration(ready.command, checked.released), by: checked.released,
     text: `The publication of ${head} is released, with the push that the command asks for first. Write the change request's title and body to files, put their paths where the command has placeholders, and give it the JSON beside it on stdin.` });
 }
 
@@ -243,6 +243,11 @@ async function askMerge(asked: Asked, { request, command, account }: ReadyMerge)
 }
 
 type Released = ActAdmission["released"];
+/** hand the generation on in the command's own request, where a grant released the act */
+function carryGeneration({ argv, stdin }: ActCommand, by: Released): ActCommand {
+  return { argv, stdin: by.by === "person" ? stdin : { ...stdin as object, autonomyGeneration: by.generation } };
+}
+
 function checkAct<Act extends Exclude<AutonomyAct, ReviewAct>>({ run: { errand, standing }, input: { store, checkoutRoot, exec, identity }, boundary }: Asked, act: Act, settings: LevelRuleFacts): Promise<ActAdmission<Act> | ActRefusal> {
   return checkReadAct({ store, checkoutRoot, exec, identity, owner: errand.owner },
     { act, namedBy: `arc autonomy boundary ${boundary}`, generation: standing.release?.generation ?? null, approval: null }, { standing, settings });

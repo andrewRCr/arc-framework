@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { ReleaseRoute } from "../../lib/release/routing.js";
 import { SpineRemedySchema, spineRemedy, type SpineRemedy } from "../integration/spine-refusal.js";
 import { GitObjectIdSchema } from "./core/gate-contract-v2-schema.js";
+import { AutonomyGenerationShape, ReviewBreakOutShape, type ReviewBreakOut } from "./core/run-fields.js";
 import {
   ChangeRequestCandidateSchema, ChangeRequestTargetRefSchema, type ChangeRequestCandidate, type ChangeRequestResolveResult,
   type ChangeRequestTargetRef,
@@ -27,6 +28,10 @@ export type ChangeRequestOpenCliInput = z.infer<typeof ChangeRequestOpenCliInput
 const BlockedReasonSchema = z.enum([
   "invalid-input", "publication-owed", "vehicle-unsupported", "lock-blocked", "ambiguous", "base-mismatch", "head-mismatch",
   "merged-stale-head", "host-failure", "unconfirmed", "draft-unconfirmed",
+  // the Errand's run holds the publication, and its boundary asks the person
+  "autonomy-refused",
+  // a run has lost the reader that was to review the change before it is published
+  "review-after-publication",
 ]);
 type BlockedReason = z.infer<typeof BlockedReasonSchema>;
 
@@ -42,6 +47,7 @@ const base = {
   schemaVersion: z.literal(1),
   mode: z.literal(CHANGE_REQUEST_OPEN_MODE),
   targetRef: ChangeRequestTargetRefSchema,
+  ...AutonomyGenerationShape,
 };
 
 export const ChangeRequestOpenResultSchema = z.union([
@@ -61,7 +67,7 @@ export const ChangeRequestOpenResultSchema = z.union([
   }),
   z.strictObject({
     ...base, state: z.literal("closure-open"), nextAction: z.literal("finish-review"), reason: z.string().min(1),
-    closure: ReviewClosureSchema, remedy: SpineRemedySchema,
+    closure: ReviewClosureSchema, remedy: SpineRemedySchema, ...ReviewBreakOutShape,
   }),
   z.strictObject({
     ...base, targetRef: ChangeRequestTargetRefSchema.nullable(), state: z.literal("blocked"), nextAction: z.literal("stop"),
@@ -70,13 +76,16 @@ export const ChangeRequestOpenResultSchema = z.union([
     observed: ObservedRequestSchema.optional(),
     remedy: SpineRemedySchema,
     retry: SpineRemedySchema.optional(),
+    ...ReviewBreakOutShape,
   }),
 ]);
 export type ChangeRequestOpenResult = z.infer<typeof ChangeRequestOpenResultSchema>;
 
 /** the vehicle's closure and comparison at the tip observed now */
 export type ChangeRequestOpenClosure =
-  | { kind: "open"; closure: ReviewClosure; remedy: string }
+  | { kind: "open"; closure: ReviewClosure; remedy: string; /** the stop this made on the Errand's run */ breakOut?: ReviewBreakOut }
+  /** review is closed, and the run stops all the same, since the change would be published before its first review */
+  | { kind: "unreviewed"; detail: string; breakOut: ReviewBreakOut; remedy: SpineRemedy }
   | { kind: "ready"; closure?: ReviewClosure; reservedSources?: readonly string[] };
 
 /** host and vehicle boundaries the verb acts through */
@@ -89,6 +98,10 @@ export interface ChangeRequestOpenPort {
   /** mark a reused draft ready for review; a vehicle whose publication puts its request before people supplies it */
   markReady?(candidate: ChangeRequestCandidate): Promise<void>;
   readMergeLock(): Promise<MergeLockResolveEnvelope>;
+  /** log the publication on the Errand's run before a request is opened or reopened, or throw the stop that holds it */
+  enterPublication?(): Promise<void>;
+  /** keep an open request as the one the Errand's run publishes to, as soon as a lookup shows it */
+  keepRequest?(candidate: ChangeRequestCandidate): Promise<void>;
   create(request: { draft: boolean }): Promise<void>;
   reopen(candidate: ChangeRequestCandidate): Promise<void>;
   convertToDraft(candidate: ChangeRequestCandidate): Promise<void>;
@@ -143,7 +156,7 @@ function retry(context: Context, invariant: string): SpineRemedy {
 
 /** a stop that names what was seen and a remedy that works */
 export function blockedOpen(targetRef: ChangeRequestTargetRef | null, reason: BlockedReason, detail: string, remedy: SpineRemedy,
-  extra: Partial<Pick<Extract<ChangeRequestOpenResult, { state: "blocked" }>, "candidates" | "observed" | "retry">> = {}):
+  extra: Partial<Pick<Extract<ChangeRequestOpenResult, { state: "blocked" }>, "candidates" | "observed" | "retry" | "breakOut">> = {}):
   ChangeRequestOpenResult {
   return { schemaVersion: 1, mode: CHANGE_REQUEST_OPEN_MODE, targetRef, state: "blocked", nextAction: "stop", reason, detail,
     ...extra, remedy };
@@ -196,6 +209,7 @@ async function settledByLookup(context: Context, resolution: ChangeRequestResolv
   if (resolution.state === "open") {
     // a request kept open, as a draft, after its publication was withdrawn is not this head's publication
     if (!published) await context.port.requirePublished?.();
+    await context.port.keepRequest?.(resolution.candidate);
     const observed = await context.port.view(resolution.candidate);
     const reuseResult = observed.isDraft
       ? await readyReusedDraft(context, resolution.candidate)
@@ -234,6 +248,10 @@ export async function openChangeRequest(request: ChangeRequestOpenRequest, port:
 async function openAfterClosure(context: Context): Promise<ChangeRequestOpenResult> {
   const closure = await context.port.readClosure();
   if (closure.kind === "open") return closureOpen(context, closure);
+  if (closure.kind === "unreviewed") {
+    const { detail, remedy, breakOut } = closure;
+    return blockedOpen(context.targetRef, "review-after-publication", detail, remedy, { breakOut });
+  }
   const exact = await context.port.resolve(true);
   if (exact.state === "blocked" && exact.reason === "head-mismatch") return pushRequired(context, closure);
   if (exact.state !== "none" && exact.state !== "closed-unmerged") {
@@ -249,7 +267,8 @@ function closureOpen(context: Context, closure: Extract<ChangeRequestOpenClosure
   const reason = "Review closure remains open.";
   return { schemaVersion: 1, mode: CHANGE_REQUEST_OPEN_MODE, targetRef: context.targetRef, state: "closure-open",
     nextAction: "finish-review", reason, closure: closure.closure,
-    remedy: spineRemedy(reason, closure.remedy, context.request.argv, context.request.stdin) };
+    remedy: spineRemedy(reason, closure.remedy, context.request.argv, context.request.stdin),
+    ...(closure.breakOut === undefined ? {} : { breakOut: closure.breakOut }) };
 }
 
 function pushRequired(context: Context, closure: Extract<ChangeRequestOpenClosure, { kind: "ready" }>): ChangeRequestOpenResult {
@@ -275,12 +294,14 @@ function lockBlocked(context: Context, lock: Extract<MergeLockResolveEnvelope, {
 
 async function createRequest(context: Context, facts: { draft: boolean; reservedSources?: readonly string[] }):
   Promise<ChangeRequestOpenResult> {
+  await context.port.enterPublication?.();
   const failure = await attempt(() => context.port.create({ draft: facts.draft }));
   return confirmOpened(context, { ...facts, effect: "created", failure });
 }
 
 async function reopenRequest(context: Context, candidate: ChangeRequestCandidate,
   facts: { draft: boolean; reservedSources?: readonly string[] }): Promise<ChangeRequestOpenResult> {
+  await context.port.enterPublication?.();
   const reopenFailure = await attempt(() => context.port.reopen(candidate));
   const conversion = reopenFailure === undefined && facts.draft
     ? await attempt(() => context.port.convertToDraft(candidate)) : undefined;
@@ -327,6 +348,7 @@ async function confirmOpened(context: Context, facts: WriteFacts): Promise<Chang
   const seen = await context.port.resolve(true);
   if (seen.state === "blocked") return unconfirmed(context, facts, seen);
   if (seen.state !== "open") return await settledByLookup(context, seen) ?? unconfirmed(context, facts, seen);
+  await context.port.keepRequest?.(seen.candidate);
   const observed = await context.port.view(seen.candidate);
   if (facts.draft && !(observed.state === "OPEN" && observed.isDraft)) {
     return draftUnconfirmed(context, seen.candidate, observed, facts.failure, "draft");

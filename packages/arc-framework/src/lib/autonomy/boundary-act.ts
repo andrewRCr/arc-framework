@@ -1,6 +1,7 @@
 /** the act that a boundary is asked for, read from the one result review gives once that act is ready. nothing here asks the host */
 import type { z } from "zod";
 import { ErrandMergeRequestSchema } from "../../scripts/integration/errand-merge.js";
+import { withoutGeneration, withoutPrintedGeneration } from "../../scripts/review-gate/core/run-fields.js";
 import { mergeMethodResolveArgv } from "../../scripts/review-gate/merge-method.js";
 import { ReviewResolveCommandEnvelopeSchema } from "../../scripts/review-gate/review-resolve-envelope.js";
 import type { AutonomyStop } from "../store/kinds/autonomy-log/index.js";
@@ -49,7 +50,8 @@ function refuseResult(act: Act, reason: ResultRefusal["reason"], condition: stri
 
 /** take a result that is ready for the act, at the head the checkout is at */
 function readReady(given: AutonomyBoundaryRequest["result"], act: Act, head: string): ReadyResult | ResultRefusal {
-  const parsed = ReviewResolveCommandEnvelopeSchema.safeParse(given), name = act === "push" ? "publication" : "merge";
+  // a result printed in a run has the generation beside what its own schema knows
+  const parsed = ReviewResolveCommandEnvelopeSchema.safeParse(given === undefined ? given : withoutPrintedGeneration(given)), name = act === "push" ? "publication" : "merge";
   if (!parsed.success || parsed.data.state !== "act-ready" || parsed.data.errandAct !== act) {
     return refuseResult(act, "result-needed", `This boundary takes the act-ready result of the ${name}, and ${given === undefined ? "none" : "another one"} came with the call.`);
   }
@@ -57,7 +59,8 @@ function readReady(given: AutonomyBoundaryRequest["result"], act: Act, head: str
     : refuseResult(act, "result-for-another-head", `The result is for the head ${parsed.data.headSha}, and this checkout is at ${head}.`);
 }
 
-function commandOf({ continuation: { argv, stdin } }: ReadyResult): ActCommand { return { argv, ...stdin === undefined ? {} : { stdin } }; }
+/** the command as its result printed it, without the generation that result read, since the run can have another by now */
+function commandOf({ continuation: { argv, stdin } }: ReadyResult): ActCommand { return { argv, ...stdin === undefined ? {} : { stdin: withoutGeneration(stdin) } }; }
 
 /** read the publication that review found ready, or say which command gives one */
 export function readReadyPublication(given: AutonomyBoundaryRequest["result"], head: string): ReadyPublication | ResultRefusal {

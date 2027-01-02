@@ -1,13 +1,13 @@
 /** open an Errand's and a singleton's change request through the verb each route names */
-import { execFileSync } from "node:child_process";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { delimiter, join } from "node:path";
+import { mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { expect, it, onTestFinished } from "vitest";
 import { STANDARD_REVIEW_RUBRIC_IDENTITY } from "../../src/scripts/review-gate/policy/standard-review.js";
 import { verificationTaskList } from "../fixtures/verification-task.js";
 import { identity, seedHostedErrand, slug as errandSlug, branch as errandBranch } from "../helpers/hosted-admission-e2e.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { setupWorktreeSiblings } from "../helpers/multi-clone.js";
+import { installPullRequestHost } from "../helpers/pull-request-host.js";
 import { attestRead, prepareRead, readResult } from "../helpers/review-closure-e2e.js";
 import { launchSizing, localPrepareRequest } from "../helpers/review-protocol.js";
 import { seedProjectIdentity } from "../helpers/store/seed-store.js";
@@ -22,89 +22,6 @@ const caseLimit = process.platform === "win32" ? 600_000 : 300_000;
 const cliLimit = process.platform === "win32" ? 120_000 : 40_000;
 const standardReview = { obligation: "required", reasons: ["sensitive-change-set"], count: 1, retrigger: "full-final",
   rubricVersion: STANDARD_REVIEW_RUBRIC_IDENTITY.version, rubricDigest: STANDARD_REVIEW_RUBRIC_IDENTITY.digest };
-
-/** a GitHub double that keeps its pull requests in a file and reads heads from the real remote */
-async function installHost(bin: string, origin: string) {
-  await mkdir(bin, { recursive: true });
-  const pulls = join(bin, "pulls.json");
-  const faults = join(bin, "faults.json");
-  await writeFile(pulls, "[]");
-  await writeFile(faults, "[]");
-  const script = `#!/usr/bin/env node
-const fs = require("node:fs");
-const { execFileSync } = require("node:child_process");
-const args = process.argv.slice(2);
-const option = name => args.includes(name) ? args[args.indexOf(name) + 1] : undefined;
-const pulls = JSON.parse(fs.readFileSync(${JSON.stringify(pulls)}, "utf8"));
-const faults = JSON.parse(fs.readFileSync(${JSON.stringify(faults)}, "utf8"));
-const save = () => fs.writeFileSync(${JSON.stringify(pulls)}, JSON.stringify(pulls));
-const tip = ref => { try { return execFileSync("git", ["--git-dir", ${JSON.stringify(origin)}, "rev-parse", "--verify", "refs/heads/" + ref],
-  { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch { return null; } };
-const live = pull => pull.state === "OPEN" ? { ...pull, headRefOid: tip(pull.headRefName) ?? pull.headRefOid } : pull;
-const pick = (pull, keys) => Object.fromEntries(keys.map(key => [key, live(pull)[key]]));
-const find = () => {
-  const pull = pulls.find(entry => entry.number === Number(args.slice(2).find(value => /^[0-9]+$/.test(value))));
-  if (!pull) process.exit(1);
-  return pull;
-};
-if (faults.includes("down")) { console.error("HTTP 503: Service Unavailable (https://api.github.com/graphql)"); process.exit(1); }
-if (args[0] === "pr" && option("--repo") === undefined && ["view", "close", "ready"].includes(args[1])) {
-  // reopen names the request by its branch, as gh resolves it from the checkout's repository
-  const pull = pulls.filter(entry => entry.headRefName === args[2]).at(-1);
-  if (!pull) { console.error("no pull requests found for branch " + args[2]); process.exit(1); }
-  if (args[1] === "view") console.log(JSON.stringify(pick(pull, option("--json").split(","))));
-  else if (args[1] === "close" && faults.includes("close-lost")) { console.error("connection reset by peer"); process.exit(1); }
-  else if (args[1] === "close") { pull.state = "CLOSED"; save(); }
-  else if (args.includes("--undo")) { pull.isDraft = true; save(); }
-  else { console.error("Unexpected gh arguments:", ...args); process.exit(1); }
-  process.exit(0);
-}
-if (args[0] !== "pr" || option("--repo") !== ${JSON.stringify(repository)}) {
-  console.error("Unexpected gh arguments:", ...args); process.exit(1);
-}
-if (args[1] === "list") {
-  const keys = option("--json").split(",");
-  const matches = pulls.map(live).filter(pull => option("--head") !== undefined ? pull.headRefName === option("--head")
-    : pull.headRefOid === option("--search"));
-  console.log(JSON.stringify(matches.map(pull => pick(pull, keys))));
-} else if (args[1] === "create") {
-  const head = tip(option("--head"));
-  if (head === null) { console.error("head branch not found"); process.exit(1); }
-  const number = 42 + pulls.length;
-  pulls.push({ number, url: "https://github.com/${repository}/pull/" + number, state: "OPEN", baseRefName: option("--base"),
-    headRefName: option("--head"), headRefOid: head, isDraft: args.includes("--draft"), title: option("--title"),
-    body: fs.readFileSync(option("--body-file"), "utf8") });
-  save();
-  console.log("https://github.com/${repository}/pull/" + number);
-} else if (args[1] === "reopen") {
-  find().state = "OPEN"; save();
-} else if (args[1] === "ready" && args.includes("--undo")) {
-  if (faults.includes("convert")) { console.error("GraphQL: conversion refused"); process.exit(1); }
-  find().isDraft = true; save();
-} else if (args[1] === "ready") {
-  if (faults.includes("ready")) { console.error("GraphQL: ready for review refused"); process.exit(1); }
-  find().isDraft = false; save();
-} else if (args[1] === "view") {
-  console.log(JSON.stringify(pick(find(), option("--json").split(","))));
-} else { console.error("Unexpected gh arguments:", ...args); process.exit(1); }
-`;
-  await writeFile(join(bin, "gh"), script, { mode: 0o755 });
-  await writeFile(join(bin, "gh.cjs"), script);
-  if (process.platform === "win32") await writeFile(join(bin, "gh.cmd"), `@"${process.execPath}" "%~dp0gh.cjs" %*\r\n`);
-  return {
-    env: { PATH: `${bin}${delimiter}${process.env.PATH ?? ""}`, GIT_TERMINAL_PROMPT: "0", FORCE_COLOR: undefined },
-    pulls: async () => JSON.parse(await readFile(pulls, "utf8")) as {
-      number: number; state: string; isDraft: boolean; title: string; body: string;
-    }[],
-    /** close a request that its lock release had already marked ready */
-    closeReady: async (number: number) => {
-      const all = JSON.parse(await readFile(pulls, "utf8")) as { number: number; state: string }[];
-      await writeFile(pulls, JSON.stringify(all.map(pull => pull.number === number ? { ...pull, state: "CLOSED", isDraft: false } : pull)));
-    },
-    fault: (names: string[]) => writeFile(faults, JSON.stringify(names)),
-    gh: (argv: readonly string[]) => execFileSync(process.execPath, [join(bin, "gh.cjs"), ...argv], { encoding: "utf8" }),
-  };
-}
 
 async function checkout(kind: "errand" | "singleton", lock = "none", settings = "") {
   const slug = kind === "errand" ? errandSlug : singletonSlug;
@@ -136,7 +53,7 @@ async function checkout(kind: "errand" | "singleton", lock = "none", settings = 
   await run("commit", "-m", "Add the reviewed contribution");
   const head = await run("rev-parse", "HEAD");
   const location = join(primary, ".git", "opening-host");
-  const host = await installHost(location, origin);
+  const host = await installPullRequestHost(location, { origin, repository });
   const title = join(location, "title.txt");
   const body = join(location, "body.txt");
   const cli = (args: string[], input?: unknown) => {

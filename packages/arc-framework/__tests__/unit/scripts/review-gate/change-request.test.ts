@@ -3,9 +3,12 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  ChangeRequestResolveResultSchema,
   resolveChangeRequest,
   resolveLocalChangeRequest,
+  resolveOwnChangeRequest,
   type ChangeRequestResolutionPort,
+  type ListedChangeRequest,
 } from "../../../../src/scripts/review-gate/change-request.js";
 
 const headRef = "feat/exact-head";
@@ -34,6 +37,45 @@ function port(overrides: Partial<ChangeRequestResolutionPort> = {}): ChangeReque
     ...overrides,
   };
 }
+
+describe("the request a branch opened itself", () => {
+  const own = (overrides: Record<string, unknown> = {}): ListedChangeRequest => ({ ...candidate(overrides), isCrossRepository: false });
+  const fork = (overrides: Record<string, unknown> = {}): ListedChangeRequest => ({ ...candidate({ number: 7, url: "https://github.com/owner/repo/pull/7", ...overrides }), isCrossRepository: true });
+  const plain = ({ isCrossRepository, ...shown }: ListedChangeRequest) => { void isCrossRepository; return shown; };
+  const resolveAt = (byHead: readonly ListedChangeRequest[], bySha: readonly ListedChangeRequest[] = [], input = {}) =>
+    resolveOwnChangeRequest({ ...request, ...input }, { ...port(), listByHead: async () => byHead, searchByHeadSha: async () => bySha });
+  const states = ["OPEN", "CLOSED", "MERGED"] as const;
+
+  it.each([["an open one", [own()], "open"], ["a closed one", [own({ state: "CLOSED" })], "closed-unmerged"], ["none", [], "none"],
+    ["one for another base", [own({ baseRefName: "release" })], "blocked"]] as const)("is resolved as any other lookup does where the host shows %s", async (_what, listed, state) => {
+    const { resolution, others } = await resolveAt(listed);
+    expect(others).toEqual([]);
+    expect(resolution).toEqual(await resolveChangeRequest(request, port({ listByHead: async () => listed.map(plain) })));
+    expect(resolution.state).toBe(state);
+  });
+
+  it.each(states)("is never another repository's %s one of the same branch name, alone or beside its own", async state => {
+    const other = fork({ state }), shown = plain(other);
+    expect(await resolveAt([other])).toMatchObject({ others: [shown], resolution: { state: "ambiguous", nextAction: "stop", candidates: [shown] } });
+    const both = await resolveAt([own(), other]);
+    expect(both).toMatchObject({ others: [shown], resolution: { state: "ambiguous", candidates: [{ number: 42 }, { number: 7 }] } });
+    expect(ChangeRequestResolveResultSchema.safeParse(both.resolution).success).toBe(true);
+    expect(await resolveAt([], [other])).toMatchObject({ others: [shown], resolution: { state: "ambiguous" } });
+  });
+
+  it("is not held up by another repository's request into a base this change does not go to, or from another branch", async () => {
+    const elsewhere = fork({ baseRefName: "release" });
+    expect(await resolveAt([elsewhere])).toMatchObject({ others: [], resolution: { state: "none" } });
+    expect(await resolveAt([elsewhere, own()])).toMatchObject({ others: [], resolution: { state: "open", candidate: { number: 42 } } });
+    expect(await resolveAt([elsewhere], [], { acceptableBaseRefs: ["release"] })).toMatchObject({ others: [{ number: 7 }] });
+    expect(await resolveAt([], [fork({ headRefName: "feat/other" })])).toMatchObject({ others: [], resolution: { state: "none" } });
+  });
+
+  it("says nothing of another repository where the host failed partway", async () => {
+    const failing = { ...port(), listByHead: async () => [fork()], searchByHeadSha: async () => { throw new Error("HTTP 503"); } };
+    expect(await resolveOwnChangeRequest(request, failing)).toMatchObject({ others: [], resolution: { state: "blocked", reason: "host-failure" } });
+  });
+});
 
 describe("exact-head change-request resolution", () => {
   it("permits creation when the host has no candidate and names the verb that opens it", async () => {

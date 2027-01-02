@@ -25,6 +25,18 @@ export interface ChangeRequestResolutionPort {
   isAncestor(ancestor: string, descendant: string): Promise<boolean>;
 }
 
+/** a request as the host lists it, with whether its head is in another repository than the one it was asked about */
+export interface ListedChangeRequest extends ChangeRequestCandidate { readonly isCrossRepository: boolean }
+
+/**
+ * the observations of a command that takes a request as its branch's own, or opens one. a branch's name alone doesn't say
+ * whose it is, since a fork can have one of the same name. a command that only reads a request may be after a fork's
+ */
+export interface OwnChangeRequestResolutionPort extends ChangeRequestResolutionPort {
+  listByHead(repository: string, headRef: string): Promise<readonly ListedChangeRequest[]>;
+  searchByHeadSha(repository: string, headSha: string): Promise<readonly ListedChangeRequest[]>;
+}
+
 type HeadRefs = Awaited<ReturnType<ChangeRequestResolutionPort["readHeadRef"]>>;
 
 /** the branch and request observations needed by a local reader */
@@ -375,6 +387,40 @@ export async function resolveChangeRequest(
       detail: error instanceof Error ? error.message : String(error),
     };
   }
+}
+
+/** what the host shows for a branch: its own request, and each one from another repository that stands beside it */
+export interface OwnRequestResolution {
+  readonly resolution: ChangeRequestResolveResult;
+  /** the requests from a branch of the same name elsewhere, into a base this change goes to. none is ever the branch's own */
+  readonly others: readonly ChangeRequestCandidate[];
+}
+
+/**
+ * resolve the request that a branch of this repository opened. where a request from another repository has the same branch
+ * name and goes to the same base, the head can't choose between them, whatever state that one is in
+ */
+export async function resolveOwnChangeRequest(input: ChangeRequestResolveInput, port: OwnChangeRequestResolutionPort): Promise<OwnRequestResolution> {
+  const seen = new Map<number, ListedChangeRequest>();
+  const keepOwn = (listed: readonly ListedChangeRequest[]): ChangeRequestCandidate[] => {
+    for (const each of listed) seen.set(each.number, each);
+    return listed.filter(({ isCrossRepository }) => !isCrossRepository).map(withoutOrigin);
+  };
+  const resolution = await resolveChangeRequest(input, { ...port,
+    listByHead: async (repository, headRef) => keepOwn(await port.listByHead(repository, headRef)),
+    searchByHeadSha: async (repository, headSha) => keepOwn(await port.searchByHeadSha(repository, headSha)) });
+  const bases = [input.baseRef, ...input.acceptableBaseRefs ?? []];
+  const beside = [...seen.values()].filter(({ headRefName, baseRefName }) => headRefName === input.headRef && bases.includes(baseRefName));
+  const others = beside.filter(({ isCrossRepository }) => isCrossRepository).map(withoutOrigin), { targetRef } = resolution;
+  // a listing that failed halfway says nothing of the whole
+  if (others.length === 0 || targetRef === null || (resolution.state === "blocked" && resolution.reason === "host-failure")) return { resolution, others: [] };
+  return { others, resolution: { schemaVersion: 1, mode: "review-change-request-resolve", targetRef, state: "ambiguous", nextAction: "stop",
+    candidates: beside.map(withoutOrigin) } };
+}
+
+function withoutOrigin({ isCrossRepository, ...candidate }: ListedChangeRequest): ChangeRequestCandidate {
+  void isCrossRepository;
+  return candidate;
 }
 
 type LocalRequestResolution = {

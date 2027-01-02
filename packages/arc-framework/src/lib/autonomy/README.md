@@ -115,6 +115,14 @@ command. The cap on complete passes is applied there and nowhere else, and it ho
 `run-break-out.ts` logs a stop where review's own answer asks for a person, with the code that
 `arc autonomy note --break-out` uses.
 
+`publication.ts` keeps the change request that a run opened as the grant's own, which changes neither its ID nor its
+generation. It also logs the suspension where the host shows another request. No record in a clone holds that, so only a
+command that has asked the host can find it.
+
+A command that publishes logs the act before it asks the host to open anything. The number follows in the next write to
+the records, or in the same one where the request was open already. `publish-act.ts` in the review gate binds both to
+the command.
+
 `boundary.ts` answers a session at `commit`, `publish` and `merge`: go on, stop for a person, or break out. It asks the
 log first, then the grant, then the one check every acting command makes, and nothing of the host. A stop is composed
 before it is logged and logged before it is returned. Where a record changed before its write, all of it is read and

@@ -116,7 +116,7 @@ export function refuseTooLong(condition: string, texts: Texts, errand: HeldErran
  * @param action - what the caller is doing, for the record's history
  */
 export async function writeRunLog({ store }: RunLogInput, { errand, standing: { records } }: OpenRunLog, { log, grant = null }: { readonly log: string; readonly grant?: AutonomyGrant | null },
-  action: "note" | "answer" | "boundary"): Promise<"written" | MovedOn | RunRefusal> {
+  action: "note" | "answer" | "boundary" | "publish"): Promise<"written" | MovedOn | RunRefusal> {
   const written = await replaceAutonomyGrant(store, errand.owner, { grant, log, standing: records }, { verb: `autonomy-${action}`, lifecycleAction: action });
   return written.status === "refused" ? refuseForStore(written.refusal, errand) : written.status;
 }

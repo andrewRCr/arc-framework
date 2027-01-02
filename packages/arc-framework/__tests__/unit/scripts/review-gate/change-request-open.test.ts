@@ -309,6 +309,53 @@ describe("opening a change request", () => {
       reservedSources: ["coderabbit"], continuation: { argv: expect.arrayContaining(["--source", "coderabbit"]) } });
   });
 
+  describe("for an Errand's run", () => {
+    const run = (fixture: ReturnType<typeof host>, stops: { enter?: boolean; keep?: boolean } = {}) => ({ ...fixture.port,
+      enterPublication: async () => {
+        if (stops.enter === true) throw new Error("The records changed.");
+        fixture.state.writes.push("enter");
+      },
+      keepRequest: async ({ number }: ChangeRequestCandidate) => {
+        if (stops.keep === true) throw new Error("The records changed.");
+        fixture.state.writes.push(`keep ${number}`);
+      } });
+    const openFor = async (port: Parameters<typeof openChangeRequest>[1]) => ChangeRequestOpenResultSchema.parse(await openChangeRequest(request, port));
+
+    it.each([["a create", [], ["enter", "create", "keep 41"]], ["a reopen", [pullAt({ state: "CLOSED" })], ["enter", "reopen 41", "keep 41"]], ["a request found open", [pullAt()], ["keep 41"]]] as const)(
+      "logs the publication before %s, and keeps the request once the lookup shows it", async (_what, pulls, steps) => {
+        const fixture = host({ pulls: [...pulls] });
+        expect(await openFor(run(fixture))).toMatchObject({ state: "open", candidate: { number: 41 } });
+        expect(fixture.state.writes).toEqual(steps);
+      });
+
+    it("asks the host to open nothing where the publication can't be logged, and says so where the request can't be kept", async () => {
+      for (const pulls of [[], [pullAt({ state: "CLOSED" })]]) {
+        const fixture = host({ pulls });
+        await expect(openFor(run(fixture, { enter: true }))).rejects.toThrow("The records changed.");
+        expect(fixture.state.writes).toEqual([]);
+      }
+      const opened = host();
+      await expect(openFor(run(opened, { keep: true }))).rejects.toThrow("The records changed.");
+      expect(opened.state.writes).toEqual(["enter", "create"]);
+    });
+
+    it.each([["a push still owed", { remote: null }, "push-required"], ["review still open", { closure: openClosure }, "closure-open"], ["a lock that can't be read", { lock: { state: "value", value: "sometimes" } }, "blocked"],
+      ["a request merged at the head", { pulls: [pullAt({ state: "MERGED" })] }, "merged-at-head"]] as const)("logs nothing for %s", async (_what, options, state) => {
+      const fixture = host(structuredClone(options) as Parameters<typeof host>[0]);
+      expect(await openFor(run(fixture))).toMatchObject({ state });
+      expect(fixture.state.writes).toEqual([]);
+    });
+
+    it("stops with the run's ask where the change would be published before its first review, and with what review still owes", async () => {
+      const breakOut = { entry: "11111111", ask: "**What stopped the run:** no reader." }, remedy = spineRemedy("No reader.", "Ask", ["arc", "review", "resolve", "-"], {});
+      const fixture = host({ closure: { kind: "unreviewed", detail: "No reader.", breakOut, remedy } });
+      expect(await openFor(run(fixture))).toMatchObject({ state: "blocked", nextAction: "stop", reason: "review-after-publication", detail: "No reader.", breakOut, remedy });
+      fixture.state.closure = { ...openClosure, breakOut };
+      expect(await openFor(run(fixture))).toMatchObject({ state: "closure-open", breakOut, remedy: { argv } });
+      expect(fixture.state.writes).toEqual([]);
+    });
+  });
+
   it("ignores another branch's merged request the head search returns while this branch's refs live, and opens at the later pushed tip", async () => {
     const merged = { number: 7, url: `https://github.com/${repository}/pull/7`, state: "MERGED" as const, baseRefName: "main",
       headRefName: "errand/source", headRefOid: olderSha };

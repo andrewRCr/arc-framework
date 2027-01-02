@@ -17,6 +17,8 @@ type LoggedReview = Extract<LoggedAct, { readonly kind: "review" }>;
 export type ReviewLaunchId = LoggedReview["target"]["launch"];
 /** a review as it is checked, with no target: its launch is stored, or found already stored, only after the check */
 export type ReviewAct = Omit<LoggedReview, "target"> & { readonly target?: never };
+/** a publication, whose target is a head and where it goes. its change request can have no number yet */
+export type PublishAct = Extract<LoggedAct, { readonly kind: "publish" }>;
 /** an act as it is checked. each one but a review brings its exact target */
 export type AutonomyAct = Exclude<LoggedAct, LoggedReview> | ReviewAct;
 

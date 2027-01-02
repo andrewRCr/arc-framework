@@ -101,6 +101,27 @@ describe("an act under a grant", () => {
     expect(await errand.acts(a)).toMatchObject([COMMIT, PUBLISH, baseMerge]);
   });
 
+  it("names a publication's open request in the grant with the entry, in one write and with no new generation, and leaves one it names already", async () => {
+    const errand = await errandToAct(), { h: { a }, check, write } = errand;
+    await errand.give(a);
+    const batch = vi.fn(a.store.batch), client = { ...a, store: { ...a.store, batch } };
+    const publish = async (changeRequest: number) => write(client, { admission: admitted(await check(client, PUBLISH)), changeRequest });
+    expect(await publish(42)).toMatchObject({ outcome: "entered" });
+    expect(batch).toHaveBeenCalledTimes(1);
+    const named = errand.given({ coordinates: { ...errand.given().coordinates, publication: { repository: "example/project", baseBranch: "main", changeRequest: 42 } } });
+    expect(JSON.parse(success(await a.store.read({ reference: errand.grant })).content)).toEqual(named);
+    expect(await errand.acts(a)).toMatchObject([PUBLISH]);
+    expect(await publish(43)).toMatchObject({ outcome: "entered" });
+    expect(JSON.parse(success(await a.store.read({ reference: errand.grant })).content)).toEqual(named);
+    expect(await errand.acts(a)).toMatchObject([PUBLISH, PUBLISH]);
+  });
+
+  it("names no request where the person's own approval released the publication", async () => {
+    const errand = await errandToAct(), { h: { a } } = errand;
+    expect(await errand.write(a, { admission: admitted(await errand.check(a, PUBLISH, { generation: null })), changeRequest: 42 })).toEqual({ outcome: "entered", act: null, approval: null });
+    expect([await errand.readLog(a), (await a.store.read({ reference: errand.grant })).status]).toEqual([null, "refused"]);
+  });
+
   it("brings its exact target to its check, but for a review, whose launch is known only at its entry", async () => {
     expectTypeOf<{ kind: "review" }>().toExtend<AutonomyAct>();
     expectTypeOf<{ kind: "review"; target: { launch: string } }>().not.toExtend<AutonomyAct>();
@@ -110,6 +131,9 @@ describe("an act under a grant", () => {
     // an act whose kind is not told apart could be either, and so is entered as neither
     expectTypeOf<{ admission: ActAdmission }>().not.toExtend<ActToEnter>();
     expectTypeOf<{ admission: ActAdmission; launch: string }>().not.toExtend<ActToEnter>();
+    // only a publication has a change request
+    expectTypeOf<{ admission: ActAdmission<typeof PUBLISH>; changeRequest: number }>().toExtend<ActToEnter>();
+    expectTypeOf<{ admission: ActAdmission<typeof COMMIT>; changeRequest: number }>().not.toExtend<ActToEnter>();
     const errand = await errandToAct(), { h: { a } } = errand;
     await errand.give(a);
     const review = admitted(await errand.check(a, REVIEW)), held = admitted(await errand.check(a, COMMIT));

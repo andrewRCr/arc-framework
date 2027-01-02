@@ -112,8 +112,8 @@ export async function fullErrand(options: { sources?: readonly string[]; ceiling
       const [merge] = await host.merges();
       return git(cwd, ["--git-dir", origin, "rev-parse", `${merge ?? ""}^2`]);
     },
-    /** a session of its own, in the Errand's checkout unless the case names one in another clone */
-    session: (at = cwd) => errandSession({ cwd: at, env, files, git: args => git(at, args), interlocks: options.interlocks }),
+    /** a session of its own, in the Errand's checkout and at its host unless the case names another of either */
+    session: (at = cwd, hostEnv: NodeJS.ProcessEnv = env) => errandSession({ cwd: at, env: hostEnv, files, git: args => git(at, args), interlocks: options.interlocks }),
   };
 }
 

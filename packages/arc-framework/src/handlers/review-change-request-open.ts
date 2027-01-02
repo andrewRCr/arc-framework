@@ -16,29 +16,33 @@ import { readStoredSubmissionBoundaryVersioned } from "../lib/store/kinds/review
 import { readLiveReviewVehicle } from "../lib/store/kinds/review/live-vehicle.js";
 import { spineRemedy, type SpineRemedy } from "../scripts/integration/spine-refusal.js";
 import {
-  changeRequestOpenArgv, resolveChangeRequest, type ChangeRequestCandidate, type ChangeRequestTargetRef,
+  changeRequestOpenArgv, resolveOwnChangeRequest, type ChangeRequestCandidate, type ChangeRequestTargetRef,
 } from "../scripts/review-gate/change-request.js";
 import {
   blockedOpen, ChangeRequestOpenCliInputSchema, ChangeRequestOpenResultSchema, openChangeRequest, type ChangeRequestOpenCliInput,
   type ChangeRequestOpenClosure, type ChangeRequestOpenRequest, type ChangeRequestOpenResult,
 } from "../scripts/review-gate/change-request-open.js";
-import { createGhChangeRequestOpenWrites, createGhChangeRequestResolutionPort } from "../scripts/review-gate/hosts/github/change-request.js";
+import { createGhChangeRequestOpenWrites, createGhOwnChangeRequestResolutionPort } from "../scripts/review-gate/hosts/github/change-request.js";
 import { readLocalReviewLiveContext } from "../scripts/review-gate/hosts/local/live-context.js";
 import { readMergeLockSetting } from "../scripts/review-gate/hosts/local/merge-lock-config.js";
 import { observeReviewBaseTip } from "../scripts/review-gate/hosts/local/repository-target.js";
+import { withGeneration, withoutGeneration, type ReviewBreakOut } from "../scripts/review-gate/core/run-fields.js";
 import { resolveMergeLock } from "../scripts/review-gate/merge-lock.js";
 import { StandardReviewPolicyCommandRequestSchema } from "../scripts/review-gate/policy/review-policy-driver.js";
 import { ReviewCommandReads } from "../scripts/review-gate/runtime/command-reads.js";
 import { requireErrandActReview, resolveErrandPushAct } from "../scripts/review-gate/runtime/errand-act-closure.js";
 import { createReviewInvocationResolver, resolveReviewInvocation, type ReviewInvocationContext } from "../scripts/review-gate/runtime/invocation.js";
+import { checkPublication } from "../scripts/review-gate/runtime/publish-act.js";
+import { ReviewRunRefusalError } from "../scripts/review-gate/runtime/review-act.js";
 import { readReviewLaunchHead } from "../scripts/review-gate/runtime/review-launch-source.js";
 import { readSingletonLandingClosure } from "../scripts/review-gate/runtime/review-closure.js";
+import { breakOutOfResolve } from "../scripts/review-gate/runtime/run-break-out.js";
 import { defaultReviewHandlerBoundary, requireReviewRepository } from "./review-handler.js";
 import { writeCommandResult } from "./command-result-reading.js";
 
 type ErrandRequest = z.infer<typeof StandardReviewPolicyCommandRequestSchema>;
 type Bound = ReviewInvocationContext & { cwd: string };
-type Vehicle = { kind: "errand"; request: ErrandRequest } | { kind: "singleton"; owner: OwnerIdentity };
+type Vehicle = { kind: "errand"; owner: OwnerIdentity | undefined; /** as review takes it, with no generation of a run in it */ request: ErrandRequest; generation: string | undefined } | { kind: "singleton"; owner: OwnerIdentity };
 
 /** the verb's input schema, keyed by its command-line sites */
 export const reviewChangeRequestOpenInputRegistration: CommandInputRegistration = {
@@ -124,7 +128,7 @@ async function readVehicle(bound: Bound, input: ChangeRequestOpenCliInput, reque
       openArgv(input, request !== undefined), request));
   }
   if (live.errandRecord !== undefined) {
-    if (request !== undefined) return { kind: "errand", request };
+    if (request !== undefined) return { kind: "errand", owner: live.workItem, request: withoutGeneration(request), generation: request.autonomyGeneration };
     const detail = "An Errand's change request opens with the Errand's review request.";
     return refuse("invalid-input", detail, spineRemedy(detail,
       "Pass the review request given to arc review resolve on stdin", openArgv(input, true)));
@@ -141,11 +145,19 @@ async function readVehicle(bound: Bound, input: ChangeRequestOpenCliInput, reque
   return { kind: "singleton", owner };
 }
 
-async function readErrandClosure(bound: Bound, request: ErrandRequest): Promise<ChangeRequestOpenClosure> {
-  const result = await resolveErrandPushAct({ ...bound, ...resolveReviewInvocation(bound, request) }, { ...request, errandAct: "push" });
+async function readErrandClosure(bound: Bound, request: ErrandRequest, commandReads: ReviewCommandReads): Promise<ChangeRequestOpenClosure> {
+  const push = { ...request, errandAct: "push" as const };
+  const result = await resolveErrandPushAct({ ...bound, ...resolveReviewInvocation(bound, request) }, push);
+  const { breakOut } = await breakOutOfResolve(commandReads, push, result) as { breakOut?: ReviewBreakOut };
   const blocker = result.closure.blockers[0];
   if (result.state === "closure-open" || blocker !== undefined) {
-    return { kind: "open", closure: result.closure, remedy: blocker?.remedy ?? "Finish the review the closure names." };
+    return { kind: "open", closure: result.closure, remedy: blocker?.remedy ?? "Finish the review the closure names.",
+      ...(breakOut === undefined ? {} : { breakOut }) };
+  }
+  if (breakOut !== undefined) {
+    const detail = "No local reader can make this change's first review, so it would be published before that review.";
+    return { kind: "unreviewed", detail, breakOut, remedy: spineRemedy(detail, "Show the person the ask in breakOut whole, and log their answer. "
+      + "Where they have it published first, name its reviewer as the invocation, then resolve the push again", ["arc", "review", "resolve", "-"], push) };
   }
   const deferred = "deferredSources" in result && Array.isArray(result.deferredSources) ? result.deferredSources : undefined;
   return { kind: "ready", closure: result.closure, ...(deferred === undefined ? {} : { reservedSources: deferred }) };
@@ -195,11 +207,12 @@ function followUp(vehicle: Vehicle) {
   };
 }
 
-async function workflowPush(bound: Bound): Promise<ChangeRequestOpenRequest["push"]> {
+/** how the branch is pushed. what holds a push holds the publication too, so a run that may publish may push, released or answered for */
+async function workflowPush(bound: Bound, released: boolean): Promise<ChangeRequestOpenRequest["push"]> {
   const [push, optedIn] = await Promise.all([resolvePushInterlock(bound), resolveReleaseOptedIn(bound)]);
   const { workflowPush: route } = resolveReleaseRouting({ pushInterlock: push.value, releaseOptedIn: optedIn.value === "true",
     commitInterlock: "manual" });
-  return { route, requiresApproval: push.value !== "on-workflow" };
+  return { route, requiresApproval: !released && push.value !== "on-workflow" };
 }
 
 async function openFromCheckout(root: string, input: ChangeRequestOpenCliInput, exec: GitExec, commandReads: ReviewCommandReads):
@@ -217,25 +230,36 @@ async function openFromCheckout(root: string, input: ChangeRequestOpenCliInput, 
   const vehicle = await readVehicle(bound, input, request);
   const baseRef = settings["branch.base"];
   const readBaseTip = observeReviewBaseTip({ ...bound, baseRef: baseRef.trim() });
-  const resolution = createGhChangeRequestResolutionPort(bound.exec, root);
-  const [repository, push] = await Promise.all([resolution.resolveRepository(), workflowPush(bound)]);
+  const resolution = createGhOwnChangeRequestResolutionPort(bound.exec, root);
+  const repository = await resolution.resolveRepository();
+  // the run is asked before the host is
+  const run = vehicle.kind === "singleton" ? null : await checkPublication({ ...bound, workItem: vehicle.owner },
+    { repository, base: baseRef.trim(), head: input.headSha }, vehicle.generation);
+  const push = await workflowPush(bound, run !== null);
   const { markReady, ...writes } = createGhChangeRequestOpenWrites(bound.exec, root, { repository, baseRef, headRef: input.headRef,
     title, bodyFile: input.bodyFile });
-  return openChangeRequest({ headRef: input.headRef, headSha: input.headSha, sources: input.source, argv, stdin: request, push,
-    followUp: followUp(vehicle) }, {
+  const result = await openChangeRequest({ headRef: input.headRef, headSha: input.headSha, sources: input.source, argv,
+    stdin: withoutGeneration(request), push, followUp: followUp(vehicle) }, {
     ...writes,
-    resolve: requireRemote => resolveChangeRequest({ headRef: input.headRef, headSha: input.headSha, baseRef, requireRemote },
-      { ...resolution, resolveRepository: () => Promise.resolve(repository) }),
-    readClosure: () => vehicle.kind === "errand" ? readErrandClosure(bound, vehicle.request) : readSingletonClosure(bound, vehicle.owner, input, readBaseTip),
+    resolve: async requireRemote => {
+      const shown = await resolveOwnChangeRequest({ headRef: input.headRef, headSha: input.headSha, baseRef, requireRemote },
+        { ...resolution, resolveRepository: () => Promise.resolve(repository) });
+      await run?.compare(shown);
+      return shown.resolution;
+    },
+    ...(run === null ? {} : { enterPublication: () => run.enter(), keepRequest: candidate => run.keep(candidate) }),
+    readClosure: () => vehicle.kind === "errand" ? readErrandClosure(bound, vehicle.request, commandReads) : readSingletonClosure(bound, vehicle.owner, input, readBaseTip),
     // a singleton's publication puts its request before people, so a draft it reuses is marked ready
     ...(vehicle.kind === "singleton"
       ? { requirePublished: async () => { await readSingletonPublication(bound, vehicle.owner, input); }, markReady } : {}),
     readMergeLock: () => resolveMergeLock({ schemaVersion: 1, treeRoot: root }, { readMergeLock: readMergeLockSetting }),
   });
+  return ChangeRequestOpenResultSchema.parse(withGeneration(result, run?.generation));
 }
 
 function failure(error: unknown, input: ChangeRequestOpenCliInput): ChangeRequestOpenResult {
   if (error instanceof OpenRefusal) return error.result;
+  if (error instanceof ReviewRunRefusalError) return blockedOpen(null, "autonomy-refused", error.message, error.remedy);
   const detail = error instanceof Error ? error.message : String(error);
   const remedy = typeof error === "object" && error !== null && "remedy" in error
     && typeof (error as { remedy?: { text?: unknown } }).remedy?.text === "string"

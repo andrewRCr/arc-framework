@@ -3,7 +3,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import type { GitExec } from "../../../../../../src/lib/git/exec.js";
-import { createGhChangeRequestResolutionPort } from "../../../../../../src/scripts/review-gate/hosts/github/change-request.js";
+import { createGhChangeRequestResolutionPort, createGhOwnChangeRequestResolutionPort } from "../../../../../../src/scripts/review-gate/hosts/github/change-request.js";
 import { scriptGitExec } from "../../../../../helpers/git-exec-fake.js";
 
 const head = "a".repeat(40);
@@ -151,6 +151,17 @@ describe("GitHub change-request port", () => {
         "--limit", "100", "--json", "number,url,state,baseRefName,headRefName,headRefOid",
       ], { cwd: "/repo" }],
     ]);
+  });
+
+  it("asks where each request's head is for a command that takes one as its own, and takes no answer without that", async () => {
+    const listed = { ...candidate, isCrossRepository: true }, exec = vi.fn<GitExec>(async () => ({ stdout: JSON.stringify([listed]) }));
+    const port = createGhOwnChangeRequestResolutionPort(exec, "/repo"), fields = "number,url,state,baseRefName,headRefName,headRefOid,isCrossRepository";
+    await expect(port.listByHead("owner/repo", "feat/example")).resolves.toEqual([listed]);
+    await expect(port.searchByHeadSha("owner/repo", head)).resolves.toEqual([listed]);
+    expect(exec.mock.calls.map(([, args]) => args)).toEqual([["--head", "feat/example"], ["--search", head]].map(filter =>
+      ["pr", "list", "--repo", "owner/repo", "--state", "all", ...filter, "--limit", "100", "--json", fields]));
+    const silent: GitExec = async () => ({ stdout: JSON.stringify([candidate]) });
+    await expect(createGhOwnChangeRequestResolutionPort(silent, "/repo").listByHead("owner/repo", "feat/example")).rejects.toThrow();
   });
 
   it("rejects malformed and schema-invalid host payloads", async () => {

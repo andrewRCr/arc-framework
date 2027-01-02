@@ -138,7 +138,7 @@ describe("a run left with a review pending, and resumed in another clone", () =>
   }, testTimeout);
 
   it("goes on there with the same hosted launch, under the generation it has there", async () => {
-    const { f, d, generation } = await grantedErrand({ sources: ["codex-pr"], ceiling: 1 });
+    const { f, d, generation } = await grantedErrand({ sources: ["codex-pr"], ceiling: 1, interlocks: { commit: "manual", push: "on-workflow" } });
     await follow(d, await d.act("push"), { values: runReads(d, []), before: async result => result.state === "requested" ? "stop" : undefined });
     const [stored] = await f.launches(), id = stored?.id, there = await takeToAnotherClone(f, d), log = runLog({ cwd: there.cwd, owner: f.owner });
     const found = await there.lane(undefined, {}, null, 42), moved = found.autonomyGeneration as string;

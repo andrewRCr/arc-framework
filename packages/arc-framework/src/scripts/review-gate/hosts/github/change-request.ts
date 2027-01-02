@@ -8,9 +8,11 @@ import {
   ChangeRequestCandidateSchema,
   type ChangeRequestCandidate,
   type LocalChangeRequestResolutionPort,
+  type OwnChangeRequestResolutionPort,
 } from "../../change-request.js";
 
 const LocalCandidateSchema = ChangeRequestCandidateSchema.extend({ isCrossRepository: z.boolean() });
+const LOCAL_CANDIDATE_FIELDS = Object.keys(LocalCandidateSchema.shape).join(",");
 
 function repositoryFromRemote(url: string): string {
   const https = /^(?:https?|ssh):\/\/(?:[^@/]+@)?[^/]+\/([^/]+\/[^/]+?)(?:\.git)?$/u.exec(url);
@@ -86,6 +88,16 @@ export function createGhChangeRequestResolutionPort(
       }
     },
   };
+}
+
+/** Build the same boundary for a command that takes a request as its branch's own, which asks where each one's head is. */
+export function createGhOwnChangeRequestResolutionPort(exec: GitExec, cwd: string): OwnChangeRequestResolutionPort {
+  const list = async (repository: string, ...filter: string[]) => LocalCandidateSchema.array().parse(JSON.parse((await exec("gh", [
+    "pr", "list", "--repo", repository, "--state", "all", ...filter, "--limit", "100", "--json", LOCAL_CANDIDATE_FIELDS,
+  ], { cwd })).stdout));
+  return { ...createGhChangeRequestResolutionPort(exec, cwd),
+    listByHead: (repository, headRef) => list(repository, "--head", headRef),
+    searchByHeadSha: (repository, headSha) => list(repository, "--search", headSha) };
 }
 
 const ObservedCandidateSchema = z.object({

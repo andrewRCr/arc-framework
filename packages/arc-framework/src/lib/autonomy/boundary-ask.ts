@@ -7,6 +7,7 @@ import { afterYes, composeBreakOut } from "./break-out.js";
 import { listHeldDecisions, planDecisionCommits } from "./commit-approval.js";
 import { COORDINATE_NAMES } from "./coordinates.js";
 import { decideAutonomyRelease, type SettingHold } from "./level-rule.js";
+import type { LoggedSuspension } from "./log-reading.js";
 import type { GrantState } from "./standing.js";
 import { asCode, asText, composeStopReport, shorten, type StopCheck, type StopFacts } from "./stop-report.js";
 
@@ -104,11 +105,16 @@ function describeReview({ sources, passCeiling }: ReviewTerms): string {
     + `At most ${asText(passCeiling)} complete passes are spent.`;
 }
 
+/** whether a logged suspension is about where the run publishes. what the host alone shows is in its reason, and no clone can compare it */
+export function isAboutPublication({ coordinates }: LoggedSuspension): boolean { return coordinates.includes("publication"); }
+
 /** ask what becomes of a grant that releases nothing, by what holds it now and not by what the stop first found */
 function askAboutGrant(state: GrantState): string[] {
   const END = "Or end the run, and the Errand goes on at the stops it has with no grant.";
   if (state.state === "suspended" && state.changed.length > 0) return [`Shall the run go on? It can, under the same grant, once what changed is put back: ${state.changed.map(name => COORDINATE_NAMES[name]).join(", ")}. `
     + "Or approve the run as things are now, and you are shown its whole text first.", END];
+  if (state.state === "suspended" && state.logged.some(isAboutPublication)) return ["Shall the run go on? Everything it was approved for is as it was, as far as this clone can see. Only the host shows a change request, and the run looks there again before it publishes. A yes lets it go on under the same grant, to the merge ask. "
+    + "To have another change request taken as this Errand's, end the run and approve a new one.", END];
   if (state.state === "suspended") return ["Shall the run go on? Everything it was approved for is as it was, so a yes lets it go on under the same grant, to the merge ask.", END];
   if (state.state === "in-conflict") return ["Shall the run go on? Two versions of its grant stand, so it takes a new approval, and you are shown the whole text first.", END];
   if (state.state === "unreadable") return ["Shall the run wait until ARC is updated here? If it can read the grant then, the run goes on. You can also approve a new run after that, or end this one now."];

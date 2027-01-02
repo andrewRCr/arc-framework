@@ -2,7 +2,9 @@
 import { join } from "node:path";
 import { expect } from "vitest";
 import { git } from "../e2e/helpers.js";
+import { AutonomyBoundaryResultSchema, type AutonomyBoundaryResult } from "../../src/lib/autonomy/boundary-result.js";
 import { recordReferences } from "../../src/lib/store/identity.js";
+import { AutonomyGrantSchema, writeAutonomyGrant, type AutonomyGrant } from "../../src/lib/store/kinds/autonomy/index.js";
 import { addAutonomyEntry, parseAutonomyLog, type AutonomyEntry } from "../../src/lib/store/kinds/autonomy-log/index.js";
 import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
 import { makeGitExec } from "./integration.js";
@@ -34,7 +36,7 @@ export async function takeToAnotherClone(f: ErrandFixture, d: ErrandSession): Pr
   const run = async (at: Pick<ErrandSession, "cli">, ...args: string[]) => {
     const ran = await at.cli([...args, "--json"]);
     expect(ran.exitCode, ran.stdout + ran.stderr).toBe(0);
-    return JSON.parse(ran.stdout) as Record<string, unknown>;
+    return ran.stdout;
   };
   await f.git("push", "origin", f.branch);
   await run(d, "errand", "leave", errandSlug, "--state", "paused");
@@ -46,7 +48,7 @@ export async function takeToAnotherClone(f: ErrandFixture, d: ErrandSession): Pr
   const there = f.session(other);
   await run(there, "store", "remote", "origin", "push");
   await run(there, "sync");
-  const { allocation } = await run(there, "errand", "materialize", errandSlug) as { allocation: { checkoutPath: string } };
+  const { allocation } = JSON.parse(await run(there, "errand", "materialize", errandSlug)) as { allocation: { checkoutPath: string } };
   return f.session(allocation.checkoutPath);
 }
 
@@ -63,6 +65,8 @@ export function runLog({ cwd, owner }: Pick<ErrandFixture, "cwd" | "owner">) {
     read, entries,
     /** the launch of each review the run logged, in order, with the generation it went ahead under */
     reviews: async () => (await entries()).flatMap(entry => entry.type === "act" && entry.kind === "review" ? [{ launch: entry.target.launch, generation: entry.generation }] : []),
+    /** each publication the run logged, in order, with what it was for and the generation it went ahead under */
+    publications: async () => (await entries()).flatMap(entry => entry.type === "act" && entry.kind === "publish" ? [{ target: entry.target, generation: entry.generation }] : []),
     stops: async () => (await entries()).flatMap(entry => entry.type === "stop" ? [entry] : []),
     /** log an entry that another command of the run would, and give its ID */
     async add(entry: AutonomyEntry): Promise<string> {
@@ -72,6 +76,28 @@ export function runLog({ cwd, owner }: Pick<ErrandFixture, "cwd" | "owner">) {
       return added.id;
     },
   };
+}
+
+/** an Errand's stored grant, and a way to put another in its place */
+export function storedGrant({ cwd, owner }: Pick<ErrandFixture, "cwd" | "owner">) {
+  const { store } = createReviewCompositionContext({ cwd, exec: makeGitExec(cwd), workItem: owner });
+  const reference = recordReferences["work-item/autonomy-grant"](owner);
+  return {
+    read: async (): Promise<AutonomyGrant> => {
+      const found = await store.read({ reference });
+      if (found.status !== "ok") throw new Error(JSON.stringify(found));
+      return AutonomyGrantSchema.parse(JSON.parse(found.result.content));
+    },
+    put: (grant: AutonomyGrant) => put(store, reference, writeAutonomyGrant(grant)),
+  };
+}
+
+/** ask a boundary as the session does, with the act-ready result it holds */
+export async function askBoundary(d: Pick<ErrandSession, "cli">, boundary: "commit" | "publish" | "merge", result?: Printed): Promise<AutonomyBoundaryResult & { outcome: "answered" }> {
+  const ran = await d.cli(["autonomy", "boundary", boundary, "-", "--json"], { schemaVersion: 1, ...result === undefined ? {} : { result } });
+  const answered = AutonomyBoundaryResultSchema.parse(JSON.parse(ran.stdout));
+  if (answered.outcome !== "answered") throw new Error(ran.stdout + ran.stderr);
+  return answered;
 }
 
 /** the person's word on a stop, as the session passes it on */

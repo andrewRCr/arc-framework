@@ -4,11 +4,12 @@ import type { CallerProvenance } from "../store/links.js";
 import { replaceAutonomyGrant, type StandingGrantRecords } from "../store/kinds/autonomy/index.js";
 import { addAutonomyEntry, type AutonomyEntry } from "../store/kinds/autonomy-log/index.js";
 import type { StoreRefusal } from "../store/refusal.js";
-import { refuseAct, refuseByGrant, settleAct, type ActRefusal, type ActRequest, type AutonomyAct, type CommitApproval, type LoggedAct, type ReviewAct,
+import { refuseAct, refuseByGrant, settleAct, type ActRefusal, type ActRequest, type AutonomyAct, type CommitApproval, type LoggedAct, type PublishAct, type ReviewAct,
   type ReviewLaunchId, type SettledAct } from "./act-decision.js";
 import { readCommitLine } from "./commit-approval.js";
 import { readLevelFacts } from "./level-facts.js";
 import { RELEASE_COMMANDS_ALWAYS_ON, type LevelRuleFacts } from "./level-rule.js";
+import { withChangeRequest } from "./publication.js";
 import { readAutonomyStanding, type AutonomyStandingInput, type ReadAutonomyStanding } from "./read-standing.js";
 
 const checkedAct: unique symbol = Symbol("CheckedAct");
@@ -29,11 +30,13 @@ export interface ActAdmission<Act extends AutonomyAct = AutonomyAct> {
 }
 
 /**
- * an admitted act as it is entered: a review with the launch that its command stored or found, and any other act as it was
- * checked. an admission whose kind is not told apart is neither
+ * an admitted act as it is entered: a review with the launch that its command stored or found, a publication with the
+ * number of its change request where that is open already, and any other act as it was checked. an admission whose kind is
+ * not told apart is none of them
  */
-export type ActToEnter = { readonly admission: ActAdmission<ReviewAct>; readonly launch: ReviewLaunchId }
-  | { readonly admission: ActAdmission<Exclude<AutonomyAct, ReviewAct>>; readonly launch?: never };
+export type ActToEnter = { readonly admission: ActAdmission<ReviewAct>; readonly launch: ReviewLaunchId; readonly changeRequest?: never }
+  | { readonly admission: ActAdmission<PublishAct>; readonly changeRequest: number; readonly launch?: never }
+  | { readonly admission: ActAdmission<Exclude<AutonomyAct, ReviewAct>>; readonly launch?: never; readonly changeRequest?: never };
 
 /** the act is entered, and can go on. each ID is null where that entry was not owed */
 export interface ActEntered { readonly outcome: "entered"; readonly act: string | null; readonly approval: string | null }
@@ -85,8 +88,9 @@ async function refuseUnderGrant(input: AutonomyStandingInput, request: ActReques
  * log an admitted act, where its command makes it or finds it already made. an act under a grant gets an entry at each call,
  * and one on the person's own approval gets none. an approval that came with a commit call is logged either way, in the same
  * write. nothing is written where the grant or the log has changed since the check:
- * both are read again, and the act is refused whatever they now say, so that one check never admits twice
- * @param entering - the admission, with the launch where the act is a review
+ * both are read again, and the act is refused whatever they now say, so that one check never admits twice. a change request
+ * that the act found open goes into the grant in that write too, where the grant names none yet
+ * @param entering - the admission, with the launch where the act is a review, or the change request where one is open
  * @returns the entries' IDs, or why the act can't go ahead after all
  */
 export async function enterAutonomyAct(entering: ActToEnter, { store, provenance, now, random }: ActEntryTarget): Promise<ActEntered | ActRefusal> {
@@ -103,7 +107,8 @@ export async function enterAutonomyAct(entering: ActToEnter, { store, provenance
     ({ log } = added);
   }
   if (log === null || log === held) return { outcome: "entered", ...entered };
-  const written = await replaceAutonomyGrant(store, input.owner, { grant: null, log, standing: records }, provenance);
+  const grant = entering.changeRequest === undefined || records.grant.status !== "whole" ? null : withChangeRequest(records.grant.grant, entering.changeRequest);
+  const written = await replaceAutonomyGrant(store, input.owner, { grant, log, standing: records }, provenance);
   if (written.status === "written") return { outcome: "entered", ...entered };
   if (written.status === "refused") return refuseForStore(request, written.refusal);
   const again = await checkAutonomyAct<AutonomyAct>({ ...input, store }, request, alwaysOn);
