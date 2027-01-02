@@ -64,8 +64,10 @@ export function composeAboveAsk(facts: StopFacts): string {
   return joinParts([...decisions, ...record, "---"]);
 }
 
-type Part = string | null;
-function joinParts(parts: readonly Part[]): string { return parts.filter(part => part !== null).join("\n\n"); }
+/** one part of an ask, or null where it has nothing in it */
+export type Part = string | null;
+/** put the parts that have something in them one under the other */
+export function joinParts(parts: readonly Part[]): string { return parts.filter(part => part !== null).join("\n\n"); }
 function hasText(value: string | undefined): value is string { return value !== undefined && value.trim() !== ""; }
 
 /** compose the parts both shapes share: the level with what needs a decision, and the record of what happened with the range */
@@ -75,13 +77,10 @@ function composeParts({ level, log, span, waiting = [] }: StopFacts, finding?: S
   return {
     decisions: [
       `**${describeAutonomyLevel(level)}**`,
-      unread === 0 ? null : `**This report can leave something out.** The log holds ${unread} ${unread === 1 ? "entry" : "entries"} this version of ARC can't read. `
-        + "Update ARC, then ask again.",
+      renderUnread(unread),
       renderOwed(owedDecisions, span.uncommitted),
       ...finding === undefined ? [] : renderFinding(finding),
-      // a lead of our own keeps someone's words off the start of a line
-      renderList("**Also waiting for your answer**", waiting.map(({ reason, recommendation }) =>
-        `**Stopped:** ${recommendation === undefined ? asText(reason) : `${asSentence(reason)} Recommended: ${asText(recommendation)}`}`)),
+      renderWaiting(waiting),
       renderReversals(reversals, new Set(entries.map(({ id }) => id))),
       renderList(concernsTitle(when), renderConcerns(entries)),
     ],
@@ -89,17 +88,31 @@ function composeParts({ level, log, span, waiting = [] }: StopFacts, finding?: S
   };
 }
 
+/** list the other stops that wait. a lead of our own keeps someone's words off the start of a line */
+export function renderWaiting(waiting: readonly WaitingStop[]): Part {
+  return renderList("**Also waiting for your answer**", waiting.map(({ reason, recommendation }) =>
+    `**Stopped:** ${recommendation === undefined ? asText(reason) : `${asSentence(reason)} Recommended: ${asText(recommendation)}`}`));
+}
+
+/** say that the log holds entries which this build can't read */
+export function renderUnread(count: number): Part {
+  return count === 0 ? null : `**This report can leave something out.** The log holds ${count} ${count === 1 ? "entry" : "entries"} this version of ARC can't read. Update ARC, then ask again.`;
+}
+
 /** the concerns a person may not have been shown, each as Markdown with its proposed route, and the heading they go under */
 export interface UnshownConcerns { readonly title: string; readonly items: readonly string[] }
 
 /**
- * list the concerns that no ask is sure to have shown, for a run that ends with no report of its own. the same rule picks
- * them as picks what a report shows
+ * list the concerns that no ask is sure to have shown, for a merge ask and for a run that ends with no report of its own. the
+ * same rule picks them as picks what a report shows, and one more: a merge ask shows every concern the log held, so once it
+ * has its answer none from before it is given again, whoever could have written
  */
 export function listUnshownConcerns(log: string | null): UnshownConcerns {
   const { entries: logged } = parseAutonomyLog(log), reading = readAutonomyLog(log);
-  const answered = new Set(logged.flatMap(entry => entry.type === "answer" ? [entry.to] : [])), last = logged.filter(({ type, id }) => type === "stop" && answered.has(id)).at(-1);
-  const { entries, when } = readLogged(log, last === undefined ? null : { by: "stop", stop: last.id }, reading.status === "whole" ? 0 : reading.unknown.length);
+  const answered = new Set(logged.flatMap(entry => entry.type === "answer" ? [entry.to] : [])), stops = logged.filter(entry => entry.type === "stop").filter(({ id }) => answered.has(id)), last = stops.at(-1);
+  const merge = stops.filter(({ kind }) => kind === "merge").at(-1), whole = reading.status === "whole";
+  const { entries, when } = whole && merge !== undefined && !oneCloneWrote(logged) ? { entries: logged.slice(logged.indexOf(merge) + 1), when: "since the last answered merge ask" }
+    : readLogged(log, last === undefined ? null : { by: "stop", stop: last.id }, whole ? 0 : reading.unknown.length);
   return { title: concernsTitle(when), items: renderConcerns(entries) };
 }
 
@@ -143,7 +156,8 @@ function oneCloneWrote(entries: readonly LoggedEntry[]): boolean {
     && !entries.some(entry => entry.type === "answer" && entry.choice === "end");
 }
 
-function renderOwed(decisions: readonly LoggedEntry<ProvisionalDecision>[], uncommitted: AutonomySpan["uncommitted"]): Part {
+/** list each decision that waits for a word, with what was open, chosen and set aside, and where it is */
+export function renderOwed(decisions: readonly LoggedEntry<ProvisionalDecision>[], uncommitted: AutonomySpan["uncommitted"]): Part {
   if (decisions.length === 0) return null;
   const items = decisions.map((decision, index) => {
     const indent = " ".repeat(`${index + 1}. `.length);
@@ -164,8 +178,8 @@ function locateDecision(decision: ProvisionalDecision, { changed, added }: Auton
   return `Files: ${names}${paths.length === 0 ? "" : `. ${asCode(`git diff HEAD -- ${paths.join(" ")}`)}`}`;
 }
 
-/** list each reversal that the person has not seen carried out */
-function renderReversals(reversals: readonly AutonomyReversal[], unseen: ReadonlySet<string>): Part {
+/** list each reversal that the person has not seen carried out: one with nothing done yet, or with an entry they have not seen */
+export function renderReversals(reversals: readonly AutonomyReversal[], unseen: ReadonlySet<string>): Part {
   const open = reversals.filter(({ answers, done }) => done.length === 0 || [...answers, ...done].some(({ id }) => unseen.has(id)));
   return renderList("**Reversed**", open.map(({ of, decision, answers, done }) => [
     decision === null ? `**A decision this log does not hold,** ${asCode(of)}.` : `**${asSentence(decision.text)}** Chosen: ${asSentence(decision.chosen)}`,
@@ -210,7 +224,8 @@ function renderRoutine(entries: readonly LoggedEntry[], when: string): Part {
   return counts.length === 0 ? null : `**Routine acts ${when}:** ${counts.join(", ")} (\`arc autonomy show\` lists each)`;
 }
 
-function renderRange({ to, range }: AutonomySpan): Part {
+/** say which commits a person is asked about, with the command that shows them */
+export function renderRange({ to, range }: AutonomySpan): Part {
   if (range.start === null) return `**Range:** up to ${asCode(shorten(to))}, from a start that can't be found. ${asText(range.condition)}`;
   const { start, from, commits } = range, where = `${asCode(shorten(from))}, ${describeStart(start)}`;
   const unfetched = start.by === "review" && !start.fetched ? `${asCode(start.baseBranch)} could not be fetched. This starts from the copy this clone last fetched, `
@@ -237,7 +252,7 @@ function renderCommand({ from, merged, diffCommand }: SpanRange, to: string): st
 }
 
 /** list what is not committed: the command that shows it, and the new files which that command leaves out */
-function renderUncommitted({ changed, added, merging }: AutonomySpan["uncommitted"]): Part {
+export function renderUncommitted({ changed, added, merging }: AutonomySpan["uncommitted"]): Part {
   const command = "`git diff HEAD`";
   return renderList("**Not committed yet**", [
     ...merging === true ? ["A merge is in progress, so these hold the base's changes as well as this work's own, and nothing here tells the two apart"] : [],
@@ -246,7 +261,8 @@ function renderUncommitted({ changed, added, merging }: AutonomySpan["uncommitte
   ]);
 }
 
-function renderList(title: string, items: readonly string[]): Part {
+/** put items under a title, or give nothing where there are none */
+export function renderList(title: string, items: readonly string[]): Part {
   return items.length === 0 ? null : `${title}\n\n${items.map(item => `- ${item}`).join("\n")}`;
 }
 

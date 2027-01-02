@@ -20,6 +20,12 @@ describe("the publication a boundary is asked for", () => {
   });
 });
 
+it.each([["publication", readReadyPublication(readyPush(HEAD), HEAD), readReadyPublication({ ...readyPush(HEAD), autonomyGeneration: "1a2b3c4d" }, HEAD)],
+  ["merge", readReadyMerge(readyMerge(HEAD), ERRAND), readReadyMerge({ ...readyMerge(HEAD), autonomyGeneration: "1a2b3c4d" }, ERRAND)]] as const)("takes a %s as a granted run's command prints it, with the generation on it", (_what, plain, stamped) => {
+  expect(stamped).toEqual(plain);
+  expect(stamped.outcome).toBe("ready");
+});
+
 describe("the merge a boundary is asked for", () => {
   it("is the exact request with its method, and what review says of it", () => {
     const result = readyMerge(HEAD, { method: "squash", changes: { verdict: "held", note: "A check is late." } });

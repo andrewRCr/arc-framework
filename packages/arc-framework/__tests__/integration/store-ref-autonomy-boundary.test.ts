@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ACCEPTED, readyMerge, readyPush } from "../fixtures/autonomy-boundary.js";
 import { answerTo, ENTRIES, strangeEntry } from "../fixtures/autonomy-log.js";
+import { acceptRisk, MERGE_ASK_MS, recordLook } from "../helpers/store/review-run.js";
 import { BOUNDARIES_MS, GIVEN, hearing, runErrand, watchBatches, type Client, type RunErrand } from "../helpers/store/run-errand.js";
 import { CLONE_IDS, configure, newerBuild, newerGrant, put, TWO_CLONES_MS } from "../helpers/store/shared-errand.js";
 import { answerOnRun } from "../../src/lib/autonomy/answer.js";
@@ -421,34 +422,38 @@ describe("the publish boundary", { timeout: BOUNDARIES_MS }, () => {
     await errand.give(a, { acts: ["review"] });
     expect(await ask(errand, a, "publish", { result: readyPush(head) })).toMatchObject({ outcome: "refused", reason: "act-not-listed", remedy: { text: expect.stringContaining("arc autonomy set merge-ready") } });
   });
-  it("asks the host nothing, and runs no command but Git", async () => {
+  it("asks the host nothing, and runs no command but Git", { timeout: MERGE_ASK_MS }, async () => {
     const errand = await runErrand(), { h: { a }, head } = errand, ran: string[] = [];
     await release(a);
     await errand.give(a);
+    await recordLook(errand, a);
     const exec: Client["exec"] = (command, args, options) => { ran.push([command, ...args].join(" ")); return a.exec(command, args, options); };
     for (const [boundary, result] of [["publish", readyPush(head)], ["merge", readyMerge(head)]] as const) told(await ask(errand, a, boundary, { result }, { exec }));
     expect(ran.filter(line => !line.startsWith("git ") || /^git (?:fetch|ls-remote|push|pull)\b/u.test(line))).toEqual([]);
   });
 });
 
-describe("the merge boundary", { timeout: BOUNDARIES_MS }, () => {
-  it("gives today's ask for the exact merge, logs what it asked about, and releases that one once it is approved", async () => {
+describe("the merge boundary", { timeout: MERGE_ASK_MS }, () => {
+  it("asks for the exact merge, logs what it asked about, and releases that one once it is approved", async () => {
     const errand = await runErrand(), { h: { a }, head } = errand, result = readyMerge(head, { closure: ACCEPTED });
     await errand.give(a);
+    await acceptRisk(a);
     const stop = told(await ask(errand, a, "merge", { result })), entry = stop.stop?.entry;
     expect((await errand.entriesOf(a)).at(-1)).toMatchObject({ id: entry, type: "stop", kind: "merge", boundary: "merge", head, request: { repository: "example/project", pullRequest: 42, base: "main", head, method: "merge" } });
-    expect(stop.report).toMatch(/- Review: you accepted its risk[\s\S]*\*\*Question:\*\* Do you approve merging change request #42/u);
+    expect(stop.report).toMatch(/You accepted its risk[\s\S]*\*\*Question:\*\* Do you approve merging change request #42/u);
     expect(stop.next.waiting).toMatchObject([{ answers: commandsFor(entry, "approve", "end") }]);
     // the same merge asked again brings what review said of it along, and another boundary has nothing to say of that
     expect(told(await ask(errand, a, "merge", { result })).report).toBe(stop.report);
     expect(told(await ask(errand, a, "commit")).report).toContain("not known to this call");
     await answer(errand, a, stop, "approve");
     expect(told(await ask(errand, a, "merge", { result }))).toMatchObject({ state: "continue", report: "", written: [], next: { command: { argv: result.continuation.argv, stdin: result.continuation.stdin }, generation: GIVEN } });
-    expect(told(await ask(errand, a, "merge", { result: readyMerge(head, { method: "squash" }) }))).toMatchObject({ state: "stop", stop: { kind: "merge" } });
+    await configure(a.root, { "merge.strategy": "squash" });
+    expect(told(await ask(errand, a, "merge", { result: readyMerge(head, { method: "squash" }) }))).toMatchObject({ state: "stop", stop: { kind: "merge" }, written: [{ kind: "merge" }] });
   });
   it("waits for each provisional decision, and then for the correction of one that was reversed", async () => {
     const errand = await runErrand(), { h: { a }, head } = errand, result = readyMerge(head);
     await errand.give(a);
+    await recordLook(errand, a);
     await errand.add(a, FIRST, ENTRIES.provisional);
     const stop = told(await ask(errand, a, "merge", { result }));
     expect(stop.next.waiting).toMatchObject([{ entry: stop.stop?.entry }, { entry: FIRST }]);
@@ -533,9 +538,10 @@ describe("an Errand whose grant ended partway", { timeout: BOUNDARIES_MS }, () =
     await answer(errand, a, gate, "approve");
     expect(await ask(errand, a, "publish")).toMatchObject({ outcome: "refused", reason: "result-needed" });
   });
-  it("has its merge asked about on its own, with no gate before it", async () => {
+  it("has its merge asked about on its own, with no gate before it", { timeout: MERGE_ASK_MS }, async () => {
     const errand = await runErrand(), { h: { a }, head } = errand;
     await errand.give(a);
+    await recordLook(errand, a);
     await end(errand, a);
     const stop = told(await ask(errand, a, "merge", { result: readyMerge(head) }));
     expect(stop).toMatchObject({ state: "stop", stop: { kind: "merge" }, written: [{ type: "stop", kind: "merge" }] });
@@ -638,6 +644,7 @@ describe("what a run left owed", { timeout: BOUNDARIES_MS }, () => {
     leads(next);
     if (kind === "suspension") return;
     await answer(errand, a, next, "approve");
+    await acceptRisk(a);
     const merge = told(await ask(errand, a, "merge", { result: readyMerge(head) }));
     expect(merge).toMatchObject({ state: "stop", stop: { kind: "merge" } });
     leads(merge);

@@ -20,7 +20,7 @@ export type MergeRequest = Extract<AutonomyStop, { kind: "merge" }>["request"];
 /** why a result names no act this boundary can take, with the command that gives one */
 export interface ResultRefusal {
   readonly outcome: "refused";
-  readonly reason: "result-needed" | "result-for-another-head" | "result-for-another-errand" | "merge-method-needed";
+  readonly reason: "result-needed" | "result-for-another-head" | "result-for-another-errand" | "merge-method-needed" | "result-differs" | "review-open" | "review-unread";
   readonly condition: string;
   readonly remedy: Remedy;
 }
@@ -40,7 +40,8 @@ export interface MergeAccount {
 /** a merge that is ready at this head, whole with its method */
 export interface ReadyMerge { readonly outcome: "ready"; readonly request: MergeRequest; readonly command: ActCommand; readonly account: MergeAccount }
 
-const RESOLVE = ["arc", "review", "resolve", "-", "--json"];
+/** the command that gives the result a boundary takes */
+export const RESOLVE: string[] = ["arc", "review", "resolve", "-", "--json"];
 type Act = ReadyResult["errandAct"];
 
 function refuseResult(act: Act, reason: ResultRefusal["reason"], condition: string): ResultRefusal {

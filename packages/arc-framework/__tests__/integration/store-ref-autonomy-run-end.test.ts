@@ -115,6 +115,18 @@ describe("an Errand that arc errand close ends", () => {
     expect(told).not.toContain("Shown at the stop");
   }, TIMEOUT);
 
+  it("gives no concern again that the merge ask has shown, where its grant had ended before that", async () => {
+    const errand = await errandToEnd(), { id } = await errand.give();
+    await errand.add("aaaaaaaa", { ...ENTRIES.concern, text: "Shown at the merge." });
+    await errand.add("bbbbbbbb", { ...ENTRIES.ended, grant: id });
+    await errand.add("cccccccc", ENTRIES.mergeAsk);
+    await errand.add("dddddddd", { ...ENTRIES.approve, to: "cccccccc" });
+    await errand.add("eeeeeeee", ENTRIES.concern);
+    const told = toldBy(await errand.arc(CLOSE));
+    expect(told).toContain(ROUTED);
+    expect(told).not.toContain("Shown at the merge");
+  }, TIMEOUT);
+
   it.each<[what: string, setup: (errand: ErrandToEnd) => Promise<unknown>, writes: string[], added: unknown[]]>([
     ["closes the log alone where the grant has ended already", async ({ give, add }) => { const { id } = await give(); await add("eeeeeeee", { ...ENTRIES.ended, grant: id }); },
       ["work-item/record", "work-item/autonomy-log"], [{ type: "close" }]],

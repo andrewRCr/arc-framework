@@ -12,6 +12,9 @@ import { describeHold, type ActRefusal, type AutonomyAct, type ReviewAct } from 
 import { readReadyMerge, readReadyPublication, type ActCommand, type MergeAccount, type ReadyMerge, type ResultRefusal } from "./boundary-act.js";
 import { composeBoundaryAsk, isAboutPublication, type AskFacts } from "./boundary-ask.js";
 import { coversChange, coversCommit, coversMerge, coversPublication, readHeadAt, type HeadAt } from "./boundary-cover.js";
+import { composeMergeAsk, type MergeStop, type ReviewAccount } from "./merge-ask.js";
+import { readMergeAskFacts, readRunReview } from "./merge-ask-facts.js";
+import { checkMergeRequest, refuseOpenReview } from "./merge-request-check.js";
 import { refuseOpenText, type AutonomyBoundaryRequest } from "./boundary-request.js";
 import { listHeldDecisions, planDecisionCommits, readCommitLine, type PlannedDecision } from "./commit-approval.js";
 import { COORDINATE_NAMES } from "./coordinates.js";
@@ -26,7 +29,7 @@ import { everHadGrant, refuseWrite, withRun, writeRunLog, type OpenRunLog, type 
 import type { RunRefusal } from "./run-refusal.js";
 import { readAutonomySpan, readUncommitted } from "./span.js";
 import type { GrantState } from "./standing.js";
-import { asText, composeStopReport } from "./stop-report.js";
+import { asText, composeStopReport, type WaitingStop } from "./stop-report.js";
 import { SUSPENDING_SETTINGS } from "./terms.js";
 
 /** a boundary of a run, by the log's name for it */
@@ -129,7 +132,7 @@ async function stopOnOwed(asked: Asked): Promise<BoundaryAnswer | null> {
 /** give a stop that has no answer as it was logged, in any session and from any boundary. nothing is written */
 async function putAgain(asked: Asked, stop: LoggedEntry<AutonomyStop>): Promise<BoundaryAnswered> {
   const { run, input } = asked, waiting = run.facts.unansweredStops.filter(({ id }) => id !== stop.id), barred = await refuseWrite(run, input);
-  const report = composeBoundaryAsk(stop, await readAskFacts(asked, { waiting, merge: stop.kind === "merge" ? accountOf(asked, stop.request) : null }));
+  const report = stop.kind === "merge" ? await composeRunMerge(asked, stop, { host: accountOf(asked, stop.request), review: await readRunReview(asked), waiting }) : composeBoundaryAsk(stop, await readAskFacts(asked, { waiting }));
   return stopped(asked, { stop, report, written: [], more: [...stop.boundary !== null || stop.kind === "break-out" ? [] : ["A session composed this ask, and the log keeps its reason alone. Where you have that whole ask, put it below the report."], ...isFixAsk(stop) ? [FIX_ASK_ANSWERS] : [],
     ...barred === null ? [] : [`An answer can't be recorded from here as things are. ${barred.condition} ${barred.remedy.text}`]] });
 }
@@ -216,23 +219,44 @@ async function atMerge(asked: Asked): Answer {
   const { run, request, head, input } = asked, { text, errand, facts, standing } = run;
   const ready = readReadyMerge(request.result, { head, claimId: errand.record.claimId });
   if (ready.outcome === "refused") return refusalOf(ready, errand);
+  const differs = everHadGrant(run) ? await checkMergeRequest(ready, run, input) : null;
+  if (differs !== null) return refusalOf(differs, errand);
   if (!coversMerge(text, ready.request)) return askMerge(asked, ready);
   const checked = await checkAct(asked, { kind: "merge", target: ready.request }, await readLevelFacts(input, standing.state));
   if (checked.outcome === "refused" && checked.reason === "decision-owed") return stopUnlogged(asked, { kind: "decision-owed", reason: checked.condition, waiting: listWaiting({ unansweredStops: [], owedDecisions: facts.owedDecisions }),
     report: composeStopReport({ ...await readAskFacts(asked), changed: "", checks: [], finding: { found: "You approved the merge, and a provisional decision still waits for your word." }, question: "Do you confirm each decision above, or reverse it? The merge you approved goes ahead once each is confirmed." }), next: RELAY });
-  const undone = facts.reversals.filter(({ done }) => done.length === 0).map(({ of }) => of).join(", ");
-  if (undone !== "") return stopUnlogged(asked, { kind: "correction-owed", reason: `A decision the person reversed has no correction logged: ${undone}.`, report: "",
-    next: `Make the correction first, and log it with arc autonomy note as a correction with reverses set to ${undone}. Then ask this boundary again.` });
+  const undone = stopOnCorrection(asked);
+  if (undone !== null) return undone;
   // no level releases a merge, so what the check says of the grant here is that the person decides, which they have
   if (checked.outcome === "refused" && checked.reason !== "never-released") return refusalOf(checked, errand);
   return goOn(asked, { command: ready.command, by: standing.release === null ? { by: "person" } : { by: "grant", generation: standing.release.generation },
     text: "The person approved this exact merge. Run the command with the JSON beside it on stdin." });
 }
 
+/** bring the correction of a reversed decision before anything is asked or released, since a yes could not release it either */
+function stopOnCorrection(asked: Asked): BoundaryAnswered | null {
+  const undone = asked.run.facts.reversals.filter(({ done }) => done.length === 0).map(({ of }) => of).join(", ");
+  return undone === "" ? null : stopUnlogged(asked, { kind: "correction-owed", reason: `A decision the person reversed has no correction logged: ${undone}.`, report: "",
+    next: `Make the correction first, and log it with arc autonomy note as a correction with reverses set to ${undone}. Then ask this boundary again.` });
+}
+
 async function askMerge(asked: Asked, { request, command, account }: ReadyMerge): Answer {
   const { run, head } = asked, { level } = await readLevelFacts(asked.input, run.standing.state);
-  const stop: AutonomyStop = { type: "stop", kind: "merge", boundary: "merge", reason: "The merge waits for a person's approval.", level, head, imposedBy: "arc", decision: run.facts.owedDecisions.length > 0, request };
-  return everHadGrant(run) ? logStop(asked, stop, { merge: account }) : askUnlogged(asked, stop, `run ${command.argv.join(" ")} with the JSON of your result's continuation.stdin on its stdin`, account);
+  const stop: MergeStop = { type: "stop", kind: "merge", boundary: "merge", reason: "The merge waits for a person's approval.", level, head, imposedBy: "arc", decision: run.facts.owedDecisions.length > 0, request };
+  if (everHadGrant(run)) return askRunMerge(asked, stop, account);
+  return askUnlogged(asked, stop, `run ${command.argv.join(" ")} with the JSON of your result's continuation.stdin on its stdin`, account);
+}
+
+/** ask for the merge of a run, or of one that has ended, once review has settled or was stopped. review that is still open gets no ask, and says what it needs */
+async function askRunMerge(asked: Asked, stop: MergeStop, host: MergeAccount): Answer {
+  const undone = stopOnCorrection(asked);
+  if (undone !== null) return undone;
+  const review = await readRunReview(asked), open = refuseOpenReview(review.answer);
+  return open !== null ? refusalOf(open, asked.run.errand) : logStop(asked, stop, { report: await composeRunMerge(asked, stop, { host, review }) });
+}
+
+async function composeRunMerge(asked: Asked, stop: MergeStop, { host, review, waiting = [] }: { host: MergeAccount | null; review: ReviewAccount; waiting?: readonly LoggedEntry<AutonomyStop>[] }): Promise<string> {
+  return composeMergeAsk(stop, { ...await readMergeAskFacts(asked, review), host, waiting: waiting.map(describeWaiting), changed: asked.request.changed });
 }
 
 type Released = ActAdmission["released"];
@@ -277,8 +301,8 @@ function goOn({ run: { errand } }: Asked, { command, by, text, written = [] }: {
 }
 
 /** log a stop with what comes before it, and give its ask. it is composed first, so that an ask that can't be put together leaves no stop behind it */
-async function logStop(asked: Asked, stop: AutonomyStop, { before = [], merge = null }: { readonly before?: readonly AutonomyEntry[]; readonly merge?: MergeAccount | null } = {}): Answer {
-  const { run, input } = asked, report = composeBoundaryAsk(stop, await readAskFacts(asked, { merge })), draw = { at: input.now(), random: input.random }, written: WrittenEntry[] = [];
+async function logStop(asked: Asked, stop: AutonomyStop, { before = [], report: composed }: { readonly before?: readonly AutonomyEntry[]; readonly report?: string } = {}): Answer {
+  const { run, input } = asked, report = composed ?? composeBoundaryAsk(stop, await readAskFacts(asked)), draw = { at: input.now(), random: input.random }, written: WrittenEntry[] = [];
   let { text: log } = run, id = "";
   for (const entry of [...before, stop]) {
     ({ id, log } = logEntry(log, entry, draw));
@@ -289,9 +313,9 @@ async function logStop(asked: Asked, stop: AutonomyStop, { before = [], merge = 
   return wrote === "written" ? stopped(asked, { stop: { ...stop, id }, report, written }) : wrote;
 }
 
-function stopped({ run: { errand, facts: { owedDecisions } } }: Asked, { stop, report, written, more = [] }: { stop: LoggedEntry<AutonomyStop>; report: string; written: readonly WrittenEntry[]; more?: readonly string[] }): BoundaryAnswered {
+function stopped({ run: { errand, facts: { owedDecisions } }, request: { checks = [] } }: Asked, { stop, report, written, more = [] }: { stop: LoggedEntry<AutonomyStop>; report: string; written: readonly WrittenEntry[]; more?: readonly string[] }): BoundaryAnswered {
   return { outcome: "answered", errand, state: stop.kind === "break-out" ? "break-out" : "stop", stop: { entry: stop.id, kind: stop.kind, reason: stop.reason }, report, written,
-    next: { text: [RELAY, ...more].join(" "), command: null, waiting: listWaiting({ unansweredStops: [stop], owedDecisions }), generation: null } };
+    next: { text: [RELAY, ...stop.kind === "merge" && checks.length > 0 ? ["The checks you gave are not in the report: at a merge the host's own answer says how they ended."] : [], ...more].join(" "), command: null, waiting: listWaiting({ unansweredStops: [stop], owedDecisions }), generation: null } };
 }
 
 function stopUnlogged({ run: { errand } }: Asked, { kind, reason, report, next, waiting = [] }: { kind: BoundaryStop["kind"]; reason: string; report: string; next: string; waiting?: readonly WaitingEntry[] }): BoundaryAnswered {
@@ -311,8 +335,10 @@ async function readAskFacts({ run: { standing, text: log }, input, request: { ch
   const { exec, checkoutRoot } = input, { records: { grant } } = standing, { settings } = await readConfigSettings(checkoutRoot);
   const [level, span] = await Promise.all([readLevelFacts(input, standing.state),
     readAutonomySpan({ exec, checkoutRoot, log, spanStart: grant.status === "whole" ? grant.grant.spanStart : null, baseBranch: settings["branch.base"] })]);
-  return { level, log, span, state: standing, merge, checks, changed, waiting: waiting.map(stop => ({ reason: stop.reason, ...stop.kind === "break-out" ? { recommendation: stop.recommendation } : {} })),
+  return { level, log, span, state: standing, merge, checks, changed, waiting: waiting.map(describeWaiting),
     review: { sources: readSources(settings["review.standard_sources"]), passCeiling: settings["review.standard_max_passes"] } };
 }
+
+function describeWaiting(stop: LoggedEntry<AutonomyStop>): WaitingStop { return { reason: stop.reason, ...stop.kind === "break-out" ? { recommendation: stop.recommendation } : {} }; }
 
 function readSources(setting: string): readonly string[] | null { try { return parseReviewSourceIds(setting); } catch { return null; } }

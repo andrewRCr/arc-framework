@@ -35,7 +35,7 @@ export interface AskFacts extends StopFacts {
 export function composeBoundaryAsk(stop: AutonomyStop, facts: AskFacts): string {
   const shown = { ...facts, changed: facts.changed ?? "", checks: facts.checks ?? [] };
   if (stop.kind === "break-out") return composeBreakOut(stop, facts.state.state, shown);
-  if (stop.kind === "merge") return composeAsk(composeStopReport(shown), describeMerge(stop.request, facts.merge), askMerge(stop.request));
+  if (stop.kind === "merge") return composeAsk(composeStopReport(shown), describeMerge(stop.request, { baseTip: facts.merge?.baseTip ?? null, host: facts.merge, review: facts.merge?.review ?? null }), askMerge(stop.request));
   const report = composeStopReport({ ...shown, finding: { found: stop.reason } });
   if (stop.kind === "suspension") return composeAsk(report, null, askAboutGrant(facts.state));
   // a level of task hands nothing over, so a boundary's own stop there is the change gate
@@ -90,7 +90,7 @@ function describeLaterHolds({ level }: AskFacts): string[] {
 }
 
 /** say that an answer comes late, where the branch has gone on since the stop was shown */
-function describeMove(head: string, { span: { to } }: AskFacts): string {
+export function describeMove(head: string, { span: { to } }: Pick<AskFacts, "span">): string {
   return to === head ? "" : `The branch has moved on since this was first asked, to ${asCode(shorten(to))}. So a yes alone releases nothing now, and the act is asked about again there.`;
 }
 
@@ -140,11 +140,21 @@ const VERDICTS: Readonly<Record<MergeAccount["verdict"], string>> = {
   pending: "it has not decided yet", unrecognized: "one this version of ARC does not know",
 };
 
-function describeMerge({ repository, pullRequest, base, head, method }: Request, account: MergeAccount | null): string {
+/** what is known of a merge beside its request, each null where this call has no word of it */
+export interface MergeEvidence {
+  /** the base branch's head as it was last seen */
+  readonly baseTip: string | null;
+  readonly host: Pick<MergeAccount, "verdict" | "note"> | null;
+  /** what review rests on, for an ask that says nothing else of it */
+  readonly review: MergeAccount["review"] | null;
+}
+
+/** say exactly which merge is asked about, and what the host said of it */
+export function describeMerge({ repository, pullRequest, base, head, method }: Request, { baseTip, host, review }: MergeEvidence): string {
   return ["**The merge**\n", `- Change request: #${pullRequest} in ${asCode(repository)}`, `- Head: ${asCode(head)}`,
-    `- Into: ${asCode(base)}, ${METHODS[method]}${account === null ? "" : `. Its head was last seen at ${asCode(shorten(account.baseTip))}, and it can still move before the merge`}`,
-    ...account === null ? ["- Review and the host: not known to this call, since it brought no result for the merge"]
-      : [`- Review: ${describeCoverage(account.review)}`, `- The host's answer: ${VERDICTS[account.verdict]}${account.note === null ? "" : `. ${asText(account.note)}`}`]].join("\n");
+    `- Into: ${asCode(base)}, ${METHODS[method]}${baseTip === null ? "" : `. Its head was last seen at ${asCode(shorten(baseTip))}, and it can still move before the merge`}`,
+    ...review === null ? [] : [`- Review: ${describeCoverage(review)}`],
+    host === null ? "- The host's answer: not known to this call, since it brought no result for the merge" : `- The host's answer: ${VERDICTS[host.verdict]}${host.note === null ? "" : `. ${asText(host.note)}`}`].join("\n");
 }
 
 function describeCoverage(review: MergeAccount["review"]): string {
@@ -153,7 +163,8 @@ function describeCoverage(review: MergeAccount["review"]): string {
   return review.by === "pass" ? `settled, by the complete pass at ${asCode(shorten(review.head))}` : "settled, with nothing left open";
 }
 
-function askMerge({ pullRequest, base, head }: Request): string[] {
+/** ask for one exact merge, and say what a yes carries out */
+export function askMerge({ pullRequest, base, head }: Request): string[] {
   return [`Do you approve merging change request #${pullRequest} at ${asCode(shorten(head))} into ${asCode(base)}? A yes covers this exact merge and the wait for its checks. `
     + "It lifts the draft lock, carries out the answers to findings that you have approved already, and closes the Errand once it has landed. Any new commit is asked about again.",
   "You can also choose another complete pass of review, or only have the draft lock lifted."];

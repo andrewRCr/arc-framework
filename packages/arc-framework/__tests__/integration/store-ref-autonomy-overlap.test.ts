@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { readyMerge, readyPush } from "../fixtures/autonomy-boundary.js";
 import { ENTRIES } from "../fixtures/autonomy-log.js";
 import { readGitStarts } from "../helpers/store/measure-cli.js";
+import { recordLook } from "../helpers/store/review-run.js";
 import { BOUNDARIES_MS, runErrand } from "../helpers/store/run-errand.js";
 import { commitFiles, edit, workBeside } from "../helpers/store/work-beside-run.js";
 import { answerOnRun } from "../../src/lib/autonomy/answer.js";
@@ -55,7 +56,10 @@ describe("a path that other work in flight changes too", { timeout: BOUNDARIES_M
     expect(await ask(boundary)).toMatchObject({ stop: stop.stop, report: stop.report, written: [] });
     await say(stop, "go-on");
     if (boundary === "commit") expect(await ask("publish", { result: readyPush(head) })).toMatchObject({ state: "continue" });
-    else if (boundary === "publish") expect(await ask("merge", { result: readyMerge(head) })).toMatchObject({ state: "stop", stop: { kind: "merge" } });
+    else if (boundary === "publish") {
+      await recordLook(run, a);
+      expect(await ask("merge", { result: readyMerge(head) })).toMatchObject({ state: "stop", stop: { kind: "merge" } });
+    }
     else expect(await ask("commit")).toMatchObject({ state: "continue" });
   });
   it("is asked about no more under a later run, where the person ended the first over it", async () => {
@@ -200,18 +204,19 @@ describe("other work that is none of the run's business", { timeout: BOUNDARIES_
     expect(go).toMatchObject({ state: "continue" });
     expect(go.next.text).not.toContain(GAP);
   });
-  it.each(["never given", "ended"])("is anything at all where no grant is in force, which reads none of it: %s", async how => {
+  // the merge ask of a run that has ended is apart from this: it reads the other work to say what could not be read of it
+  it.each([["never given", "merge"], ["ended", "commit"]] as const)("is anything at all where no grant is in force, which reads none of it: %s, at %s", async (how, boundary) => {
     const { run, a, errand, ask } = await runBeside({ given: how === "ended" }), asked: string[] = [], head = await commitFiles(a, a.root, "order.ts");
     if (how === "ended") {
       const [given] = await run.entriesOf(a);
       await run.add(a, "0000000f", { ...ENTRIES.ended, grant: given?.type === "change" ? given.grant : "" });
     }
     const watched: GitExec = (command, args, options) => { asked.push(args.join(" ")); return a.exec(command, args, options); };
-    const request = { result: readyMerge(head) }, before = await ask("merge", request, watched), alone = [...asked];
+    const request = boundary === "merge" ? { result: readyMerge(head) } : {}, before = await ask(boundary, request, watched), alone = [...asked];
     await errand("sort-exports", { files: ["order.ts"] });
     asked.length = 0;
-    const after = await ask("merge", request, watched);
-    expect(after).toMatchObject({ state: "stop", stop: { kind: "merge" } });
+    const after = await ask(boundary, request, watched);
+    expect(after).toMatchObject({ state: "stop", stop: { kind: boundary === "merge" ? "merge" : "progress" } });
     expect(after.report).not.toContain("Overlap");
     expect(after.next.text).toContain(how === "ended" ? "Show the person" : before.next.text);
     expect(asked.some(call => call.startsWith("worktree list"))).toBe(false);

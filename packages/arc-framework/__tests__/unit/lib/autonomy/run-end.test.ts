@@ -57,5 +57,13 @@ describe("the concerns that no ask is sure to have shown", () => {
     expect(texts(given, shown, asked, answered, moved, later)).toMatchObject({ title: expect.stringContaining("so far, some perhaps in an earlier report"), items: { length: 2 } });
     expect(listUnshownConcerns(`${logOf(given, shown, asked, answered, later)}\n### **Something else**\n\n- _Id:_ \`ffffffff\`\n\n{}\n`).items).toHaveLength(2);
   });
+  it("leave out what a merge ask has shown, whoever could have written by then", () => {
+    const ended = ["00000006", ENTRIES.ended] as const, merge = ["00000007", ENTRIES.mergeAsk] as const, said = ["00000008", { ...ENTRIES.approve, to: "00000007" }] as const, gate = ["00000009", ENTRIES.gate] as const, passed = ["0000000a", { ...ENTRIES.goOn, to: "00000009" }] as const;
+    expect(texts(given, shown, ended, merge, said).items).toEqual([]);
+    expect(texts(given, shown, ended, merge, said, later, gate, passed)).toEqual({ title: "**Found along the way since the last answered merge ask.** A route is taken only once a person agrees to it.", items: ["**Later.** Proposed route: the project inbox"] });
+    // with no answer nobody is sure to have seen it, and an entry that can't be read could be its answer's end
+    expect(texts(given, shown, ended, merge).items).toHaveLength(1);
+    expect(listUnshownConcerns(`${logOf(given, shown, ended, merge, said)}\n### **Something else**\n\n- _Id:_ \`ffffffff\`\n\n{}\n`).items).toHaveLength(1);
+  });
   it("are none for a work item with no log", () => { expect(listUnshownConcerns(null).items).toEqual([]); });
 });

@@ -150,6 +150,11 @@ there.
 each confirmed decision's own commit, which the log's act names, and then over the change's one commit. The boundary,
 the act check and the ask all read it. A repeated call on one head names the same decision again.
 
+`merge-ask.ts` composes the ask for a run's merge, and is pure. What needs the person's word comes first, then the run,
+then the exact merge. A new part of the ask goes there. `merge-ask-facts.ts` reads what it shows, and `merge-review.ts`
+review's own answer and looks. Neither writes, and neither takes the session's word for what the CLI can read.
+`merge-request-check.ts` compares the result a session passed with what this clone says of the same merge.
+
 `boundary-cover.ts` says which answers cover a commit, a review, a publication or a merge where no grant releases it. A
 change gate, and a look's ask whose yes released its fixes, cover the change at the head they were shown at and at the
 one commit on top of it. An approval of a publication alone covers no review. What the log can't say is asked again.
